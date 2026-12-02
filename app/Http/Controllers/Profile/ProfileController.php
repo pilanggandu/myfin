@@ -103,6 +103,30 @@ class ProfileController extends Controller
         if (! empty($summary['budgets'])) {
             $details[] = "{$summary['budgets']} anggaran";
         }
+        if (! empty($summary['goals'])) {
+            $details[] = "{$summary['goals']} target";
+        }
+        if (! empty($summary['short_plans'])) {
+            $details[] = "{$summary['short_plans']} short plan";
+        }
+        if (! empty($summary['planned_incomes'])) {
+            $details[] = "{$summary['planned_incomes']} pemasukan terencana";
+        }
+        if (! empty($summary['simulations'])) {
+            $details[] = "{$summary['simulations']} simulasi";
+        }
+        if (! empty($summary['transaction_rules'])) {
+            $details[] = "{$summary['transaction_rules']} aturan transaksi";
+        }
+        if (! empty($summary['reminders'])) {
+            $details[] = "{$summary['reminders']} pengingat";
+        }
+        if (! empty($summary['activity_logs'])) {
+            $details[] = "{$summary['activity_logs']} log aktivitas";
+        }
+        if (! empty($summary['credit'])) {
+            $details[] = "{$summary['credit']} akun kredit";
+        }
         if (! empty($summary['members'])) {
             $details[] = "{$summary['members']} member";
         }
