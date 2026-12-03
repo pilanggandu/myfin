@@ -19,6 +19,7 @@ class RecurringOccurrence extends Model
         'transaction_id',
         'status',
         'amount',
+        'late_interest_amount',
         'confirmed_at',
         'confirmed_by',
         'notes',
@@ -29,6 +30,7 @@ class RecurringOccurrence extends Model
         return [
             'due_date' => 'date',
             'amount' => 'integer',
+            'late_interest_amount' => 'float',
             'confirmed_at' => 'datetime',
         ];
     }

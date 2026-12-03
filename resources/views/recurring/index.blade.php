@@ -139,6 +139,8 @@
                         $suggestedAmt = $item->isCreditPayment() && $item->is_variable_amount
                             ? ($creditSuggestions[$item->credit_account_id]['suggested'] ?? 0)
                             : 0;
+                        $lateCfg = $item->effectiveLateInterestConfig();
+                        $lateRuleLabel = $item->lateInterestRuleLabel();
                     @endphp
                     <div class="p-4 space-y-3 text-xs {{ $item->isArchived() ? 'opacity-65' : '' }}">
                         <div class="flex items-start justify-between gap-2.5">
@@ -173,6 +175,11 @@
                                         @endif
                                         &bull; Tempo: <strong class="font-mono text-charcoal">{{ $item->next_due_date->format('d M Y') }}</strong>
                                     </div>
+                                    @if ($lateRuleLabel)
+                                        <div class="text-[10px] text-amber-700 dark:text-amber-300 font-semibold mt-0.5">
+                                            {{ $lateRuleLabel }}
+                                        </div>
+                                    @endif
                                 </div>
                             </div>
 
@@ -217,7 +224,7 @@
                             @if ($item->isActive())
                                 <button
                                     type="button"
-                                    onclick="openConfirmModal({{ $item->id }}, '{{ addslashes($item->name) }}', '{{ $item->next_due_date->toDateString() }}', {{ $item->amount ?: 0 }}, {{ $item->is_variable_amount ? 'true' : 'false' }}, '{{ $item->type }}', {{ $item->source_account_id ?: 'null' }}, {{ $suggestedAmt }})"
+                                    onclick="openConfirmModal({{ $item->id }}, '{{ addslashes($item->name) }}', '{{ $item->next_due_date->toDateString() }}', {{ $item->amount ?: 0 }}, {{ $item->is_variable_amount ? 'true' : 'false' }}, '{{ $item->type }}', {{ $item->source_account_id ?: 'null' }}, {{ $suggestedAmt }}, '{{ $lateCfg['type'] }}', {{ $lateCfg['rate'] }}, {{ $lateCfg['grace_days'] }})"
                                     class="flex-1 min-w-[100px] min-h-[44px] px-3 py-2 rounded-lg text-xs font-bold bg-forest text-white hover:bg-forest/90 transition inline-flex items-center justify-center gap-1 cursor-pointer"
                                 >
                                     ✓ Catat
@@ -264,6 +271,8 @@
                         @foreach ($schedules as $item)
                             @php
                                 $dueStatus = $item->dueStatus($tz);
+                                $lateCfgDesktop = $item->effectiveLateInterestConfig();
+                                $lateRuleDesktop = $item->lateInterestRuleLabel();
                             @endphp
                             <tr class="hover:bg-cream/40 transition {{ $item->isArchived() ? 'opacity-60' : '' }}">
                                 <td class="py-3.5 px-4">
@@ -298,6 +307,9 @@
                                                 Mulai {{ $item->start_date->format('d/m/Y') }}
                                                 @if ($item->end_date)
                                                     s.d. {{ $item->end_date->format('d/m/Y') }}
+                                                @endif
+                                                @if ($lateRuleDesktop)
+                                                    <span class="block text-amber-700 dark:text-amber-300 font-semibold">{{ $lateRuleDesktop }}</span>
                                                 @endif
                                             </div>
                                         </div>
@@ -398,7 +410,7 @@
                                             @endphp
                                             <button 
                                                 type="button" 
-                                                onclick="openConfirmModal({{ $item->id }}, '{{ addslashes($item->name) }}', '{{ $item->next_due_date->toDateString() }}', {{ $item->amount ?: 0 }}, {{ $item->is_variable_amount ? 'true' : 'false' }}, '{{ $item->type }}', {{ $item->source_account_id ?: 'null' }}, {{ $suggestedAmt }})"
+                                                onclick="openConfirmModal({{ $item->id }}, '{{ addslashes($item->name) }}', '{{ $item->next_due_date->toDateString() }}', {{ $item->amount ?: 0 }}, {{ $item->is_variable_amount ? 'true' : 'false' }}, '{{ $item->type }}', {{ $item->source_account_id ?: 'null' }}, {{ $suggestedAmt }}, '{{ $lateCfgDesktop['type'] }}', {{ $lateCfgDesktop['rate'] }}, {{ $lateCfgDesktop['grace_days'] }})"
                                                 class="min-h-[44px] lg:min-h-0 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-forest text-white hover:bg-forest/90 transition inline-flex items-center gap-1 shadow-2xs cursor-pointer"
                                                 title="Konfirmasi & Catat Transaksi"
                                             >
@@ -528,6 +540,7 @@
                         name="amount" 
                         id="modalAmount" 
                         min="1" 
+                        oninput="recalculateRecurringIndexLateInterest()"
                         class="field-input w-full text-xs font-mono font-bold" 
                         required 
                         onfocus="this.select()"
@@ -547,6 +560,7 @@
                             type="date" 
                             name="transaction_date" 
                             id="modalTxDate" 
+                            onchange="recalculateRecurringIndexLateInterest()"
                             value="{{ (app('currentSpace') ? app('currentSpace')->now() : now())->format('Y-m-d') }}" 
                             class="field-input w-full text-xs" 
                             required 
@@ -563,6 +577,36 @@
                             value="{{ (app('currentSpace') ? app('currentSpace')->now() : now())->format('H:i') }}" 
                             class="field-input w-full text-xs" 
                         />
+                    </div>
+                </div>
+
+                <div id="recurringIndexLateInterestBox" class="hidden p-3 rounded-xl border border-amber-500/30 bg-amber-50/60 dark:bg-amber-950/20 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold text-amber-800 dark:text-amber-300">Bunga Keterlambatan</span>
+                        <label class="inline-flex items-center gap-1.5 text-[11px] text-charcoal cursor-pointer">
+                            <input type="checkbox" name="waive_late_interest" id="recurringIndexWaiveLate" value="1" onchange="toggleRecurringIndexWaiveLate(this.checked)" class="rounded border-line text-forest focus:ring-forest">
+                            <span>Bebaskan (Rp 0)</span>
+                        </label>
+                    </div>
+                    <div id="recurringIndexLateNotice" class="text-[11px] text-muted"></div>
+                    <div>
+                        <label for="recurringIndexLateAmount" class="block text-[11px] font-semibold text-charcoal mb-1">
+                            Nominal Bunga Keterlambatan (Rp)
+                        </label>
+                        <input
+                            type="number"
+                            name="late_interest_amount"
+                            id="recurringIndexLateAmount"
+                            min="0"
+                            step="any"
+                            value="0"
+                            oninput="updateRecurringIndexSummary()"
+                            class="field-input w-full text-xs font-mono font-bold"
+                        >
+                    </div>
+                    <div class="pt-1.5 border-t border-amber-500/20 flex items-center justify-between text-xs">
+                        <span class="text-muted font-semibold">Total Dicatat / Keluar Kas:</span>
+                        <span id="recurringIndexTotalOutflow" class="font-mono font-bold text-charcoal">Rp 0</span>
                     </div>
                 </div>
 
@@ -598,11 +642,25 @@
         </div>
     </div>
 
+    @include('partials._late-interest-js')
     <script>
-        function openConfirmModal(id, name, dueDate, amount, isVariable, type, sourceAccountId = null, suggestedAmount = 0) {
+        let currentRecurringIndexLateConfig = { type: 'none', rate: 0, graceDays: 0 };
+
+        function openConfirmModal(id, name, dueDate, amount, isVariable, type, sourceAccountId = null, suggestedAmount = 0, lateType = 'none', lateRate = 0, lateGraceDays = 0) {
             const modal = document.getElementById('confirmOccurrenceModal');
             const form = document.getElementById('confirmOccurrenceForm');
             form.action = '/recurring/' + id + '/confirm';
+
+            currentRecurringIndexLateConfig = {
+                type: lateType || 'none',
+                rate: Number(lateRate) || 0,
+                graceDays: parseInt(lateGraceDays, 10) || 0,
+            };
+
+            const waiveBox = document.getElementById('recurringIndexWaiveLate');
+            if (waiveBox) waiveBox.checked = false;
+            const lateInput = document.getElementById('recurringIndexLateAmount');
+            if (lateInput) lateInput.disabled = false;
 
             document.getElementById('modalScheduleName').textContent = name;
             document.getElementById('modalDueDate').value = dueDate;
@@ -671,7 +729,69 @@
                 document.getElementById('modalAmountHelp').textContent = 'Nominal tetap sesuai jadwal (dapat disesuaikan jika terdapat selisih).';
             }
 
+            recalculateRecurringIndexLateInterest();
             modal.classList.remove('hidden');
+        }
+
+        function recalculateRecurringIndexLateInterest() {
+            const box = document.getElementById('recurringIndexLateInterestBox');
+            const notice = document.getElementById('recurringIndexLateNotice');
+            const lateInput = document.getElementById('recurringIndexLateAmount');
+            const waiveBox = document.getElementById('recurringIndexWaiveLate');
+            const dueDate = document.getElementById('modalDueDate')?.value || '';
+            const txDate = document.getElementById('modalTxDate')?.value || '';
+            const amount = Number(document.getElementById('modalAmount')?.value) || 0;
+            if (!box || !lateInput) return;
+
+            const res = window.ArusLateInterest.calculate(
+                amount,
+                dueDate,
+                txDate,
+                currentRecurringIndexLateConfig.type,
+                currentRecurringIndexLateConfig.rate,
+                currentRecurringIndexLateConfig.graceDays
+            );
+
+            if (res.daysOverdue > 0 && currentRecurringIndexLateConfig.type !== 'none' && currentRecurringIndexLateConfig.rate > 0) {
+                box.classList.remove('hidden');
+                if (notice) {
+                    notice.textContent = res.chargeableDays > 0
+                        ? 'Terlambat ' + res.daysOverdue + ' hari (' + res.chargeableDays + ' hari kena bunga). Estimasi otomatis: ' + window.ArusLateInterest.formatCurrency(res.amount) + '.'
+                        : 'Terlambat ' + res.daysOverdue + ' hari (masih dalam masa tenggang ' + currentRecurringIndexLateConfig.graceDays + ' hari).';
+                }
+                if (!waiveBox || !waiveBox.checked) {
+                    lateInput.value = res.amount;
+                }
+            } else {
+                box.classList.add('hidden');
+                if (!waiveBox || !waiveBox.checked) {
+                    lateInput.value = 0;
+                }
+            }
+            updateRecurringIndexSummary();
+        }
+
+        function toggleRecurringIndexWaiveLate(checked) {
+            const lateInput = document.getElementById('recurringIndexLateAmount');
+            if (!lateInput) return;
+            if (checked) {
+                lateInput.value = 0;
+                lateInput.disabled = true;
+            } else {
+                lateInput.disabled = false;
+                recalculateRecurringIndexLateInterest();
+            }
+            updateRecurringIndexSummary();
+        }
+
+        function updateRecurringIndexSummary() {
+            const amount = Number(document.getElementById('modalAmount')?.value) || 0;
+            const waive = document.getElementById('recurringIndexWaiveLate')?.checked;
+            const late = waive ? 0 : (Number(document.getElementById('recurringIndexLateAmount')?.value) || 0);
+            const totalEl = document.getElementById('recurringIndexTotalOutflow');
+            if (totalEl) {
+                totalEl.textContent = window.ArusLateInterest.formatCurrency(amount + late);
+            }
         }
 
         function closeConfirmModal() {

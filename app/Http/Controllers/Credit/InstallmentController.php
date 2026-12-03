@@ -98,10 +98,14 @@ class InstallmentController extends Controller
         Gate::authorize('view', $installment->installmentPlan);
         $space = app('currentSpace');
 
-        $this->creditService->payInstallment($space, auth()->user(), $installment, $request->validated());
+        $payment = $this->creditService->payInstallment($space, auth()->user(), $installment, $request->validated());
+
+        $lateMsg = $payment->late_interest_amount > 0
+            ? ' (termasuk bunga keterlambatan Rp '.number_format($payment->late_interest_amount, fmod((float) $payment->late_interest_amount, 1.0) == 0.0 ? 0 : 2, ',', '.').')'
+            : '';
 
         return redirect()->route('credit.plans.show', $installment->installmentPlan)
-            ->with('status', 'Pembayaran cicilan ke-'.$installment->installment_number.' berhasil diposting.');
+            ->with('status', 'Pembayaran cicilan ke-'.$installment->installment_number.' berhasil diposting'.$lateMsg.'.');
     }
 
     public function markPaidWithoutCash(Request $request, Installment $installment): RedirectResponse
@@ -144,8 +148,12 @@ class InstallmentController extends Controller
 
         $result = $this->creditService->payoffPlan($space, auth()->user(), $plan, $request->validated());
 
+        $lateMsg = ! empty($result['late_interest_paid']) && $result['late_interest_paid'] > 0
+            ? ' (termasuk bunga keterlambatan Rp '.number_format($result['late_interest_paid'], fmod((float) $result['late_interest_paid'], 1.0) == 0.0 ? 0 : 2, ',', '.').')'
+            : '';
+
         return redirect()->route('credit.plans.show', $plan)
-            ->with('status', 'Seluruh sisa '.$result['settled_count'].' cicilan sebesar Rp '.number_format($result['total_paid'], 0, ',', '.').' berhasil dilunasi sekaligus (Lunas Selesai).');
+            ->with('status', 'Seluruh sisa '.$result['settled_count'].' cicilan sebesar Rp '.number_format($result['total_paid'], 0, ',', '.').' berhasil dilunasi sekaligus'.$lateMsg.' (Lunas Selesai).');
     }
 
     public function void(Request $request, InstallmentPlan $plan): RedirectResponse

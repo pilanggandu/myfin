@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Services\LateInterestService;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -20,6 +22,7 @@ class Installment extends Model
         'principal_amount',
         'interest_amount',
         'fee_amount',
+        'late_interest_amount',
         'total_amount',
         'status',
         'paid_at',
@@ -34,6 +37,7 @@ class Installment extends Model
             'principal_amount' => 'float',
             'interest_amount' => 'float',
             'fee_amount' => 'float',
+            'late_interest_amount' => 'float',
             'total_amount' => 'float',
             'paid_at' => 'datetime',
         ];
@@ -169,6 +173,7 @@ class Installment extends Model
     {
         $plan = $this->installmentPlan;
         $creditAccount = $plan->creditAccount;
+        $estimatedLate = $this->isPending() ? $this->estimatedLateInterest() : (float) ($this->late_interest_amount ?? 0);
 
         return "*[ARUS - PENGINGAT JATUH TEMPO CICILAN]*\n\n"
             ."Halo, mengingatkan tagihan cicilan Anda:\n"
@@ -177,6 +182,7 @@ class Installment extends Model
             ."• *Pokok Cicilan:* {$this->formatted_principal}\n"
             .($this->interest_amount > 0 ? "• *Bunga:* {$this->formatted_interest}\n" : '')
             .($this->fee_amount > 0 ? "• *Biaya Admin:* {$this->formatted_fee}\n" : '')
+            .($estimatedLate > 0 ? '• *Estimasi Bunga Terlambat:* Rp '.number_format($estimatedLate, fmod($estimatedLate, 1.0) == 0.0 ? 0 : 2, ',', '.')."\n" : '')
             ."• *Total Tagihan:* {$this->formatted_total_amount}\n"
             .'• *Jatuh Tempo:* '.$this->due_date->format('d M Y')."\n"
             .'• *Status:* '.($this->isOverdue() ? '⚠️ TERLAMBAT' : 'Menunggu Pembayaran')."\n\n"
@@ -230,5 +236,36 @@ class Installment extends Model
         $decimals = fmod((float) $this->fee_amount, 1) == 0.0 ? 0 : 2;
 
         return 'Rp '.number_format($this->fee_amount, $decimals, ',', '.');
+    }
+
+    public function calculateLateInterestOn(Carbon|string $paymentDate, ?float $baseAmount = null): array
+    {
+        $creditAccount = $this->installmentPlan?->creditAccount;
+        $base = $baseAmount ?? (float) $this->principal_amount;
+
+        if (! $creditAccount) {
+            return app(LateInterestService::class)->calculate($base, $this->due_date, $paymentDate, 'none', 0, 0);
+        }
+
+        return $creditAccount->calculateLateInterestFor($base, $this->due_date, $paymentDate);
+    }
+
+    public function estimatedLateInterest(?Carbon $asOfDate = null): float
+    {
+        if (! $this->isPending()) {
+            return (float) ($this->late_interest_amount ?? 0);
+        }
+
+        $date = $asOfDate ?? now();
+
+        return $this->calculateLateInterestOn($date)['late_interest_amount'];
+    }
+
+    public function getFormattedLateInterestAttribute(): string
+    {
+        $amt = $this->isPending() ? $this->estimatedLateInterest() : (float) ($this->late_interest_amount ?? 0);
+        $decimals = fmod($amt, 1.0) == 0.0 ? 0 : 2;
+
+        return 'Rp '.number_format($amt, $decimals, ',', '.');
     }
 }

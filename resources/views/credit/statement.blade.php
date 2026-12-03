@@ -233,6 +233,7 @@
                             required 
                             min="0.01"
                             step="any"
+                            oninput="recalculateStatementLateInterest()"
                             value="{{ $statement['total_pending'] }}"
                             class="w-full px-3 py-2.5 text-xs border border-line rounded-lg bg-panel text-charcoal font-mono font-bold text-base focus:outline-none focus:ring-1 focus:ring-forest"
                         >
@@ -248,9 +249,46 @@
                             name="payment_date" 
                             id="payment_date" 
                             required 
+                            onchange="recalculateStatementLateInterest()"
                             value="{{ (app('currentSpace') ? app('currentSpace')->now() : now())->toDateString() }}"
                             class="w-full px-3 py-2.5 text-xs border border-line rounded-lg bg-panel text-charcoal focus:outline-none focus:ring-1 focus:ring-forest"
                         >
+                    </div>
+                </div>
+
+                <div id="statementLateInterestBox" class="{{ ($statement['estimated_late_interest'] ?? 0) > 0 ? '' : 'hidden' }} p-3.5 rounded-xl border border-amber-500/30 bg-amber-50/60 dark:bg-amber-950/20 space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-xs font-bold text-amber-800 dark:text-amber-300">Bunga Keterlambatan Lembar Tagihan</span>
+                        <label class="inline-flex items-center gap-1.5 text-[11px] text-charcoal cursor-pointer">
+                            <input type="checkbox" name="waive_late_interest" id="statement_waive_late" value="1" onchange="toggleStatementWaiveLate(this.checked)" class="rounded border-line text-forest focus:ring-forest">
+                            <span>Bebaskan (Rp 0)</span>
+                        </label>
+                    </div>
+                    <div id="statementLateNotice" class="text-[11px] text-muted">
+                        @if (($statement['estimated_late_interest'] ?? 0) > 0)
+                            Estimasi bunga keterlambatan untuk item yang lewat jatuh tempo: {{ $statement['formatted_estimated_late_interest'] }}.
+                        @endif
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+                        <div>
+                            <label for="statement_late_interest_amount" class="block text-[11px] font-semibold text-charcoal mb-1">
+                                Nominal Bunga Keterlambatan (Rp)
+                            </label>
+                            <input
+                                type="number"
+                                name="late_interest_amount"
+                                id="statement_late_interest_amount"
+                                min="0"
+                                step="any"
+                                value="{{ $statement['estimated_late_interest'] ?? 0 }}"
+                                oninput="updateStatementSummary()"
+                                class="w-full px-3 py-2 text-xs border border-line rounded-lg bg-panel text-charcoal font-mono font-bold focus:outline-none focus:ring-1 focus:ring-forest"
+                            >
+                        </div>
+                        <div class="text-xs sm:text-right">
+                            <span class="text-muted block text-[11px]">Total Keluar dari Rekening:</span>
+                            <span id="statementTotalOutflowText" class="font-mono font-bold text-sm text-charcoal">{{ $statement['formatted_total_pending_with_late_interest'] ?? $statement['formatted_total_pending'] }}</span>
+                        </div>
                     </div>
                 </div>
 
@@ -277,6 +315,96 @@
                 </div>
             </form>
         </div>
+
+        @include('partials._late-interest-js')
+        @php
+            $statementPendingJson = $statement['installments']
+                ->where('status', 'pending')
+                ->values()
+                ->map(fn ($i) => [
+                    'id' => $i->id,
+                    'due_date' => $i->due_date->toDateString(),
+                    'principal_amount' => (float) $i->principal_amount,
+                ]);
+        @endphp
+        <script>
+            const statementLateConfig = {
+                type: @json($creditAccount->late_interest_type ?? 'none'),
+                rate: {{ (float) ($creditAccount->late_interest_rate ?? 0) }},
+                graceDays: {{ (int) ($creditAccount->late_grace_days ?? 0) }},
+                installments: @json($statementPendingJson),
+            };
+
+            function recalculateStatementLateInterest() {
+                const box = document.getElementById('statementLateInterestBox');
+                const notice = document.getElementById('statementLateNotice');
+                const lateInput = document.getElementById('statement_late_interest_amount');
+                const waiveBox = document.getElementById('statement_waive_late');
+                const payDate = document.getElementById('payment_date')?.value || '';
+                if (!box || !lateInput) return;
+
+                let autoTotal = 0;
+                let overdueCount = 0;
+                if (statementLateConfig.type !== 'none' && statementLateConfig.rate > 0 && payDate) {
+                    for (const inst of statementLateConfig.installments) {
+                        const res = window.ArusLateInterest.calculate(
+                            inst.principal_amount,
+                            inst.due_date,
+                            payDate,
+                            statementLateConfig.type,
+                            statementLateConfig.rate,
+                            statementLateConfig.graceDays
+                        );
+                        if (res.amount > 0) {
+                            autoTotal += res.amount;
+                            overdueCount++;
+                        }
+                    }
+                }
+                autoTotal = Math.round(autoTotal * 100) / 100;
+
+                if (autoTotal > 0) {
+                    box.classList.remove('hidden');
+                    if (notice) {
+                        notice.textContent = overdueCount + ' item tagihan melewati jatuh tempo pada tanggal bayar ini. Estimasi bunga: ' + window.ArusLateInterest.formatCurrency(autoTotal) + '.';
+                    }
+                    if (!waiveBox || !waiveBox.checked) {
+                        lateInput.value = autoTotal;
+                    }
+                } else {
+                    box.classList.add('hidden');
+                    if (!waiveBox || !waiveBox.checked) {
+                        lateInput.value = 0;
+                    }
+                }
+                updateStatementSummary();
+            }
+
+            function toggleStatementWaiveLate(checked) {
+                const lateInput = document.getElementById('statement_late_interest_amount');
+                if (!lateInput) return;
+                if (checked) {
+                    lateInput.value = 0;
+                    lateInput.disabled = true;
+                } else {
+                    lateInput.disabled = false;
+                    recalculateStatementLateInterest();
+                }
+                updateStatementSummary();
+            }
+
+            function updateStatementSummary() {
+                const amount = Number(document.getElementById('amount')?.value) || 0;
+                const waive = document.getElementById('statement_waive_late')?.checked;
+                const late = waive ? 0 : (Number(document.getElementById('statement_late_interest_amount')?.value) || 0);
+                const totalEl = document.getElementById('statementTotalOutflowText');
+                if (totalEl) {
+                    totalEl.textContent = window.ArusLateInterest.formatCurrency(amount + late);
+                }
+            }
+
+            document.addEventListener('DOMContentLoaded', recalculateStatementLateInterest);
+        </script>
     @endif
 
     <!-- Rincian Transaksi & Cicilan dalam Lembar Tagihan -->

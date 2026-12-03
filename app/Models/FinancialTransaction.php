@@ -315,7 +315,7 @@ class FinancialTransaction extends Model
 
     public function totalDeductedFromSource(): int|float
     {
-        if ($this->isTransfer()) {
+        if ($this->isTransfer() || $this->isCreditPayment()) {
             return $this->totalAmount() + (float) ($this->fee_amount ?? 0);
         }
 

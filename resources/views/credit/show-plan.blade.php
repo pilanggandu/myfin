@@ -279,6 +279,10 @@
                         <div>
                             <span class="text-[9.5px] uppercase text-muted font-bold block">Bunga</span>
                             <span class="font-mono text-muted privacy-balance" data-raw-value="{{ $inst->formatted_interest }}">{{ $inst->formatted_interest }}</span>
+                            @php $instLateAmt = $inst->isPending() ? $inst->estimatedLateInterest() : (float) ($inst->late_interest_amount ?? 0); @endphp
+                            @if ($instLateAmt > 0)
+                                <span class="block text-[10px] text-red font-semibold">+Telat: {{ $inst->formatted_late_interest }}</span>
+                            @endif
                         </div>
                         <div class="text-right">
                             <span class="text-[9.5px] uppercase text-muted font-bold block">Admin</span>
@@ -386,6 +390,12 @@
                             </td>
                             <td class="py-3.5 px-3 text-right font-mono text-muted">
                                 <span class="privacy-balance" data-raw-value="{{ $inst->formatted_interest }}">{{ $inst->formatted_interest }}</span>
+                                @php $instLateAmt = $inst->isPending() ? $inst->estimatedLateInterest() : (float) ($inst->late_interest_amount ?? 0); @endphp
+                                @if ($instLateAmt > 0)
+                                    <span class="block text-[10px] text-red font-semibold" title="{{ $inst->isPending() ? 'Estimasi bunga keterlambatan hingga hari ini' : 'Bunga keterlambatan yang dibayarkan' }}">
+                                        +Telat {{ $inst->formatted_late_interest }}
+                                    </span>
+                                @endif
                             </td>
                             <td class="py-3.5 px-3 text-right font-mono text-muted">
                                 <span class="privacy-balance" data-raw-value="{{ $inst->formatted_fee }}">{{ $inst->formatted_fee }}</span>
@@ -651,6 +661,7 @@
                         min="0.01"
                         step="any"
                         placeholder="Contoh: 150166.67"
+                        oninput="recalculateInstallmentLateInterest()"
                         onfocus="this.select()"
                         class="w-full px-3 py-2.5 text-xs border border-line rounded-lg bg-panel text-charcoal font-mono font-bold text-base focus:outline-none focus:ring-1 focus:ring-forest"
                     >
@@ -666,9 +677,40 @@
                         name="payment_date" 
                         id="payment_date" 
                         required 
+                        onchange="recalculateInstallmentLateInterest()"
                         value="{{ (app('currentSpace') ? app('currentSpace')->now() : now())->toDateString() }}"
                         class="w-full px-3 py-2.5 text-xs border border-line rounded-lg bg-panel text-charcoal focus:outline-none focus:ring-1 focus:ring-forest"
                     >
+                </div>
+
+                <div id="installmentLateInterestBox" class="hidden p-3 rounded-xl border border-amber-500/30 bg-amber-50/60 dark:bg-amber-950/20 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold text-amber-800 dark:text-amber-300">Bunga Keterlambatan</span>
+                        <label class="inline-flex items-center gap-1.5 text-[11px] text-charcoal cursor-pointer">
+                            <input type="checkbox" name="waive_late_interest" id="payment_waive_late" value="1" onchange="toggleInstallmentWaiveLate(this.checked)" class="rounded border-line text-forest focus:ring-forest">
+                            <span>Bebaskan (Rp 0)</span>
+                        </label>
+                    </div>
+                    <div id="installmentLateNotice" class="text-[11px] text-muted"></div>
+                    <div>
+                        <label for="payment_late_interest_amount" class="block text-[11px] font-semibold text-charcoal mb-1">
+                            Nominal Bunga Keterlambatan (Rp)
+                        </label>
+                        <input
+                            type="number"
+                            name="late_interest_amount"
+                            id="payment_late_interest_amount"
+                            min="0"
+                            step="any"
+                            value="0"
+                            oninput="updateInstallmentPaymentSummary()"
+                            class="w-full px-3 py-2 text-xs border border-line rounded-lg bg-panel text-charcoal font-mono font-bold focus:outline-none focus:ring-1 focus:ring-forest"
+                        >
+                    </div>
+                    <div class="pt-1.5 border-t border-amber-500/20 flex items-center justify-between text-xs">
+                        <span class="text-muted font-semibold">Total Keluar dari Rekening:</span>
+                        <span id="installmentTotalOutflowText" class="font-mono font-bold text-charcoal">Rp 0</span>
+                    </div>
                 </div>
 
                 <div>
@@ -804,9 +846,40 @@
                         name="payment_date" 
                         id="payoff_payment_date" 
                         required 
+                        onchange="recalculatePayoffLateInterest()"
                         value="{{ (app('currentSpace') ? app('currentSpace')->now() : now())->toDateString() }}"
                         class="w-full px-3 py-2.5 text-xs border border-line rounded-lg bg-panel text-charcoal focus:outline-none focus:ring-1 focus:ring-forest"
                     >
+                </div>
+
+                <div id="payoffLateInterestBox" class="hidden p-3 rounded-xl border border-amber-500/30 bg-amber-50/60 dark:bg-amber-950/20 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold text-amber-800 dark:text-amber-300">Bunga Keterlambatan</span>
+                        <label class="inline-flex items-center gap-1.5 text-[11px] text-charcoal cursor-pointer">
+                            <input type="checkbox" name="waive_late_interest" id="payoff_waive_late" value="1" onchange="togglePayoffWaiveLate(this.checked)" class="rounded border-line text-forest focus:ring-forest">
+                            <span>Bebaskan (Rp 0)</span>
+                        </label>
+                    </div>
+                    <div id="payoffLateNotice" class="text-[11px] text-muted"></div>
+                    <div>
+                        <label for="payoff_late_interest_amount" class="block text-[11px] font-semibold text-charcoal mb-1">
+                            Nominal Bunga Keterlambatan (Rp)
+                        </label>
+                        <input
+                            type="number"
+                            name="late_interest_amount"
+                            id="payoff_late_interest_amount"
+                            min="0"
+                            step="any"
+                            value="0"
+                            oninput="updatePayoffSummary()"
+                            class="w-full px-3 py-2 text-xs border border-line rounded-lg bg-panel text-charcoal font-mono font-bold focus:outline-none focus:ring-1 focus:ring-forest"
+                        >
+                    </div>
+                    <div class="pt-1.5 border-t border-amber-500/20 flex items-center justify-between text-xs">
+                        <span class="text-muted font-semibold">Total Pelunasan Keluar Kas:</span>
+                        <span id="payoffTotalOutflowText" class="font-mono font-bold text-charcoal">Rp 0</span>
+                    </div>
                 </div>
 
                 <div>
@@ -1143,8 +1216,25 @@
         </div>
     </div>
 
+    @include('partials._late-interest-js')
+    @php
+        $planPendingJson = $plan->pendingInstallments
+            ->map(fn ($i) => [
+                'id' => $i->id,
+                'due_date' => $i->due_date->toDateString(),
+                'principal_amount' => (float) $i->principal_amount,
+            ])
+            ->values();
+    @endphp
     <script>
         let currentPayingInstallment = null;
+        const planLateConfig = {
+            type: @json($plan->creditAccount->late_interest_type ?? 'none'),
+            rate: {{ (float) ($plan->creditAccount->late_interest_rate ?? 0) }},
+            graceDays: {{ (int) ($plan->creditAccount->late_grace_days ?? 0) }},
+            pendingInstallments: @json($planPendingJson),
+            remainingPrincipal: {{ (float) $plan->remainingPrincipal() }},
+        };
 
         function openNoteModal(installment = null) {
             const select = document.getElementById('note_installment_id');
@@ -1189,6 +1279,11 @@
         }
 
         function openPayoffModal() {
+            const waiveBox = document.getElementById('payoff_waive_late');
+            if (waiveBox) waiveBox.checked = false;
+            const lateInput = document.getElementById('payoff_late_interest_amount');
+            if (lateInput) lateInput.disabled = false;
+            recalculatePayoffLateInterest();
             document.getElementById('payoffModal').classList.remove('hidden');
             setTimeout(() => document.getElementById('payoff_source_account_id').focus(), 50);
         }
@@ -1197,22 +1292,162 @@
             document.getElementById('payoffModal').classList.add('hidden');
         }
 
+        function recalculatePayoffLateInterest() {
+            const box = document.getElementById('payoffLateInterestBox');
+            const notice = document.getElementById('payoffLateNotice');
+            const lateInput = document.getElementById('payoff_late_interest_amount');
+            const waiveBox = document.getElementById('payoff_waive_late');
+            const payDate = document.getElementById('payoff_payment_date')?.value || '';
+            if (!box || !lateInput) return;
+
+            let autoTotal = 0;
+            let overdueCount = 0;
+            if (planLateConfig.type !== 'none' && planLateConfig.rate > 0 && payDate) {
+                for (const inst of planLateConfig.pendingInstallments) {
+                    const res = window.ArusLateInterest.calculate(
+                        inst.principal_amount,
+                        inst.due_date,
+                        payDate,
+                        planLateConfig.type,
+                        planLateConfig.rate,
+                        planLateConfig.graceDays
+                    );
+                    if (res.amount > 0) {
+                        autoTotal += res.amount;
+                        overdueCount++;
+                    }
+                }
+            }
+            autoTotal = Math.round(autoTotal * 100) / 100;
+
+            if (autoTotal > 0) {
+                box.classList.remove('hidden');
+                if (notice) {
+                    notice.textContent = overdueCount + ' cicilan melewati jatuh tempo. Estimasi bunga keterlambatan: ' + window.ArusLateInterest.formatCurrency(autoTotal) + '.';
+                }
+                if (!waiveBox || !waiveBox.checked) {
+                    lateInput.value = autoTotal;
+                }
+            } else {
+                box.classList.add('hidden');
+                if (!waiveBox || !waiveBox.checked) {
+                    lateInput.value = 0;
+                }
+            }
+            updatePayoffSummary();
+        }
+
+        function togglePayoffWaiveLate(checked) {
+            const lateInput = document.getElementById('payoff_late_interest_amount');
+            if (!lateInput) return;
+            if (checked) {
+                lateInput.value = 0;
+                lateInput.disabled = true;
+            } else {
+                lateInput.disabled = false;
+                recalculatePayoffLateInterest();
+            }
+            updatePayoffSummary();
+        }
+
+        function updatePayoffSummary() {
+            const waive = document.getElementById('payoff_waive_late')?.checked;
+            const late = waive ? 0 : (Number(document.getElementById('payoff_late_interest_amount')?.value) || 0);
+            const totalEl = document.getElementById('payoffTotalOutflowText');
+            if (totalEl) {
+                totalEl.textContent = window.ArusLateInterest.formatCurrency(planLateConfig.remainingPrincipal + late);
+            }
+        }
+
         function openPaymentModal(installment) {
             currentPayingInstallment = installment;
             document.getElementById('paymentModalTitle').textContent = 'Bayar Cicilan #' + installment.installment_number;
             document.getElementById('payment_without_cash').checked = false;
+            const waiveBox = document.getElementById('payment_waive_late');
+            if (waiveBox) waiveBox.checked = false;
+            const lateInput = document.getElementById('payment_late_interest_amount');
+            if (lateInput) lateInput.disabled = false;
+
             toggleWithoutCashMode(false);
 
             document.getElementById('paymentForm').action = "/credit/installments/" + installment.id + "/pay";
             document.getElementById('payment_amount').value = installment.principal_amount;
             document.getElementById('maxAmountHint').textContent = 'Maksimal pembayaran pokok cicilan: Rp ' + parseInt(installment.principal_amount, 10).toLocaleString('id-ID');
+            recalculateInstallmentLateInterest();
             document.getElementById('paymentModal').classList.remove('hidden');
             setTimeout(() => document.getElementById('source_account_id').focus(), 50);
+        }
+
+        function recalculateInstallmentLateInterest() {
+            const box = document.getElementById('installmentLateInterestBox');
+            const notice = document.getElementById('installmentLateNotice');
+            const lateInput = document.getElementById('payment_late_interest_amount');
+            const waiveBox = document.getElementById('payment_waive_late');
+            const payDate = document.getElementById('payment_date')?.value || '';
+            const amount = Number(document.getElementById('payment_amount')?.value) || 0;
+            const withoutCash = document.getElementById('payment_without_cash')?.checked;
+
+            if (!box || !lateInput || !currentPayingInstallment || withoutCash) {
+                if (box) box.classList.add('hidden');
+                return;
+            }
+
+            const dueStr = currentPayingInstallment.due_date ? String(currentPayingInstallment.due_date).substring(0, 10) : '';
+            const res = window.ArusLateInterest.calculate(
+                amount,
+                dueStr,
+                payDate,
+                planLateConfig.type,
+                planLateConfig.rate,
+                planLateConfig.graceDays
+            );
+
+            if (res.daysOverdue > 0 && planLateConfig.type !== 'none' && planLateConfig.rate > 0) {
+                box.classList.remove('hidden');
+                if (notice) {
+                    notice.textContent = res.chargeableDays > 0
+                        ? 'Terlambat ' + res.daysOverdue + ' hari (' + res.chargeableDays + ' hari kena bunga). Estimasi otomatis: ' + window.ArusLateInterest.formatCurrency(res.amount) + '.'
+                        : 'Terlambat ' + res.daysOverdue + ' hari (masih dalam masa tenggang ' + planLateConfig.graceDays + ' hari).';
+                }
+                if (!waiveBox || !waiveBox.checked) {
+                    lateInput.value = res.amount;
+                }
+            } else {
+                box.classList.add('hidden');
+                if (!waiveBox || !waiveBox.checked) {
+                    lateInput.value = 0;
+                }
+            }
+            updateInstallmentPaymentSummary();
+        }
+
+        function toggleInstallmentWaiveLate(checked) {
+            const lateInput = document.getElementById('payment_late_interest_amount');
+            if (!lateInput) return;
+            if (checked) {
+                lateInput.value = 0;
+                lateInput.disabled = true;
+            } else {
+                lateInput.disabled = false;
+                recalculateInstallmentLateInterest();
+            }
+            updateInstallmentPaymentSummary();
+        }
+
+        function updateInstallmentPaymentSummary() {
+            const amount = Number(document.getElementById('payment_amount')?.value) || 0;
+            const waive = document.getElementById('payment_waive_late')?.checked;
+            const late = waive ? 0 : (Number(document.getElementById('payment_late_interest_amount')?.value) || 0);
+            const totalEl = document.getElementById('installmentTotalOutflowText');
+            if (totalEl) {
+                totalEl.textContent = window.ArusLateInterest.formatCurrency(amount + late);
+            }
         }
 
         function toggleWithoutCashMode(isChecked) {
             const srcWrap = document.getElementById('sourceAccountWrapper');
             const amtWrap = document.getElementById('paymentAmountWrapper');
+            const lateBox = document.getElementById('installmentLateInterestBox');
             const srcInput = document.getElementById('source_account_id');
             const amtInput = document.getElementById('payment_amount');
             const btnText = document.getElementById('btnSubmitPaymentText');
@@ -1222,6 +1457,7 @@
                 srcInput.required = false;
                 amtWrap.classList.add('hidden');
                 amtInput.required = false;
+                if (lateBox) lateBox.classList.add('hidden');
                 btnText.textContent = 'Konfirmasi Lunas Tanpa Kas';
                 if (currentPayingInstallment) {
                     document.getElementById('paymentForm').action = "/credit/installments/" + currentPayingInstallment.id + "/mark-paid";
@@ -1235,6 +1471,7 @@
                 if (currentPayingInstallment) {
                     document.getElementById('paymentForm').action = "/credit/installments/" + currentPayingInstallment.id + "/pay";
                 }
+                recalculateInstallmentLateInterest();
             }
         }
 

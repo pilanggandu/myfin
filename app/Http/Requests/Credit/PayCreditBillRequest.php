@@ -16,8 +16,15 @@ class PayCreditBillRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        $merged = [];
         if ($this->has('amount')) {
-            $this->merge(['amount' => $this->normalizeMonetaryInput($this->input('amount'))]);
+            $merged['amount'] = $this->normalizeMonetaryInput($this->input('amount'));
+        }
+        if ($this->has('late_interest_amount')) {
+            $merged['late_interest_amount'] = $this->normalizeMonetaryInput($this->input('late_interest_amount'));
+        }
+        if (! empty($merged)) {
+            $this->merge($merged);
         }
     }
 
@@ -26,6 +33,8 @@ class PayCreditBillRequest extends FormRequest
         return [
             'source_account_id' => ['required', 'exists:accounts,id'],
             'amount' => ['required', 'numeric', 'min:0.01'],
+            'late_interest_amount' => ['nullable', 'numeric', 'min:0'],
+            'waive_late_interest' => ['nullable', 'boolean'],
             'payment_date' => ['required', 'date'],
             'notes' => ['nullable', 'string', 'max:500'],
             'installment_ids' => ['nullable', 'array'],

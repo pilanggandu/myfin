@@ -378,6 +378,14 @@
                             <div class="field-error mt-1 text-xs text-rose-500">{{ $message }}</div>
                         @enderror
                     </div>
+
+                    @include('partials._late-interest-fields', [
+                        'prefix' => 'recurring_edit_late_interest',
+                        'typeValue' => $recurring->late_interest_type ?? 'none',
+                        'rateValue' => $recurring->late_interest_rate ?? 0,
+                        'graceValue' => $recurring->late_grace_days ?? 0,
+                        'subtitle' => 'Opsional: atur bunga keterlambatan jika pembayaran melewati tanggal jatuh tempo dan masa tenggang.',
+                    ])
                 </div>
             </div>
 

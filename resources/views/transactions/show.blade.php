@@ -281,16 +281,16 @@
                         </span>
                     </div>
 
-                    @if ($transaction->isTransfer() && (float)($transaction->fee_amount ?? 0) > 0)
+                    @if (($transaction->isTransfer() || $transaction->isCreditPayment()) && (float)($transaction->fee_amount ?? 0) > 0)
                         <div class="py-3 flex justify-between items-center">
-                            <span class="text-muted">Biaya Admin Transfer</span>
+                            <span class="text-muted">{{ $transaction->isCreditPayment() ? 'Bunga Keterlambatan' : 'Biaya Admin Transfer' }}</span>
                             <span class="font-bold text-red privacy-balance" data-raw-value="Rp {{ number_format($transaction->fee_amount, 0, ',', '.') }}">
                                 Rp {{ number_format($transaction->fee_amount, 0, ',', '.') }}
                             </span>
                         </div>
                         @if ($transaction->feeCategory)
                             <div class="py-3 flex justify-between items-center">
-                                <span class="text-muted">Kategori Biaya Admin</span>
+                                <span class="text-muted">{{ $transaction->isCreditPayment() ? 'Kategori Bunga Keterlambatan' : 'Kategori Biaya Admin' }}</span>
                                 <span class="font-bold text-charcoal">
                                     {{ $transaction->feeCategory->name }}
                                 </span>

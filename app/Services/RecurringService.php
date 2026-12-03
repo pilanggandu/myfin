@@ -20,7 +20,8 @@ class RecurringService
     public function __construct(
         protected TransactionService $transactionService,
         protected CreditService $creditService,
-        protected ActivityLogService $activityLog
+        protected ActivityLogService $activityLog,
+        protected LateInterestService $lateInterest
     ) {}
 
     public function createSchedule(Space $space, User $actor, array $data): RecurringSchedule
@@ -146,7 +147,13 @@ class RecurringService
             ]);
         }
 
-        return DB::transaction(function () use ($space, $actor, $data, $type, $startDate, $anchorDay, $sourceAccount, $destAccount, $creditAccount, $category, $memberId, $isVariable, $amount) {
+        $lateType = in_array($data['late_interest_type'] ?? 'none', LateInterestService::VALID_TYPES, true)
+            ? (string) ($data['late_interest_type'] ?? 'none')
+            : 'none';
+        $lateRate = $lateType === 'none' ? 0.0 : max(0.0, round((float) ($data['late_interest_rate'] ?? 0), 5));
+        $lateGrace = $lateType === 'none' ? 0 : max(0, (int) ($data['late_grace_days'] ?? 0));
+
+        return DB::transaction(function () use ($space, $actor, $data, $type, $startDate, $anchorDay, $sourceAccount, $destAccount, $creditAccount, $category, $memberId, $isVariable, $amount, $lateType, $lateRate, $lateGrace) {
             $schedule = RecurringSchedule::create([
                 'space_id' => $space->id,
                 'type' => $type,
@@ -163,6 +170,9 @@ class RecurringService
                 'next_due_date' => $startDate->toDateString(),
                 'amount' => $amount,
                 'is_variable_amount' => $isVariable,
+                'late_interest_type' => $lateType,
+                'late_interest_rate' => $lateRate,
+                'late_grace_days' => $lateGrace,
                 'description' => $data['description'] ?? null,
                 'status' => 'active',
                 'created_by' => $actor->id,
@@ -403,7 +413,17 @@ class RecurringService
             ? ($schedule->archived_at ?? now())
             : null;
 
-        return DB::transaction(function () use ($schedule, $space, $actor, $before, $data, $memberId, $category, $sourceAccount, $destAccount, $creditAccount, $newFrequency, $anchorDay, $startDate, $endDateStr, $newNextDueDate, $amount, $isVariable, $newStatus, $archivedAt, $oldNextDue, $oldStartDate, $oldFrequency) {
+        $lateType = array_key_exists('late_interest_type', $data)
+            ? (in_array($data['late_interest_type'], LateInterestService::VALID_TYPES, true) ? (string) $data['late_interest_type'] : 'none')
+            : ($schedule->late_interest_type ?? 'none');
+        $lateRate = $lateType === 'none'
+            ? 0.0
+            : (array_key_exists('late_interest_rate', $data) ? max(0.0, round((float) ($data['late_interest_rate'] ?? 0), 5)) : (float) ($schedule->late_interest_rate ?? 0));
+        $lateGrace = $lateType === 'none'
+            ? 0
+            : (array_key_exists('late_grace_days', $data) ? max(0, (int) ($data['late_grace_days'] ?? 0)) : (int) ($schedule->late_grace_days ?? 0));
+
+        return DB::transaction(function () use ($schedule, $space, $actor, $before, $data, $memberId, $category, $sourceAccount, $destAccount, $creditAccount, $newFrequency, $anchorDay, $startDate, $endDateStr, $newNextDueDate, $amount, $isVariable, $lateType, $lateRate, $lateGrace, $newStatus, $archivedAt, $oldNextDue, $oldStartDate, $oldFrequency) {
             $schedule->update([
                 'name' => $data['name'],
                 'member_id' => $memberId,
@@ -418,6 +438,9 @@ class RecurringService
                 'next_due_date' => $newNextDueDate,
                 'amount' => $amount,
                 'is_variable_amount' => $isVariable,
+                'late_interest_type' => $lateType,
+                'late_interest_rate' => $lateRate,
+                'late_grace_days' => $lateGrace,
                 'description' => $data['description'] ?? null,
                 'status' => $newStatus,
                 'archived_at' => $archivedAt,
@@ -543,10 +566,23 @@ class RecurringService
                 ? $overrideData['description']
                 : $lockedSchedule->name;
 
+            $lockedSchedule->loadMissing('creditAccount');
+            $lateCalc = $lockedSchedule->calculateLateInterestFor((float) $amount, $dueDateStr, $txDate);
+            $lateInterestAmount = $this->lateInterest->resolveEffectiveAmount($overrideData, $lateCalc['late_interest_amount']);
+            $lateSuffix = $lateInterestAmount > 0
+                ? ' (+ Bunga Telat '.$this->activityLog->formatCurrency($lateInterestAmount).')'
+                : '';
+
             if ($lockedSchedule->isExpense()) {
                 $categoryId = ! empty($overrideData['category_id'])
                     ? (int) $overrideData['category_id']
                     : (int) $lockedSchedule->category_id;
+
+                $effectiveExpenseAmount = round($amount + $lateInterestAmount, 2);
+                $expenseDescription = $description.$lateSuffix;
+                $expenseNotes = $overrideData['notes'] ?? ($lateInterestAmount > 0
+                    ? 'Pokok tagihan '.$this->activityLog->formatCurrency($amount).' + Bunga keterlambatan '.$this->activityLog->formatCurrency($lateInterestAmount)
+                    : null);
 
                 if ($sourceAccount->isCreditSpendAccount()) {
                     $creditAccount = $sourceAccount->creditAccount;
@@ -561,12 +597,12 @@ class RecurringService
                             'credit_account_id' => $creditAccount->id,
                             'category_id' => $categoryId,
                             'member_id' => $lockedSchedule->member_id,
-                            'name' => $description,
-                            'total_amount' => $amount,
+                            'name' => $expenseDescription,
+                            'total_amount' => $effectiveExpenseAmount,
                             'tenor' => 1,
                             'start_date' => $txDate,
                             'transaction_time' => $overrideData['transaction_time'] ?? now()->format('H:i:s'),
-                            'notes' => $overrideData['notes'] ?? "Dicatat dari Jadwal Berulang: {$lockedSchedule->name}",
+                            'notes' => $expenseNotes ?? "Dicatat dari Jadwal Berulang: {$lockedSchedule->name}",
                             'skip_activity_log' => true,
                         ]);
                     } catch (ValidationException $e) {
@@ -588,10 +624,11 @@ class RecurringService
                     $transaction = $this->transactionService->recordExpense($space, $actor, [
                         'account_id' => $sourceAccount->id,
                         'category_id' => $categoryId,
-                        'amount' => $amount,
+                        'amount' => $effectiveExpenseAmount,
                         'transaction_date' => $txDate,
                         'transaction_time' => $overrideData['transaction_time'] ?? now()->format('H:i:s'),
-                        'description' => $description,
+                        'description' => $expenseDescription,
+                        'notes' => $expenseNotes,
                         'member_id' => $lockedSchedule->member_id,
                         'skip_activity_log' => true,
                     ]);
@@ -626,6 +663,9 @@ class RecurringService
                 $payment = $this->creditService->payCreditAccountBill($space, $actor, $creditAccount, [
                     'source_account_id' => $sourceAccount->id,
                     'amount' => $amount,
+                    'due_date' => $dueDateStr,
+                    'late_interest_amount' => $lateInterestAmount,
+                    'waive_late_interest' => ! empty($overrideData['waive_late_interest']),
                     'payment_date' => $txDate,
                     'transaction_time' => $overrideData['transaction_time'] ?? now()->format('H:i:s'),
                     'notes' => $overrideData['notes'] ?? "Pembayaran terjadwal dari Jadwal Berulang: {$lockedSchedule->name}",
@@ -660,23 +700,30 @@ class RecurringService
                     ]);
                 }
 
+                $feeCategoryId = $lateInterestAmount > 0 ? $this->lateInterest->resolveFeeCategoryId($space) : null;
+
                 $transaction = $this->transactionService->recordTransfer($space, $actor, [
                     'source_account_id' => $sourceAccount->id,
                     'destination_account_id' => $destAccount->id,
                     'amount' => $amount,
+                    'fee_amount' => $lateInterestAmount,
+                    'fee_category_id' => $feeCategoryId,
                     'transaction_date' => $txDate,
                     'transaction_time' => $overrideData['transaction_time'] ?? now()->format('H:i:s'),
-                    'description' => $description,
+                    'description' => $description.$lateSuffix,
                     'member_id' => $lockedSchedule->member_id,
                     'skip_activity_log' => true,
                 ]);
             }
 
+            $occurrenceAmount = $lockedSchedule->isExpense() ? (int) round($amount + $lateInterestAmount) : $amount;
+
             if ($occurrence) {
                 $occurrence->update([
                     'transaction_id' => $transaction->id,
                     'status' => 'confirmed',
-                    'amount' => $amount,
+                    'amount' => $occurrenceAmount,
+                    'late_interest_amount' => $lateInterestAmount,
                     'confirmed_at' => now(),
                     'confirmed_by' => $actor->id,
                     'notes' => $overrideData['notes'] ?? null,
@@ -688,7 +735,8 @@ class RecurringService
                     'due_date' => $dueDateStr,
                     'transaction_id' => $transaction->id,
                     'status' => 'confirmed',
-                    'amount' => $amount,
+                    'amount' => $occurrenceAmount,
+                    'late_interest_amount' => $lateInterestAmount,
                     'confirmed_at' => now(),
                     'confirmed_by' => $actor->id,
                     'notes' => $overrideData['notes'] ?? null,
@@ -726,7 +774,7 @@ class RecurringService
             $this->activityLog->log(
                 module: 'recurring',
                 action: 'confirmed',
-                description: "Mengonfirmasi jadwal berulang \"{$lockedSchedule->name}\" ({$dueDateStr}) sebesar ".$this->activityLog->formatCurrency($amount),
+                description: "Mengonfirmasi jadwal berulang \"{$lockedSchedule->name}\" ({$dueDateStr}) sebesar ".$this->activityLog->formatCurrency($amount + $lateInterestAmount).$lateSuffix,
                 space: $space,
                 actor: $actor,
                 subject: $lockedSchedule,
@@ -735,6 +783,8 @@ class RecurringService
                     'due_date' => $dueDateStr,
                     'transaction_date' => $txDate,
                     'amount' => $amount,
+                    'late_interest_amount' => $lateInterestAmount,
+                    'total_amount' => round($amount + $lateInterestAmount, 2),
                     'transaction_id' => $transaction->id,
                 ],
             );

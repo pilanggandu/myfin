@@ -2,14 +2,26 @@
 
 namespace App\Http\Requests\Recurring;
 
+use App\Http\Requests\Concerns\NormalizesMonetaryInputs;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class UpdateRecurringScheduleRequest extends FormRequest
 {
+    use NormalizesMonetaryInputs;
+
     public function authorize(): bool
     {
         return $this->user()->can('update', $this->route('recurring'));
+    }
+
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('late_interest_rate')) {
+            $this->merge([
+                'late_interest_rate' => $this->normalizeRateInput($this->input('late_interest_rate'), 5),
+            ]);
+        }
     }
 
     public function rules(): array
@@ -70,6 +82,9 @@ class UpdateRecurringScheduleRequest extends FormRequest
                 'integer',
                 'min:1',
             ],
+            'late_interest_type' => ['nullable', 'string', Rule::in(['none', 'daily', 'monthly', 'fixed_once'])],
+            'late_interest_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'late_grace_days' => ['nullable', 'integer', 'min:0', 'max:365'],
             'description' => ['nullable', 'string', 'max:500'],
             'status' => ['nullable', 'string', Rule::in(['active', 'paused', 'cancelled', 'archived', 'completed'])],
         ];

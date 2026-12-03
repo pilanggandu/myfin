@@ -379,7 +379,7 @@ class RecurringScheduleController extends Controller
             $request->validated()
         );
 
-        $formattedAmt = 'Rp '.number_format($transaction->totalAmount(), 0, ',', '.');
+        $formattedAmt = 'Rp '.number_format($transaction->totalDeductedFromSource(), 0, ',', '.');
 
         return redirect()->back()->with('status', "Pembayaran/transfer jadwal \"{$recurring->name}\" periode {$dueDate} ({$formattedAmt}) berhasil dicatat.");
     }

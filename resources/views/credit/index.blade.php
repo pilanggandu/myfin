@@ -72,12 +72,18 @@
 
     <!-- Alert: Cicilan Terlambat / Jatuh Tempo Segera -->
     @if ($overdueInstallments->isNotEmpty())
+        @php
+            $overdueBaseTotal = (float) $overdueInstallments->sum('total_amount');
+            $overdueLateTotal = round((float) $overdueInstallments->sum(fn ($i) => $i->estimatedLateInterest()), 2);
+        @endphp
         <div class="mb-6 p-4 rounded-xl border border-red/30 bg-red/10 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
             <div class="flex items-center gap-3">
                 <span class="text-2xl">⚠️</span>
                 <div>
                     <span class="font-bold text-red text-sm block">Perhatian: Ada {{ $overdueInstallments->count() }} cicilan terlambat melewati tanggal jatuh tempo!</span>
-                    <span class="text-muted">Total tunggakan: <strong class="text-charcoal privacy-balance" data-raw-value="Rp {{ number_format($overdueInstallments->sum('total_amount'), 0, ',', '.') }}">Rp {{ number_format($overdueInstallments->sum('total_amount'), 0, ',', '.') }}</strong>. Segera lakukan pelunasan untuk menjaga kesehatan finansial Anda.</span>
+                    <span class="text-muted">
+                        Total tunggakan: <strong class="text-charcoal privacy-balance" data-raw-value="Rp {{ number_format($overdueBaseTotal, 0, ',', '.') }}">Rp {{ number_format($overdueBaseTotal, 0, ',', '.') }}</strong>@if ($overdueLateTotal > 0) + estimasi bunga terlambat <strong class="text-red privacy-balance" data-raw-value="Rp {{ number_format($overdueLateTotal, fmod($overdueLateTotal, 1.0) == 0.0 ? 0 : 2, ',', '.') }}">Rp {{ number_format($overdueLateTotal, fmod($overdueLateTotal, 1.0) == 0.0 ? 0 : 2, ',', '.') }}</strong>@endif. Segera lakukan pelunasan untuk menjaga kesehatan finansial Anda.
+                    </span>
                 </div>
             </div>
             <a href="{{ route('credit.index', ['tab' => 'plans']) }}" class="self-start sm:self-auto min-h-[36px] inline-flex items-center px-3.5 py-1.5 bg-red text-white font-bold rounded-lg hover:bg-red/90 transition shadow-xs text-xs whitespace-nowrap">
@@ -431,6 +437,11 @@
                                         </button>
                                     </div>
                                 @endif
+                                @if ($account->lateInterestRuleLabel())
+                                    <div class="flex justify-between items-center text-[11px] text-amber-700 dark:text-amber-300 pt-1">
+                                        <span class="font-medium">{{ $account->lateInterestRuleLabel() }}</span>
+                                    </div>
+                                @endif
                             </div>
 
                             @php
@@ -506,9 +517,21 @@
                             @if (!$account->isArchived())
                                 <div class="grid {{ $liability > 0 ? 'grid-cols-2' : 'grid-cols-1' }} gap-2">
                                     @if ($liability > 0)
+                                        @php
+                                            $pendingForPayBill = $account->installmentPlans
+                                                ->where('status', 'active')
+                                                ->flatMap(fn ($p) => $p->installments->where('status', 'pending'))
+                                                ->sortBy([['due_date', 'asc'], ['id', 'asc']])
+                                                ->values()
+                                                ->map(fn ($i) => [
+                                                    'id' => $i->id,
+                                                    'due_date' => $i->due_date->toDateString(),
+                                                    'principal_amount' => (float) $i->principal_amount,
+                                                ]);
+                                        @endphp
                                         <button 
                                             type="button" 
-                                            onclick="openPayBillModal({{ $account->id }}, '{{ addslashes($account->name) }}', {{ $statement['total_pending'] }}, '{{ $statement['formatted_total_pending'] }}', {{ $liability }}, '{{ $account->formatted_liability }}', {{ json_encode($statement['installments']->where('status', 'pending')->pluck('id')->values()) }})" 
+                                            onclick="openPayBillModal({{ $account->id }}, '{{ addslashes($account->name) }}', {{ $statement['total_pending'] }}, '{{ $statement['formatted_total_pending'] }}', {{ $liability }}, '{{ $account->formatted_liability }}', {{ json_encode($statement['installments']->where('status', 'pending')->pluck('id')->values()) }}, '{{ $account->late_interest_type ?? 'none' }}', {{ (float) ($account->late_interest_rate ?? 0) }}, {{ (int) ($account->late_grace_days ?? 0) }}, {{ json_encode($pendingForPayBill) }})" 
                                             class="w-full min-h-[40px] sm:min-h-[36px] px-3 py-1.5 bg-forest text-white rounded-lg text-xs font-bold hover:bg-forest-hover transition cursor-pointer shadow-xs inline-flex items-center justify-center gap-1.5 focus:outline-none focus:ring-2 focus:ring-forest/50"
                                         >
                                             <span>Bayar Tagihan</span>
@@ -921,6 +944,14 @@
                     </div>
                 </div>
 
+                @include('partials._late-interest-fields', [
+                    'prefix' => 'credit_account_late_interest',
+                    'typeValue' => 'none',
+                    'rateValue' => 0,
+                    'graceValue' => 0,
+                    'subtitle' => 'Jika pembayaran cicilan atau tagihan kartu melewati tanggal jatuh tempo, bunga keterlambatan otomatis dihitung.',
+                ])
+
                 <div class="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2 pt-4 border-t border-line">
                     <button 
                         type="button" 
@@ -1073,7 +1104,7 @@
 
                 <div>
                     <label for="pay_bill_amount" class="block text-xs font-semibold text-charcoal mb-1">
-                        Nominal Pembayaran (Rp) <span class="text-red">*</span>
+                        Nominal Pembayaran Pokok Tagihan (Rp) <span class="text-red">*</span>
                     </label>
                     <input 
                         type="number" 
@@ -1083,6 +1114,7 @@
                         min="0.01"
                         step="any"
                         placeholder="Contoh: 1500000"
+                        oninput="recalculatePayBillLateInterest()"
                         onfocus="this.select()"
                         class="w-full px-3 py-2.5 text-xs border border-line rounded-lg bg-panel text-charcoal font-mono font-bold text-base focus:outline-none focus:ring-1 focus:ring-forest"
                     >
@@ -1098,9 +1130,40 @@
                         name="payment_date" 
                         id="pay_bill_payment_date" 
                         required 
+                        onchange="recalculatePayBillLateInterest()"
                         value="{{ (app('currentSpace') ? app('currentSpace')->now() : now())->toDateString() }}"
                         class="w-full px-3 py-2.5 text-xs border border-line rounded-lg bg-panel text-charcoal focus:outline-none focus:ring-1 focus:ring-forest"
                     >
+                </div>
+
+                <div id="payBillLateInterestBox" class="hidden p-3 rounded-xl border border-amber-500/30 bg-amber-50/60 dark:bg-amber-950/20 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold text-amber-800 dark:text-amber-300">Bunga Keterlambatan</span>
+                        <label class="inline-flex items-center gap-1.5 text-[11px] text-charcoal cursor-pointer">
+                            <input type="checkbox" name="waive_late_interest" id="pay_bill_waive_late" value="1" onchange="togglePayBillWaiveLate(this.checked)" class="rounded border-line text-forest focus:ring-forest">
+                            <span>Bebaskan (Rp 0)</span>
+                        </label>
+                    </div>
+                    <div id="payBillLateNotice" class="text-[11px] text-muted"></div>
+                    <div>
+                        <label for="pay_bill_late_interest_amount" class="block text-[11px] font-semibold text-charcoal mb-1">
+                            Nominal Bunga Keterlambatan (Rp)
+                        </label>
+                        <input
+                            type="number"
+                            name="late_interest_amount"
+                            id="pay_bill_late_interest_amount"
+                            min="0"
+                            step="any"
+                            value="0"
+                            oninput="updatePayBillSummary()"
+                            class="w-full px-3 py-2 text-xs border border-line rounded-lg bg-panel text-charcoal font-mono font-bold focus:outline-none focus:ring-1 focus:ring-forest"
+                        >
+                    </div>
+                    <div class="pt-1.5 border-t border-amber-500/20 flex items-center justify-between text-xs">
+                        <span class="text-muted font-semibold">Total Keluar dari Rekening:</span>
+                        <span id="payBillTotalOutflowText" class="font-mono font-bold text-charcoal">Rp 0</span>
+                    </div>
                 </div>
 
                 <div>
@@ -1134,18 +1197,35 @@
         </div>
     </div>
 
+    @include('partials._late-interest-js')
     <script>
         let currentModalStatementAmount = 0;
         let currentModalTotalLiability = 0;
         let currentModalPendingIds = [];
+        let currentModalLateConfig = { type: 'none', rate: 0, graceDays: 0, installments: [] };
+        let currentModalPayMode = 'statement';
 
-        function openPayBillModal(id, name, statementAmount, formattedStatementAmount, totalLiability, formattedTotalLiability, pendingIds = []) {
+        function openPayBillModal(id, name, statementAmount, formattedStatementAmount, totalLiability, formattedTotalLiability, pendingIds = [], lateType = 'none', lateRate = 0, lateGraceDays = 0, pendingInstallments = []) {
             document.getElementById('payBillModalTitle').textContent = 'Bayar Tagihan ' + name;
             document.getElementById('payBillForm').action = "/credit/accounts/" + id + "/pay-bill";
 
             currentModalStatementAmount = Number(statementAmount) || 0;
             currentModalTotalLiability = Number(totalLiability) || 0;
             currentModalPendingIds = Array.isArray(pendingIds) ? pendingIds : [];
+            currentModalLateConfig = {
+                type: lateType || 'none',
+                rate: Number(lateRate) || 0,
+                graceDays: parseInt(lateGraceDays, 10) || 0,
+                installments: Array.isArray(pendingInstallments) ? pendingInstallments : [],
+            };
+
+            const waiveBox = document.getElementById('pay_bill_waive_late');
+            if (waiveBox) waiveBox.checked = false;
+            const lateInput = document.getElementById('pay_bill_late_interest_amount');
+            if (lateInput) {
+                lateInput.disabled = false;
+                lateInput.value = 0;
+            }
 
             document.getElementById('quickStatementAmountText').textContent = formattedStatementAmount || 'Rp 0';
             document.getElementById('quickTotalAmountText').textContent = formattedTotalLiability || 'Rp 0';
@@ -1162,6 +1242,7 @@
         }
 
         function selectQuickAmount(type) {
+            currentModalPayMode = type;
             const btnStatement = document.getElementById('btnQuickStatement');
             const btnTotal = document.getElementById('btnQuickTotal');
             const inputAmount = document.getElementById('pay_bill_amount');
@@ -1184,6 +1265,98 @@
                 btnTotal.className = 'px-2.5 py-1.5 rounded-lg text-xs font-bold border border-forest bg-forest/10 text-forest text-left transition cursor-pointer';
                 btnStatement.className = 'px-2.5 py-1.5 rounded-lg text-xs font-bold border border-line bg-panel text-muted hover:text-charcoal text-left transition cursor-pointer';
                 inputAmount.value = currentModalTotalLiability;
+            }
+
+            recalculatePayBillLateInterest();
+        }
+
+        function recalculatePayBillLateInterest() {
+            const box = document.getElementById('payBillLateInterestBox');
+            const notice = document.getElementById('payBillLateNotice');
+            const lateInput = document.getElementById('pay_bill_late_interest_amount');
+            const waiveBox = document.getElementById('pay_bill_waive_late');
+            const payDate = document.getElementById('pay_bill_payment_date')?.value || '';
+            const amount = Number(document.getElementById('pay_bill_amount')?.value) || 0;
+
+            if (!box || !lateInput) return;
+
+            let autoTotal = 0;
+            let overdueCount = 0;
+            if (currentModalLateConfig.type !== 'none' && currentModalLateConfig.rate > 0 && payDate) {
+                const items = currentModalPayMode === 'statement' && currentModalPendingIds.length > 0
+                    ? currentModalLateConfig.installments.filter(i => currentModalPendingIds.includes(i.id))
+                    : currentModalLateConfig.installments;
+
+                let remaining = amount;
+                for (const inst of items) {
+                    const base = currentModalPayMode === 'statement'
+                        ? Number(inst.principal_amount)
+                        : Math.min(remaining, Number(inst.principal_amount));
+                    if (base <= 0) break;
+                    const res = window.ArusLateInterest.calculate(
+                        base,
+                        inst.due_date,
+                        payDate,
+                        currentModalLateConfig.type,
+                        currentModalLateConfig.rate,
+                        currentModalLateConfig.graceDays
+                    );
+                    if (res.amount > 0) {
+                        autoTotal += res.amount;
+                        overdueCount++;
+                    }
+                    if (currentModalPayMode !== 'statement') {
+                        remaining -= base;
+                    }
+                }
+            }
+
+            autoTotal = Math.round(autoTotal * 100) / 100;
+
+            if (autoTotal > 0 || currentModalLateConfig.type !== 'none') {
+                const hasOverdue = autoTotal > 0;
+                if (hasOverdue) {
+                    box.classList.remove('hidden');
+                    if (notice) {
+                        notice.textContent = overdueCount + ' item tagihan melewati jatuh tempo pada tanggal bayar ini. Estimasi bunga otomatis: ' + window.ArusLateInterest.formatCurrency(autoTotal) + '.';
+                    }
+                    if (!waiveBox || !waiveBox.checked) {
+                        lateInput.value = autoTotal;
+                    }
+                } else {
+                    box.classList.add('hidden');
+                    if (!waiveBox || !waiveBox.checked) {
+                        lateInput.value = 0;
+                    }
+                }
+            } else {
+                box.classList.add('hidden');
+                lateInput.value = 0;
+            }
+
+            updatePayBillSummary();
+        }
+
+        function togglePayBillWaiveLate(checked) {
+            const lateInput = document.getElementById('pay_bill_late_interest_amount');
+            if (!lateInput) return;
+            if (checked) {
+                lateInput.value = 0;
+                lateInput.disabled = true;
+            } else {
+                lateInput.disabled = false;
+                recalculatePayBillLateInterest();
+            }
+            updatePayBillSummary();
+        }
+
+        function updatePayBillSummary() {
+            const amount = Number(document.getElementById('pay_bill_amount')?.value) || 0;
+            const waive = document.getElementById('pay_bill_waive_late')?.checked;
+            const late = waive ? 0 : (Number(document.getElementById('pay_bill_late_interest_amount')?.value) || 0);
+            const totalEl = document.getElementById('payBillTotalOutflowText');
+            if (totalEl) {
+                totalEl.textContent = window.ArusLateInterest.formatCurrency(amount + late);
             }
         }
 
@@ -1225,6 +1398,10 @@
             document.getElementById('credit_account_sub_limit').value = '';
             document.getElementById('credit_account_billing_cycle').value = '';
             document.getElementById('credit_account_due_day').value = '';
+            document.getElementById('credit_account_late_interest_type').value = 'none';
+            document.getElementById('credit_account_late_interest_rate').value = '';
+            document.getElementById('credit_account_late_interest_grace').value = '0';
+            window.onLateInterestTypeChange('credit_account_late_interest');
             document.getElementById('btnSaveCreditAccountText').textContent = 'Simpan Akun Kredit';
             document.getElementById('creditAccountModal').classList.remove('hidden');
             setTimeout(() => document.getElementById('credit_account_name').focus(), 50);
@@ -1253,6 +1430,13 @@
 
             document.getElementById('credit_account_billing_cycle').value = account.billing_cycle_day || '';
             document.getElementById('credit_account_due_day').value = account.due_day || '';
+            document.getElementById('credit_account_late_interest_type').value = account.late_interest_type || 'none';
+            const rateNum = Number(account.late_interest_rate || 0);
+            document.getElementById('credit_account_late_interest_rate').value = rateNum > 0
+                ? String(rateNum).replace('.', ',')
+                : '';
+            document.getElementById('credit_account_late_interest_grace').value = account.late_grace_days ?? 0;
+            window.onLateInterestTypeChange('credit_account_late_interest');
             document.getElementById('btnSaveCreditAccountText').textContent = 'Perbarui Akun Kredit';
             document.getElementById('creditAccountModal').classList.remove('hidden');
             setTimeout(() => document.getElementById('credit_account_name').focus(), 50);

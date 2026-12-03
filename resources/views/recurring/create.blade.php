@@ -421,6 +421,14 @@
                                 class="field-input w-full text-xs"
                             >{{ old('description') }}</textarea>
                         </div>
+
+                        @include('partials._late-interest-fields', [
+                            'prefix' => 'recurring_late_interest',
+                            'typeValue' => 'none',
+                            'rateValue' => 0,
+                            'graceValue' => 0,
+                            'subtitle' => 'Opsional: kenakan bunga keterlambatan otomatis jika konfirmasi pembayaran melewati jatuh tempo dan masa tenggang.',
+                        ])
                     </div>
                 </div>
 

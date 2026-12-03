@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\LateInterestService;
 use App\Services\SubscriptionAnalyticsService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -30,6 +31,9 @@ class RecurringSchedule extends Model
         'next_due_date',
         'amount',
         'is_variable_amount',
+        'late_interest_type',
+        'late_interest_rate',
+        'late_grace_days',
         'description',
         'status',
         'archived_at',
@@ -45,6 +49,8 @@ class RecurringSchedule extends Model
             'anchor_day' => 'integer',
             'amount' => 'integer',
             'is_variable_amount' => 'boolean',
+            'late_interest_rate' => 'float',
+            'late_grace_days' => 'integer',
             'archived_at' => 'datetime',
         ];
     }
@@ -289,5 +295,65 @@ class RecurringSchedule extends Model
     public function subscriptionAnalysis(?Carbon $today = null): array
     {
         return app(SubscriptionAnalyticsService::class)->analyzeSchedule($this, $today);
+    }
+
+    public function hasLateInterest(): bool
+    {
+        return in_array($this->late_interest_type, ['daily', 'monthly', 'fixed_once'], true)
+            && (float) $this->late_interest_rate > 0;
+    }
+
+    /**
+     * Kembalikan aturan bunga efektif (milik jadwal sendiri, atau warisan dari akun kredit untuk jadwal bayar tagihan kredit).
+     *
+     * @return array{type: string, rate: float, grace_days: int}
+     */
+    public function effectiveLateInterestConfig(): array
+    {
+        if ($this->hasLateInterest()) {
+            return [
+                'type' => (string) $this->late_interest_type,
+                'rate' => (float) ($this->late_interest_rate ?? 0),
+                'grace_days' => (int) ($this->late_grace_days ?? 0),
+            ];
+        }
+
+        if ($this->isCreditPayment() && $this->creditAccount && $this->creditAccount->hasLateInterest()) {
+            return [
+                'type' => (string) $this->creditAccount->late_interest_type,
+                'rate' => (float) ($this->creditAccount->late_interest_rate ?? 0),
+                'grace_days' => (int) ($this->creditAccount->late_grace_days ?? 0),
+            ];
+        }
+
+        return [
+            'type' => 'none',
+            'rate' => 0.0,
+            'grace_days' => 0,
+        ];
+    }
+
+    public function lateInterestRuleLabel(): ?string
+    {
+        $cfg = $this->effectiveLateInterestConfig();
+
+        return app(LateInterestService::class)->describeRule($cfg['type'], $cfg['rate'], $cfg['grace_days']);
+    }
+
+    /**
+     * @return array{days_overdue: int, chargeable_days: int, months_charged: int, late_interest_amount: float, type: string, rate: float, grace_days: int}
+     */
+    public function calculateLateInterestFor(float $baseAmount, Carbon|string $dueDate, Carbon|string $paymentDate): array
+    {
+        $cfg = $this->effectiveLateInterestConfig();
+
+        return app(LateInterestService::class)->calculate(
+            $baseAmount,
+            $dueDate,
+            $paymentDate,
+            $cfg['type'],
+            $cfg['rate'],
+            $cfg['grace_days']
+        );
     }
 }

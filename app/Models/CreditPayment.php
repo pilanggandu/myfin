@@ -19,6 +19,7 @@ class CreditPayment extends Model
         'principal_amount',
         'interest_amount',
         'fee_amount',
+        'late_interest_amount',
         'total_amount',
         'payment_date',
         'notes',
@@ -30,6 +31,7 @@ class CreditPayment extends Model
             'principal_amount' => 'integer',
             'interest_amount' => 'integer',
             'fee_amount' => 'integer',
+            'late_interest_amount' => 'float',
             'total_amount' => 'integer',
             'payment_date' => 'date',
         ];

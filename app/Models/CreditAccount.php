@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\LateInterestService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -24,6 +25,9 @@ class CreditAccount extends Model
         'sub_limit',
         'billing_cycle_day',
         'due_day',
+        'late_interest_type',
+        'late_interest_rate',
+        'late_grace_days',
         'archived_at',
     ];
 
@@ -34,6 +38,8 @@ class CreditAccount extends Model
             'sub_limit' => 'float',
             'billing_cycle_day' => 'integer',
             'due_day' => 'integer',
+            'late_interest_rate' => 'float',
+            'late_grace_days' => 'integer',
             'archived_at' => 'datetime',
         ];
     }
@@ -330,6 +336,8 @@ class CreditAccount extends Model
 
         $pendingCount = $installments->where('status', 'pending')->count();
         $isFullyPaid = $installments->isNotEmpty() && $pendingCount === 0;
+        $estimatedLateInterest = round((float) $installments->where('status', 'pending')->sum(fn (Installment $inst): float => $inst->estimatedLateInterest()), 2);
+        $totalPendingWithLate = round($totalPending + $estimatedLateInterest, 2);
 
         return [
             'month_year' => $date->format('Y-m'),
@@ -340,9 +348,13 @@ class CreditAccount extends Model
             'total_billed' => $totalBilled,
             'total_pending' => $totalPending,
             'total_paid' => $totalPaid,
+            'estimated_late_interest' => $estimatedLateInterest,
+            'total_pending_with_late_interest' => $totalPendingWithLate,
             'formatted_total_billed' => 'Rp '.number_format($totalBilled, 0, ',', '.'),
             'formatted_total_pending' => 'Rp '.number_format($totalPending, 0, ',', '.'),
             'formatted_total_paid' => 'Rp '.number_format($totalPaid, 0, ',', '.'),
+            'formatted_estimated_late_interest' => 'Rp '.number_format($estimatedLateInterest, fmod($estimatedLateInterest, 1.0) == 0.0 ? 0 : 2, ',', '.'),
+            'formatted_total_pending_with_late_interest' => 'Rp '.number_format($totalPendingWithLate, fmod($totalPendingWithLate, 1.0) == 0.0 ? 0 : 2, ',', '.'),
             'is_fully_paid' => $isFullyPaid,
             'item_count' => $installments->count(),
             'pending_count' => $pendingCount,
@@ -400,5 +412,35 @@ class CreditAccount extends Model
         }
 
         return $txDate->copy()->addMonthNoOverflow();
+    }
+
+    public function hasLateInterest(): bool
+    {
+        return in_array($this->late_interest_type, ['daily', 'monthly', 'fixed_once'], true)
+            && (float) $this->late_interest_rate > 0;
+    }
+
+    public function lateInterestRuleLabel(): ?string
+    {
+        return app(LateInterestService::class)->describeRule(
+            $this->late_interest_type,
+            (float) ($this->late_interest_rate ?? 0),
+            (int) ($this->late_grace_days ?? 0)
+        );
+    }
+
+    /**
+     * @return array{days_overdue: int, chargeable_days: int, months_charged: int, late_interest_amount: float, type: string, rate: float, grace_days: int}
+     */
+    public function calculateLateInterestFor(float $baseAmount, Carbon|string $dueDate, Carbon|string $paymentDate): array
+    {
+        return app(LateInterestService::class)->calculate(
+            $baseAmount,
+            $dueDate,
+            $paymentDate,
+            $this->late_interest_type,
+            (float) ($this->late_interest_rate ?? 0),
+            (int) ($this->late_grace_days ?? 0)
+        );
     }
 }
