@@ -32,6 +32,15 @@ class UpdateTransactionRequest extends FormRequest
             }
             $this->merge(['payments' => $payments]);
         }
+        if ($this->has('splits') && is_array($this->input('splits'))) {
+            $splits = $this->input('splits');
+            foreach ($splits as $key => $split) {
+                if (isset($split['amount'])) {
+                    $splits[$key]['amount'] = $this->normalizeMonetaryInput($split['amount']);
+                }
+            }
+            $this->merge(['splits' => $splits]);
+        }
     }
 
     public function rules(): array
@@ -56,6 +65,9 @@ class UpdateTransactionRequest extends FormRequest
             ],
         ];
 
+        $isSplit = $this->boolean('is_split');
+        $rules['is_split'] = ['nullable', 'boolean'];
+
         $isSplitPayment = $this->boolean('is_split_payment');
         $rules['is_split_payment'] = ['nullable', 'boolean'];
 
@@ -68,7 +80,7 @@ class UpdateTransactionRequest extends FormRequest
                     ->whereNull('archived_at'),
             ];
             $rules['category_id'] = [
-                'required',
+                $isSplit ? 'nullable' : 'required',
                 'integer',
                 Rule::exists('categories', 'id')
                     ->where('space_id', $spaceId)
@@ -87,6 +99,27 @@ class UpdateTransactionRequest extends FormRequest
                         ->whereNull('archived_at'),
                 ];
                 $rules['payments.*.amount'] = ['required', 'numeric', 'min:0.01'];
+            }
+
+            if ($isSplit) {
+                $rules['splits'] = ['required', 'array', 'min:2'];
+                $rules['splits.*.category_id'] = [
+                    'required',
+                    'integer',
+                    Rule::exists('categories', 'id')
+                        ->where('space_id', $spaceId)
+                        ->where('type', $type)
+                        ->whereNull('archived_at'),
+                ];
+                $rules['splits.*.member_id'] = [
+                    'nullable',
+                    'integer',
+                    Rule::exists('members', 'id')
+                        ->where('space_id', $spaceId)
+                        ->whereNull('archived_at'),
+                ];
+                $rules['splits.*.amount'] = ['required', 'numeric', 'min:0.01'];
+                $rules['splits.*.notes'] = ['nullable', 'string', 'max:255'];
             }
         } elseif ($type === 'transfer') {
             $rules['source_account_id'] = [
@@ -128,6 +161,17 @@ class UpdateTransactionRequest extends FormRequest
                     $sum = round(array_sum(array_map(fn ($p) => (float) ($p['amount'] ?? 0), $payments)), 2);
                     if (abs($sum - round($totalAmount, 2)) >= 0.01) {
                         $validator->errors()->add('payments', 'Total alokasi rekening pembayaran (Rp '.number_format($sum, 0, ',', '.').') harus tepat sama dengan total nominal transaksi (Rp '.number_format($totalAmount, 0, ',', '.').').');
+                    }
+                }
+            }
+
+            if ($this->boolean('is_split')) {
+                $totalAmount = (float) $this->input('amount', 0);
+                $splits = $this->input('splits', []);
+                if (is_array($splits) && count($splits) >= 2) {
+                    $sum = round(array_sum(array_map(fn ($s) => (float) ($s['amount'] ?? 0), $splits)), 2);
+                    if (abs($sum - round($totalAmount, 2)) >= 0.01) {
+                        $validator->errors()->add('splits', 'Total alokasi kategori (Rp '.number_format($sum, 0, ',', '.').') harus tepat sama dengan total nominal transaksi (Rp '.number_format($totalAmount, 0, ',', '.').').');
                     }
                 }
             }

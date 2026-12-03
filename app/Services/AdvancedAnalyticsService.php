@@ -576,6 +576,7 @@ class AdvancedAnalyticsService
             ->where('financial_transactions.space_id', $spaceId)
             ->where('financial_transactions.status', 'posted')
             ->where('financial_transactions.type', 'expense')
+            ->where('financial_transactions.is_split', false)
             ->whereBetween('financial_transactions.transaction_date', [$startDate, $endDate]);
 
         if ($accountId !== null) {
@@ -601,6 +602,50 @@ class AdvancedAnalyticsService
                 'count' => (int) $row->tx_count,
                 'amount' => (int) round((float) $row->total_amount),
             ];
+        }
+
+        $splitQuery = DB::table('transaction_splits')
+            ->join('financial_transactions', 'transaction_splits.transaction_id', '=', 'financial_transactions.id')
+            ->join('categories', 'transaction_splits.category_id', '=', 'categories.id')
+            ->where('financial_transactions.space_id', $spaceId)
+            ->where('financial_transactions.status', 'posted')
+            ->where('financial_transactions.type', 'expense')
+            ->where('financial_transactions.is_split', true)
+            ->whereBetween('financial_transactions.transaction_date', [$startDate, $endDate]);
+
+        if ($accountId !== null) {
+            $splitQuery->join('transaction_entries', function ($join) use ($accountId) {
+                $join->on('financial_transactions.id', '=', 'transaction_entries.transaction_id')
+                    ->where('transaction_entries.account_id', '=', $accountId);
+            });
+            $splitAmountExpr = 'SUM(CASE WHEN financial_transactions.is_split_payment = 1 THEN transaction_splits.amount * ABS(transaction_entries.amount_signed) / NULLIF((SELECT SUM(ABS(te2.amount_signed)) FROM transaction_entries te2 WHERE te2.transaction_id = financial_transactions.id AND te2.amount_signed < 0), 0) ELSE transaction_splits.amount END)';
+        } else {
+            $splitAmountExpr = 'SUM(transaction_splits.amount)';
+        }
+
+        $splitRows = $splitQuery
+            ->groupBy('categories.id', 'categories.name')
+            ->select(
+                'categories.id',
+                'categories.name',
+                DB::raw('COUNT(DISTINCT financial_transactions.id) as tx_count'),
+                DB::raw("{$splitAmountExpr} as total_amount")
+            )
+            ->get();
+
+        foreach ($splitRows as $splitRow) {
+            $id = (int) $splitRow->id;
+            if (isset($result[$id])) {
+                $result[$id]->amount += (int) round((float) $splitRow->total_amount);
+                $result[$id]->count += (int) $splitRow->tx_count;
+            } else {
+                $result[$id] = (object) [
+                    'id' => $id,
+                    'name' => $splitRow->name,
+                    'count' => (int) $splitRow->tx_count,
+                    'amount' => (int) round((float) $splitRow->total_amount),
+                ];
+            }
         }
 
         if ($accountId === null) {

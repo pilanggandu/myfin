@@ -782,6 +782,11 @@
                         expenseCatSelect.disabled = false;
                         incomeCatSelect.disabled = true;
                     }
+
+                    if (document.getElementById('isSplitCheckbox')?.checked) {
+                        refreshCreateSplitCategoryOptions();
+                        toggleCreateSplit(true);
+                    }
                 }
 
                 updateSuggestions();
@@ -844,6 +849,19 @@
                 updateReceipt();
             }
 
+            function refreshCreateSplitCategoryOptions() {
+                const cats = currentType === 'income' ? createIncomeCats : createExpenseCats;
+                document.querySelectorAll('.create-split-cat').forEach(sel => {
+                    const prev = sel.value;
+                    let opts = '<option value="">-- Pilih Kategori --</option>';
+                    cats.forEach(c => {
+                        const isSel = prev && String(prev) === String(c.id) ? 'selected' : '';
+                        opts += `<option value="${c.id}" ${isSel}>${c.name}</option>`;
+                    });
+                    sel.innerHTML = opts;
+                });
+            }
+
             function addCreateSplitRow(catId = null, memberId = null, amount = '', notes = '') {
                 const container = document.getElementById('createSplitRows');
                 const idx = createSplitIdx++;
@@ -861,21 +879,25 @@
                     memOpts += `<option value="${m.id}" ${sel}>${m.name}</option>`;
                 });
 
+                const safeNotes = String(notes ?? '').replace(/"/g, '&quot;');
                 const div = document.createElement('div');
                 div.className = 'p-3 rounded-lg border border-line bg-panel space-y-2 create-split-row';
                 div.innerHTML = `
                     <div class="flex items-center justify-between">
                         <span class="text-[10px] font-bold text-muted uppercase">Alokasi #${idx + 1}</span>
-                        <button type="button" onclick="removeCreateSplitRow(this)" class="text-muted hover:text-red text-xs px-1 cursor-pointer" title="Hapus Baris">✕ Hapus</button>
+                        <button type="button" onclick="removeCreateSplitRow(this)" class="min-h-[44px] sm:min-h-0 text-muted hover:text-red text-xs px-2 py-1 cursor-pointer inline-flex items-center" title="Hapus Baris">✕ Hapus</button>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <div>
-                            <select name="splits[${idx}][category_id]" class="field-select w-full text-xs create-split-cat" required>
+                            <select name="splits[${idx}][category_id]" class="field-select w-full text-xs create-split-cat" required onchange="recalculateCreateSplit()">
                                 ${catOpts}
                             </select>
                         </div>
-                        <div>
-                            <input type="number" step="any" min="0.01" name="splits[${idx}][amount]" value="${amount}" placeholder="Nominal alokasi (Rp)" class="field-input w-full text-xs font-mono font-bold create-split-amt" required oninput="recalculateCreateSplit()">
+                        <div class="flex items-center gap-1.5">
+                            <input type="number" step="any" min="0.01" name="splits[${idx}][amount]" value="${amount}" placeholder="Nominal alokasi (Rp)" class="field-input flex-1 text-xs font-mono font-bold create-split-amt" required oninput="recalculateCreateSplit()">
+                            <button type="button" onclick="fillRemainingCreateSplit(this)" class="btn-arus-secondary text-[11px] px-2.5 py-2 min-h-[44px] sm:min-h-0 whitespace-nowrap cursor-pointer shrink-0 inline-flex items-center justify-center" title="Isi sisa nominal transaksi ke kategori ini">
+                                Isi Sisa
+                            </button>
                         </div>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -885,12 +907,27 @@
                             </select>
                         </div>
                         <div>
-                            <input type="text" name="splits[${idx}][notes]" value="${notes}" placeholder="Catatan alokasi (opsional)" class="field-input w-full text-xs" maxlength="255">
+                            <input type="text" name="splits[${idx}][notes]" value="${safeNotes}" placeholder="Catatan alokasi (opsional)" class="field-input w-full text-xs" maxlength="255">
                         </div>
                     </div>
                 `;
 
                 container.appendChild(div);
+                recalculateCreateSplit();
+            }
+
+            function fillRemainingCreateSplit(btn) {
+                const targetAmt = parseFloat(document.getElementById('amountInput')?.value) || 0;
+                const row = btn.closest('.create-split-row');
+                const currentInput = row.querySelector('.create-split-amt');
+                let otherSum = 0;
+                document.querySelectorAll('.create-split-amt').forEach(inp => {
+                    if (inp !== currentInput) {
+                        otherSum += parseFloat(inp.value) || 0;
+                    }
+                });
+                const remaining = Math.max(0, Math.round((targetAmt - otherSum) * 100) / 100);
+                currentInput.value = remaining > 0 ? remaining : '';
                 recalculateCreateSplit();
             }
 
@@ -923,6 +960,7 @@
                 } else {
                     statusEl.innerHTML = `<span class="text-rose-600 dark:text-rose-400">Kelebihan Rp ${Math.round(Math.abs(diff)).toLocaleString('id-ID')}</span>`;
                 }
+                updateReceipt();
             }
 
             let createSplitPaymentIdx = 0;
@@ -1196,6 +1234,12 @@
 
                 document.getElementById('amountInput').value = submitVal;
                 document.getElementById('amountDisplay').value = displayVal;
+                if (document.getElementById('isSplitCheckbox')?.checked) {
+                    recalculateCreateSplit();
+                }
+                if (document.getElementById('isSplitPaymentCheckbox')?.checked) {
+                    recalculateCreateSplitPayment();
+                }
                 updateReceipt();
             }
 
@@ -1209,12 +1253,24 @@
                     minimumFractionDigits: isInt ? 0 : 2,
                     maximumFractionDigits: 2
                 });
+                if (document.getElementById('isSplitCheckbox')?.checked) {
+                    recalculateCreateSplit();
+                }
+                if (document.getElementById('isSplitPaymentCheckbox')?.checked) {
+                    recalculateCreateSplitPayment();
+                }
                 updateReceipt();
             }
 
             function clearAmount() {
                 document.getElementById('amountInput').value = '';
                 document.getElementById('amountDisplay').value = '';
+                if (document.getElementById('isSplitCheckbox')?.checked) {
+                    recalculateCreateSplit();
+                }
+                if (document.getElementById('isSplitPaymentCheckbox')?.checked) {
+                    recalculateCreateSplitPayment();
+                }
                 updateReceipt();
             }
 
@@ -1344,7 +1400,16 @@
                     const selectedCat = catSelect.options[catSelect.selectedIndex];
                     receiptCat.textContent = selectedCat && selectedCat.value ? selectedCat.getAttribute('data-name') : '(Belum dipilih)';
                     if (document.getElementById('isSplitCheckbox')?.checked) {
-                        receiptCat.textContent = '✂️ Terbagi (Split Transaction)';
+                        const splitRows = document.querySelectorAll('.create-split-row');
+                        const catNames = [];
+                        splitRows.forEach(r => {
+                            const sel = r.querySelector('.create-split-cat');
+                            const opt = sel && sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex] : null;
+                            if (opt && opt.value) catNames.push(opt.textContent.trim());
+                        });
+                        receiptCat.textContent = catNames.length > 0
+                            ? `Terbagi (${splitRows.length}): ${catNames.join(', ')}`
+                            : `Terbagi (${splitRows.length} Kategori)`;
                     }
 
                     receiptAccountLabel.textContent = 'Rekening Sumber:';
@@ -1389,7 +1454,16 @@
                     const selectedCat = catSelect.options[catSelect.selectedIndex];
                     receiptCat.textContent = selectedCat && selectedCat.value ? selectedCat.getAttribute('data-name') : '(Belum dipilih)';
                     if (document.getElementById('isSplitCheckbox')?.checked) {
-                        receiptCat.textContent = '✂️ Terbagi (Split Transaction)';
+                        const splitRows = document.querySelectorAll('.create-split-row');
+                        const catNames = [];
+                        splitRows.forEach(r => {
+                            const sel = r.querySelector('.create-split-cat');
+                            const opt = sel && sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex] : null;
+                            if (opt && opt.value) catNames.push(opt.textContent.trim());
+                        });
+                        receiptCat.textContent = catNames.length > 0
+                            ? `Terbagi (${splitRows.length}): ${catNames.join(', ')}`
+                            : `Terbagi (${splitRows.length} Kategori)`;
                     }
 
                     receiptAccountLabel.textContent = 'Rekening Tujuan:';

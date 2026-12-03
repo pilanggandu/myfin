@@ -749,10 +749,16 @@
                                         <span class="text-muted/75 font-mono text-[11px]">({{ $trx->formattedTime() }})</span>
                                     @endif
                                     @if ($trx->isSplit())
+                                        @php
+                                            $splitNames = $trx->splits->map(fn($s) => $s->category?->name)->filter()->values();
+                                        @endphp
                                         <span class="text-line">&bull;</span>
-                                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-forest/10 text-forest dark:bg-forest/20 dark:text-forest-light border border-forest/20" title="Terbagi ke {{ $trx->splits->count() }} kategori: {{ $trx->splits->map(fn($s) => $s->category?->name)->filter()->implode(', ') }}">
+                                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-forest/10 text-forest dark:bg-forest/20 dark:text-forest-light border border-forest/20" title="Terbagi ke {{ $trx->splits->count() }} kategori: {{ $splitNames->implode(', ') }}">
                                             <span>✂️ Pisah ({{ $trx->splits->count() }})</span>
                                         </span>
+                                        @if ($splitNames->isNotEmpty())
+                                            <span class="text-[11px] text-muted">{{ $splitNames->take(2)->implode(', ') }}{{ $splitNames->count() > 2 ? ' +' . ($splitNames->count() - 2) : '' }}</span>
+                                        @endif
                                     @elseif ($trx->category)
                                         <span class="text-line">&bull;</span>
                                         <span>{{ $trx->category->name }}</span>
@@ -765,9 +771,9 @@
                                         {{ $prefix }} Rp {{ number_format($amount, 0, ',', '.') }}
                                     </span>
                                 </div>
-                                @if ($trx->isTransfer() && (float)($trx->fee_amount ?? 0) > 0)
+                                @if (($trx->isTransfer() || $trx->isCreditPayment()) && (float)($trx->fee_amount ?? 0) > 0)
                                     <div class="text-[10px] text-muted font-normal mt-0.5">
-                                        + fee <span class="privacy-balance" data-raw-value="Rp {{ number_format($trx->fee_amount, 0, ',', '.') }}">Rp {{ number_format($trx->fee_amount, 0, ',', '.') }}</span>
+                                        + {{ $trx->isCreditPayment() ? 'bunga telat' : 'fee' }} <span class="privacy-balance" data-raw-value="Rp {{ number_format($trx->fee_amount, 0, ',', '.') }}">Rp {{ number_format($trx->fee_amount, 0, ',', '.') }}</span>
                                     </div>
                                 @endif
                                 <div>
@@ -954,9 +960,19 @@
                                 </td>
                                 <td class="py-4 px-4 whitespace-nowrap">
                                     @if ($trx->isSplit())
-                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-bold bg-forest/10 text-forest dark:bg-forest/20 dark:text-forest-light border border-forest/20" title="Terbagi ke {{ $trx->splits->count() }} kategori: {{ $trx->splits->map(fn($s) => $s->category?->name)->filter()->implode(', ') }}">
-                                            <span>✂️ Pisah ({{ $trx->splits->count() }})</span>
-                                        </span>
+                                        @php
+                                            $splitNames = $trx->splits->map(fn($s) => $s->category?->name)->filter()->values();
+                                        @endphp
+                                        <div class="inline-flex flex-col gap-0.5">
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-bold bg-forest/10 text-forest dark:bg-forest/20 dark:text-forest-light border border-forest/20 w-fit" title="Terbagi ke {{ $trx->splits->count() }} kategori: {{ $splitNames->implode(', ') }}">
+                                                <span>✂️ Pisah ({{ $trx->splits->count() }})</span>
+                                            </span>
+                                            @if ($splitNames->isNotEmpty())
+                                                <span class="text-[11px] text-muted max-w-[200px] truncate" title="{{ $splitNames->implode(', ') }}">
+                                                    {{ $splitNames->take(2)->implode(', ') }}{{ $splitNames->count() > 2 ? ' +' . ($splitNames->count() - 2) : '' }}
+                                                </span>
+                                            @endif
+                                        </div>
                                     @elseif ($trx->category)
                                         <x-badge variant="default">{{ $trx->category->name }}</x-badge>
                                     @else
@@ -987,9 +1003,9 @@
                                     <span class="privacy-balance" data-raw-value="{{ $prefix }} Rp {{ number_format($amount, 0, ',', '.') }}">
                                         {{ $prefix }} Rp {{ number_format($amount, 0, ',', '.') }}
                                     </span>
-                                    @if ($trx->isTransfer() && (float)($trx->fee_amount ?? 0) > 0)
+                                    @if (($trx->isTransfer() || $trx->isCreditPayment()) && (float)($trx->fee_amount ?? 0) > 0)
                                         <div class="text-[10px] text-muted font-normal mt-0.5">
-                                            + fee <span class="privacy-balance" data-raw-value="Rp {{ number_format($trx->fee_amount, 0, ',', '.') }}">Rp {{ number_format($trx->fee_amount, 0, ',', '.') }}</span>
+                                            + {{ $trx->isCreditPayment() ? 'bunga telat' : 'fee' }} <span class="privacy-balance" data-raw-value="Rp {{ number_format($trx->fee_amount, 0, ',', '.') }}">Rp {{ number_format($trx->fee_amount, 0, ',', '.') }}</span>
                                         </div>
                                     @endif
                                 </td>

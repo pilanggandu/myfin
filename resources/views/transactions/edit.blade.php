@@ -43,6 +43,21 @@
             }
         }
         $isSplitPaymentActive = (bool) old('is_split_payment', $transaction->isSplitPayment());
+
+        $existingSplits = [];
+        if (old('splits')) {
+            $existingSplits = old('splits');
+        } elseif ($transaction->isSplit()) {
+            foreach ($transaction->splits as $s) {
+                $existingSplits[] = [
+                    'category_id' => (string) $s->category_id,
+                    'member_id' => $s->member_id ? (string) $s->member_id : '',
+                    'amount' => (float) $s->amount,
+                    'notes' => $s->notes ?? '',
+                ];
+            }
+        }
+        $isSplitActive = (bool) old('is_split', $transaction->isSplit());
     @endphp
 
     <form method="POST" action="{{ route('transactions.update', $transaction) }}" id="editTransactionForm" novalidate>
@@ -192,7 +207,7 @@
                             </div>
 
                             <!-- Kategori -->
-                            <div>
+                            <div id="editSingleCategoryContainer" class="{{ $isSplitActive ? 'opacity-40 pointer-events-none' : '' }}">
                                 <label for="category_id" class="block text-xs font-bold text-charcoal mb-1.5">
                                     Kategori Transaksi
                                 </label>
@@ -205,7 +220,7 @@
                                     data-recent-scope="{{ $recentCategoryScope }}"
                                     data-show-recent-chips="true"
                                     data-search-placeholder="Cari kategori transaksi..."
-                                    required
+                                    {{ $isSplitActive ? '' : 'required' }}
                                     onchange="updateReceipt()"
                                 >
                                     @foreach ($categories as $cat)
@@ -260,6 +275,48 @@
                                         + Tambah Rekening Pembayaran
                                     </button>
                                     <div class="text-xs font-mono font-bold" id="editSplitPaymentStatus">
+                                        <!-- Live status -->
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Opsi Pemisahan Kategori (Multi-Kategori / Split Transaction) -->
+                        <div id="editSplitTransactionSection" class="pt-3 border-t border-line/60 space-y-3">
+                            <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                                <input
+                                    type="checkbox"
+                                    name="is_split"
+                                    id="isSplitCheckbox"
+                                    value="1"
+                                    {{ $isSplitActive ? 'checked' : '' }}
+                                    onchange="toggleEditSplit(this.checked)"
+                                    class="w-4 h-4 rounded border-line text-forest focus-visible:outline-forest cursor-pointer"
+                                >
+                                <span class="text-xs font-bold text-charcoal flex items-center gap-1.5 flex-wrap">
+                                    <span>Pisahkan ke beberapa kategori / member (Split Transaction)</span>
+                                    <span class="text-[10px] font-normal text-muted">(Bagi satu transaksi ke beberapa pos kategori)</span>
+                                </span>
+                            </label>
+                            @error('splits')
+                                <div class="field-error text-xs text-red mt-1"><span>{{ $message }}</span></div>
+                            @enderror
+
+                            <div id="editSplitContainer" class="{{ $isSplitActive ? '' : 'hidden' }} space-y-3 p-4 rounded-xl border border-forest/20 bg-forest/5 dark:bg-forest/10">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs font-bold text-forest dark:text-forest-light">Daftar Alokasi Kategori</span>
+                                    <span class="text-[11px] text-muted">Minimal 2 alokasi</span>
+                                </div>
+
+                                <div id="editSplitRows" class="space-y-2.5">
+                                    <!-- Diisi oleh JS -->
+                                </div>
+
+                                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-forest/10">
+                                    <button type="button" onclick="addEditSplitRow()" class="btn-arus-secondary text-xs min-h-[44px] sm:min-h-[34px] px-3 font-semibold cursor-pointer">
+                                        + Tambah Baris Kategori
+                                    </button>
+                                    <div class="text-xs font-mono font-bold" id="editSplitStatus">
                                         <!-- Live status -->
                                     </div>
                                 </div>
@@ -503,11 +560,156 @@
         </div>
     </form>
 
+    @php
+        $editAccountsJson = $accounts->map(fn($a) => ['id' => $a->id, 'name' => $a->name, 'balance' => $a->currentBalance()])->values();
+        $editSplitCatsJson = ($transaction->isIncome() ? $incomeCategories : $expenseCategories)
+            ->map(fn($c) => ['id' => $c->id, 'name' => $c->name])
+            ->values();
+        $editMembersJson = $members->map(fn($m) => ['id' => $m->id, 'name' => $m->name])->values();
+    @endphp
     <script>
         const trxType = '{{ $transaction->type }}';
-        const editAccounts = {!! json_encode($accounts->map(fn($a) => ['id' => $a->id, 'name' => $a->name, 'balance' => $a->currentBalance()])) !!};
+        const editAccounts = @json($editAccountsJson);
         const existingEditPayments = @json($existingPayments ?? []);
         let editSplitPaymentIdx = 0;
+
+        const editSplitCats = @json($editSplitCatsJson);
+        const editMembers = @json($editMembersJson);
+        const existingEditSplits = @json($existingSplits ?? []);
+        let editSplitIdx = 0;
+
+        function toggleEditSplit(checked) {
+            const singleContainer = document.getElementById('editSingleCategoryContainer');
+            const singleSelect = document.getElementById('category_id');
+            const container = document.getElementById('editSplitContainer');
+            if (checked) {
+                if (singleContainer) singleContainer.classList.add('opacity-40', 'pointer-events-none');
+                if (singleSelect) singleSelect.required = false;
+                if (container) container.classList.remove('hidden');
+
+                const rows = document.querySelectorAll('.edit-split-row');
+                if (rows.length < 2) {
+                    const rowsContainer = document.getElementById('editSplitRows');
+                    if (rowsContainer) {
+                        rowsContainer.innerHTML = '';
+                        editSplitIdx = 0;
+                        const targetAmt = parseFloat(document.getElementById('amountInput')?.value) || 0;
+                        const currentCatId = singleSelect ? singleSelect.value : null;
+                        const half1 = targetAmt > 0 ? Math.round(targetAmt / 2) : '';
+                        const half2 = targetAmt > 0 ? Math.round(targetAmt - half1) : '';
+                        addEditSplitRow(currentCatId, '', half1, '');
+                        addEditSplitRow('', '', half2, '');
+                    }
+                }
+                recalculateEditSplit();
+            } else {
+                if (container) container.classList.add('hidden');
+                if (singleContainer) singleContainer.classList.remove('opacity-40', 'pointer-events-none');
+                if (singleSelect) singleSelect.required = true;
+            }
+            updateReceipt();
+        }
+
+        function addEditSplitRow(catId = null, memberId = null, amount = '', notes = '') {
+            const container = document.getElementById('editSplitRows');
+            if (!container) return;
+            const idx = editSplitIdx++;
+
+            let catOpts = '<option value="">-- Pilih Kategori --</option>';
+            editSplitCats.forEach(c => {
+                const sel = catId && String(catId) === String(c.id) ? 'selected' : '';
+                catOpts += `<option value="${c.id}" ${sel}>${c.name}</option>`;
+            });
+
+            let memOpts = '<option value="">Tanpa Member (Umum)</option>';
+            editMembers.forEach(m => {
+                const sel = memberId && String(memberId) === String(m.id) ? 'selected' : '';
+                memOpts += `<option value="${m.id}" ${sel}>${m.name}</option>`;
+            });
+
+            const safeNotes = String(notes ?? '').replace(/"/g, '&quot;');
+            const div = document.createElement('div');
+            div.className = 'p-3 rounded-lg border border-line bg-panel space-y-2 edit-split-row';
+            div.innerHTML = `
+                <div class="flex items-center justify-between">
+                    <span class="text-[10px] font-bold text-muted uppercase">Alokasi #${idx + 1}</span>
+                    <button type="button" onclick="removeEditSplitRow(this)" class="min-h-[44px] sm:min-h-0 text-muted hover:text-red text-xs px-2 py-1 cursor-pointer inline-flex items-center" title="Hapus Baris">✕ Hapus</button>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div>
+                        <select name="splits[${idx}][category_id]" class="field-select w-full text-xs edit-split-cat" required onchange="recalculateEditSplit()">
+                            ${catOpts}
+                        </select>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <input type="number" step="any" min="0.01" name="splits[${idx}][amount]" value="${amount}" placeholder="Nominal alokasi (Rp)" class="field-input flex-1 text-xs font-mono font-bold edit-split-amt" required oninput="recalculateEditSplit()">
+                        <button type="button" onclick="fillRemainingEditSplit(this)" class="btn-arus-secondary text-[11px] px-2.5 py-2 min-h-[44px] sm:min-h-0 whitespace-nowrap cursor-pointer shrink-0 inline-flex items-center justify-center" title="Isi sisa nominal transaksi ke kategori ini">
+                            Isi Sisa
+                        </button>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div>
+                        <select name="splits[${idx}][member_id]" class="field-select w-full text-xs">
+                            ${memOpts}
+                        </select>
+                    </div>
+                    <div>
+                        <input type="text" name="splits[${idx}][notes]" value="${safeNotes}" placeholder="Catatan alokasi (opsional)" class="field-input w-full text-xs" maxlength="255">
+                    </div>
+                </div>
+            `;
+
+            container.appendChild(div);
+            recalculateEditSplit();
+        }
+
+        function removeEditSplitRow(btn) {
+            const rows = document.querySelectorAll('.edit-split-row');
+            if (rows.length <= 2) {
+                alert('Minimal 2 baris alokasi kategori.');
+                return;
+            }
+            btn.closest('.edit-split-row').remove();
+            recalculateEditSplit();
+        }
+
+        function fillRemainingEditSplit(btn) {
+            const targetAmt = parseFloat(document.getElementById('amountInput')?.value) || 0;
+            const row = btn.closest('.edit-split-row');
+            const currentInput = row.querySelector('.edit-split-amt');
+            let otherSum = 0;
+            document.querySelectorAll('.edit-split-amt').forEach(inp => {
+                if (inp !== currentInput) {
+                    otherSum += parseFloat(inp.value) || 0;
+                }
+            });
+            const remaining = Math.max(0, Math.round((targetAmt - otherSum) * 100) / 100);
+            currentInput.value = remaining > 0 ? remaining : '';
+            recalculateEditSplit();
+        }
+
+        function recalculateEditSplit() {
+            const targetAmt = parseFloat(document.getElementById('amountInput')?.value) || 0;
+            const amtInputs = document.querySelectorAll('.edit-split-amt');
+            let sum = 0;
+            amtInputs.forEach(inp => {
+                sum += parseFloat(inp.value) || 0;
+            });
+            sum = Math.round(sum * 100) / 100;
+            const diff = Math.round((targetAmt - sum) * 100) / 100;
+            const statusEl = document.getElementById('editSplitStatus');
+            if (!statusEl) return;
+
+            if (Math.abs(diff) < 0.01 && targetAmt > 0) {
+                statusEl.innerHTML = `<span class="text-emerald-600 dark:text-emerald-400">✓ Alokasi Pas (Rp ${Math.round(sum).toLocaleString('id-ID')})</span>`;
+            } else if (diff > 0) {
+                statusEl.innerHTML = `<span class="text-amber-600 dark:text-amber-400">Kurang Rp ${Math.round(diff).toLocaleString('id-ID')} (Total: Rp ${Math.round(sum).toLocaleString('id-ID')})</span>`;
+            } else {
+                statusEl.innerHTML = `<span class="text-rose-600 dark:text-rose-400">Lebih Rp ${Math.round(Math.abs(diff)).toLocaleString('id-ID')} (Total: Rp ${Math.round(sum).toLocaleString('id-ID')})</span>`;
+            }
+            updateReceipt();
+        }
 
         function toggleEditSplitPayment(checked) {
             const singleBlock = document.getElementById('singleAccountBlock');
@@ -674,6 +876,12 @@
 
             document.getElementById('amountInput').value = submitVal;
             document.getElementById('amountDisplay').value = displayVal;
+            if (document.getElementById('isSplitCheckbox')?.checked) {
+                recalculateEditSplit();
+            }
+            if (document.getElementById('isSplitPaymentCheckbox')?.checked) {
+                recalculateEditSplitPayment();
+            }
             updateReceipt();
         }
 
@@ -687,12 +895,24 @@
                 minimumFractionDigits: isInt ? 0 : 2,
                 maximumFractionDigits: 2
             });
+            if (document.getElementById('isSplitCheckbox')?.checked) {
+                recalculateEditSplit();
+            }
+            if (document.getElementById('isSplitPaymentCheckbox')?.checked) {
+                recalculateEditSplitPayment();
+            }
             updateReceipt();
         }
 
         function clearAmount() {
             document.getElementById('amountInput').value = '';
             document.getElementById('amountDisplay').value = '';
+            if (document.getElementById('isSplitCheckbox')?.checked) {
+                recalculateEditSplit();
+            }
+            if (document.getElementById('isSplitPaymentCheckbox')?.checked) {
+                recalculateEditSplitPayment();
+            }
             updateReceipt();
         }
 
@@ -819,10 +1039,26 @@
                 amountSignPreview.textContent = 'Kas Keluar (-)';
                 amountSignPreview.className = 'text-[11px] font-bold text-rose-500';
 
-                const catSelect = document.getElementById('category_id');
-                if (catSelect && receiptCat) {
-                    const selectedCat = catSelect.options[catSelect.selectedIndex];
-                    receiptCat.textContent = selectedCat && selectedCat.value ? selectedCat.getAttribute('data-name') : '(Belum dipilih)';
+                const isSplitCat = document.getElementById('isSplitCheckbox')?.checked;
+                if (isSplitCat && receiptCat) {
+                    const splitRows = document.querySelectorAll('.edit-split-row');
+                    const catNames = [];
+                    splitRows.forEach(r => {
+                        const sel = r.querySelector('.edit-split-cat');
+                        const opt = sel && sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex] : null;
+                        if (opt && opt.value) {
+                            catNames.push(opt.textContent.trim());
+                        }
+                    });
+                    receiptCat.textContent = catNames.length > 0
+                        ? `Terbagi (${splitRows.length}): ${catNames.join(', ')}`
+                        : `Terbagi (${splitRows.length} Kategori)`;
+                } else {
+                    const catSelect = document.getElementById('category_id');
+                    if (catSelect && receiptCat) {
+                        const selectedCat = catSelect.options[catSelect.selectedIndex];
+                        receiptCat.textContent = selectedCat && selectedCat.value ? selectedCat.getAttribute('data-name') : '(Belum dipilih)';
+                    }
                 }
 
                 const isSplit = document.getElementById('isSplitPaymentCheckbox')?.checked;
@@ -874,10 +1110,26 @@
                 amountSignPreview.textContent = 'Kas Masuk (+)';
                 amountSignPreview.className = 'text-[11px] font-bold text-emerald-600 dark:text-emerald-400';
 
-                const catSelect = document.getElementById('category_id');
-                if (catSelect && receiptCat) {
-                    const selectedCat = catSelect.options[catSelect.selectedIndex];
-                    receiptCat.textContent = selectedCat && selectedCat.value ? selectedCat.getAttribute('data-name') : '(Belum dipilih)';
+                const isSplitCat = document.getElementById('isSplitCheckbox')?.checked;
+                if (isSplitCat && receiptCat) {
+                    const splitRows = document.querySelectorAll('.edit-split-row');
+                    const catNames = [];
+                    splitRows.forEach(r => {
+                        const sel = r.querySelector('.edit-split-cat');
+                        const opt = sel && sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex] : null;
+                        if (opt && opt.value) {
+                            catNames.push(opt.textContent.trim());
+                        }
+                    });
+                    receiptCat.textContent = catNames.length > 0
+                        ? `Terbagi (${splitRows.length}): ${catNames.join(', ')}`
+                        : `Terbagi (${splitRows.length} Kategori)`;
+                } else {
+                    const catSelect = document.getElementById('category_id');
+                    if (catSelect && receiptCat) {
+                        const selectedCat = catSelect.options[catSelect.selectedIndex];
+                        receiptCat.textContent = selectedCat && selectedCat.value ? selectedCat.getAttribute('data-name') : '(Belum dipilih)';
+                    }
                 }
 
                 const isSplit = document.getElementById('isSplitPaymentCheckbox')?.checked;
@@ -1049,6 +1301,19 @@
                     }
                     toggleEditSplitPayment(true);
                 }
+
+                const isSplitCatChecked = document.getElementById('isSplitCheckbox')?.checked;
+                if (isSplitCatChecked || (Array.isArray(existingEditSplits) && existingEditSplits.length > 0)) {
+                    const rowsContainer = document.getElementById('editSplitRows');
+                    if (rowsContainer && existingEditSplits.length > 0) {
+                        rowsContainer.innerHTML = '';
+                        editSplitIdx = 0;
+                        existingEditSplits.forEach(s => {
+                            addEditSplitRow(s.category_id, s.member_id || '', s.amount, s.notes || '');
+                        });
+                    }
+                    toggleEditSplit(true);
+                }
             }
             updateReceipt();
 
@@ -1110,6 +1375,41 @@
                         if (Math.abs(sum - targetAmt) > 0.01) {
                             e.preventDefault();
                             alert(`Total alokasi rekening (Rp ${Math.round(sum).toLocaleString('id-ID')}) belum sesuai dengan nominal transaksi (Rp ${Math.round(targetAmt).toLocaleString('id-ID')}).`);
+                            return false;
+                        }
+                    }
+
+                    if (document.getElementById('isSplitCheckbox')?.checked && (trxType === 'expense' || trxType === 'income')) {
+                        const splitRows = document.querySelectorAll('.edit-split-row');
+                        if (splitRows.length < 2) {
+                            e.preventDefault();
+                            alert('Minimal 2 baris alokasi kategori untuk split transaction.');
+                            return false;
+                        }
+                        const targetAmt = parseFloat(document.getElementById('amountInput')?.value) || 0;
+                        let splitSum = 0;
+                        let emptyCat = false;
+                        let zeroSplitAmt = false;
+                        splitRows.forEach(r => {
+                            const catVal = r.querySelector('.edit-split-cat')?.value;
+                            const amtVal = parseFloat(r.querySelector('.edit-split-amt')?.value) || 0;
+                            if (!catVal) emptyCat = true;
+                            if (amtVal <= 0) zeroSplitAmt = true;
+                            splitSum += amtVal;
+                        });
+                        if (emptyCat) {
+                            e.preventDefault();
+                            alert('Semua kategori pada baris alokasi wajib dipilih.');
+                            return false;
+                        }
+                        if (zeroSplitAmt) {
+                            e.preventDefault();
+                            alert('Nominal pada setiap baris kategori harus lebih dari 0.');
+                            return false;
+                        }
+                        if (Math.abs(splitSum - targetAmt) > 0.01) {
+                            e.preventDefault();
+                            alert(`Total alokasi kategori (Rp ${Math.round(splitSum).toLocaleString('id-ID')}) belum sesuai dengan nominal transaksi (Rp ${Math.round(targetAmt).toLocaleString('id-ID')}).`);
                             return false;
                         }
                     }

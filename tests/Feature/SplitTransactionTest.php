@@ -9,6 +9,7 @@ use App\Models\FinancialTransaction;
 use App\Models\Member;
 use App\Models\Space;
 use App\Models\User;
+use App\Services\AdvancedAnalyticsService;
 use App\Services\TransactionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -410,5 +411,255 @@ class SplitTransactionTest extends TestCase
         $showResponse->assertSee('Sabun');
         $showResponse->assertSee('Kelola Alokasi');
         $showResponse->assertSee('Batalkan Split');
+    }
+
+    public function test_it_rejects_unbalanced_splits_when_storing_transaction(): void
+    {
+        $response = $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->post(route('transactions.store'), [
+                'type' => 'expense',
+                'transaction_date' => now()->toDateString(),
+                'description' => 'Split Tidak Seimbang',
+                'amount' => 200000,
+                'account_id' => $this->bankAccount->id,
+                'is_split' => 1,
+                'splits' => [
+                    ['category_id' => $this->foodCategory->id, 'amount' => 100000],
+                    ['category_id' => $this->personalCategory->id, 'amount' => 50000],
+                ],
+            ]);
+
+        $response->assertSessionHasErrors('splits');
+        $this->assertDatabaseMissing('financial_transactions', [
+            'space_id' => $this->space->id,
+            'description' => 'Split Tidak Seimbang',
+        ]);
+    }
+
+    public function test_it_can_create_split_income_transaction_directly_without_primary_category(): void
+    {
+        $salaryCategory = Category::create([
+            'space_id' => $this->space->id,
+            'name' => 'Gaji Pokok',
+            'type' => 'income',
+            'is_active' => true,
+        ]);
+        $bonusCategory = Category::create([
+            'space_id' => $this->space->id,
+            'name' => 'Bonus Proyek',
+            'type' => 'income',
+            'is_active' => true,
+        ]);
+
+        $response = $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->post(route('transactions.store'), [
+                'type' => 'income',
+                'transaction_date' => now()->toDateString(),
+                'description' => 'Transfer Gaji dan Bonus',
+                'amount' => 500000,
+                'account_id' => $this->bankAccount->id,
+                'is_split' => 1,
+                'splits' => [
+                    ['category_id' => $salaryCategory->id, 'amount' => 350000, 'notes' => 'Gaji'],
+                    ['category_id' => $bonusCategory->id, 'amount' => 150000, 'notes' => 'Bonus'],
+                ],
+            ]);
+
+        $response->assertRedirect(route('transactions.index'));
+        $response->assertSessionHas('success');
+
+        $tx = FinancialTransaction::where('space_id', $this->space->id)
+            ->where('description', 'Transfer Gaji dan Bonus')
+            ->firstOrFail();
+
+        $this->assertTrue($tx->isSplit());
+        $this->assertEquals($salaryCategory->id, $tx->category_id);
+        $this->assertCount(2, $tx->splits);
+        $this->assertEquals(500000.0, $tx->splitTotal());
+    }
+
+    public function test_it_displays_split_category_names_in_index_and_renders_edit_page(): void
+    {
+        $tx = $this->transactionService->recordExpense($this->space, $this->user, [
+            'account_id' => $this->bankAccount->id,
+            'category_id' => $this->generalCategory->id,
+            'amount' => 150000,
+            'transaction_date' => now()->toDateString(),
+            'description' => 'Belanja Bulanan Multi Kategori',
+        ]);
+
+        $this->transactionService->splitTransaction($tx, $this->user, [
+            ['category_id' => $this->foodCategory->id, 'amount' => 90000, 'notes' => 'Sembako'],
+            ['category_id' => $this->personalCategory->id, 'amount' => 60000, 'notes' => 'Toiletries'],
+        ]);
+
+        $indexResponse = $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->get(route('transactions.index'));
+
+        $indexResponse->assertOk();
+        $indexResponse->assertSee('Pisah (2)');
+        $indexResponse->assertSee('Bahan Makanan &amp; Dapur', false);
+        $indexResponse->assertSee('Kebutuhan Pribadi');
+
+        $editResponse = $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->get(route('transactions.edit', $tx));
+
+        $editResponse->assertOk();
+        $editResponse->assertSee('Pisahkan ke beberapa kategori / member (Split Transaction)');
+        $editResponse->assertSee('id="isSplitCheckbox"', false);
+        $editResponse->assertSee('Sembako');
+        $editResponse->assertSee('Toiletries');
+    }
+
+    public function test_it_can_convert_to_split_edit_splits_and_unsplit_via_update_endpoint(): void
+    {
+        $tx = $this->transactionService->recordExpense($this->space, $this->user, [
+            'account_id' => $this->bankAccount->id,
+            'category_id' => $this->generalCategory->id,
+            'amount' => 100000,
+            'transaction_date' => now()->toDateString(),
+            'description' => 'Belanja Awal Tunggal',
+        ]);
+
+        // 1. Konversi transaksi tunggal menjadi multi-kategori saat koreksi/edit
+        $splitUpdateResponse = $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->put(route('transactions.update', $tx), [
+                'version' => $tx->version,
+                'type' => 'expense',
+                'transaction_date' => $tx->transaction_date->toDateString(),
+                'description' => 'Belanja Dikoreksi Split',
+                'amount' => 180000,
+                'account_id' => $this->bankAccount->id,
+                'is_split' => 1,
+                'splits' => [
+                    [
+                        'category_id' => $this->foodCategory->id,
+                        'member_id' => $this->memberMe->id,
+                        'amount' => 120000,
+                        'notes' => 'Beras & Lauk',
+                    ],
+                    [
+                        'category_id' => $this->personalCategory->id,
+                        'member_id' => $this->memberFamily->id,
+                        'amount' => 60000,
+                        'notes' => 'Sabun & Odol',
+                    ],
+                ],
+                'reason' => 'Memecah nota ke 2 kategori',
+            ]);
+
+        $splitUpdateResponse->assertRedirect(route('transactions.show', $tx));
+        $splitUpdateResponse->assertSessionHas('success');
+
+        $tx->refresh()->load('splits', 'entries');
+        $this->assertTrue($tx->isSplit());
+        $this->assertEquals(180000.0, $tx->totalAmount());
+        $this->assertEquals($this->foodCategory->id, $tx->category_id);
+        $this->assertCount(2, $tx->splits);
+        $this->assertEquals(180000.0, $tx->splitTotal());
+        $this->assertEquals(4820000, $this->bankAccount->fresh()->currentBalance());
+
+        // 2. Kembalikan ke satu kategori (unsplit) lewat form edit
+        $unsplitUpdateResponse = $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->put(route('transactions.update', $tx), [
+                'version' => $tx->version,
+                'type' => 'expense',
+                'transaction_date' => $tx->transaction_date->toDateString(),
+                'description' => 'Belanja Kembali Tunggal',
+                'amount' => 125000,
+                'account_id' => $this->bankAccount->id,
+                'category_id' => $this->generalCategory->id,
+                'is_split' => 0,
+                'reason' => 'Gabungkan kembali menjadi satu kategori',
+            ]);
+
+        $unsplitUpdateResponse->assertRedirect(route('transactions.show', $tx));
+        $unsplitUpdateResponse->assertSessionHas('success');
+
+        $tx->refresh()->load('splits', 'entries');
+        $this->assertFalse($tx->isSplit());
+        $this->assertCount(0, $tx->splits);
+        $this->assertEquals($this->generalCategory->id, $tx->category_id);
+        $this->assertEquals(125000.0, $tx->totalAmount());
+        $this->assertEquals(4875000, $this->bankAccount->fresh()->currentBalance());
+    }
+
+    public function test_it_rejects_unbalanced_splits_when_updating_transaction(): void
+    {
+        $tx = $this->transactionService->recordExpense($this->space, $this->user, [
+            'account_id' => $this->bankAccount->id,
+            'category_id' => $this->generalCategory->id,
+            'amount' => 100000,
+            'transaction_date' => now()->toDateString(),
+            'description' => 'Transaksi Koreksi Invalid',
+        ]);
+
+        $response = $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->put(route('transactions.update', $tx), [
+                'version' => $tx->version,
+                'type' => 'expense',
+                'transaction_date' => $tx->transaction_date->toDateString(),
+                'description' => 'Transaksi Koreksi Invalid',
+                'amount' => 100000,
+                'account_id' => $this->bankAccount->id,
+                'is_split' => 1,
+                'splits' => [
+                    ['category_id' => $this->foodCategory->id, 'amount' => 40000],
+                    ['category_id' => $this->personalCategory->id, 'amount' => 40000],
+                ],
+            ]);
+
+        $response->assertSessionHasErrors('splits');
+        $this->assertFalse($tx->fresh()->isSplit());
+    }
+
+    public function test_advanced_analytics_aggregates_split_categories_without_double_counting(): void
+    {
+        $today = now()->toDateString();
+
+        // Transaksi tunggal ke kategori makanan (50.000)
+        $this->transactionService->recordExpense($this->space, $this->user, [
+            'account_id' => $this->bankAccount->id,
+            'category_id' => $this->foodCategory->id,
+            'amount' => 50000,
+            'transaction_date' => $today,
+            'description' => 'Warung Makan',
+        ]);
+
+        // Transaksi split (150.000): kategori utama generalCategory tidak boleh terhitung ganda
+        $this->transactionService->recordExpense($this->space, $this->user, [
+            'account_id' => $this->bankAccount->id,
+            'category_id' => $this->generalCategory->id,
+            'amount' => 150000,
+            'transaction_date' => $today,
+            'description' => 'Split Belanja Harian',
+            'is_split' => true,
+            'splits' => [
+                ['category_id' => $this->foodCategory->id, 'amount' => 100000],
+                ['category_id' => $this->personalCategory->id, 'amount' => 50000],
+            ],
+        ]);
+
+        $analytics = app(AdvancedAnalyticsService::class);
+        $start = now()->startOfMonth()->toDateString();
+        $end = now()->endOfMonth()->toDateString();
+        $year = (int) now()->format('Y');
+        $month = (int) now()->format('n');
+
+        foreach ([null, $this->bankAccount->id] as $accountFilter) {
+            $report = $analytics->build($this->space, $start, $end, $year, $month, 'month', 6, $accountFilter);
+            $byId = $report['categoryAnalysis']['items']->keyBy('id');
+
+            $this->assertEquals(150000, $byId->get($this->foodCategory->id)?->current_amount);
+            $this->assertEquals(50000, $byId->get($this->personalCategory->id)?->current_amount);
+            $this->assertNull($byId->get($this->generalCategory->id));
+        }
     }
 }

@@ -163,6 +163,17 @@ class StoreTransactionRequest extends FormRequest
                     }
                 }
             }
+
+            if ($this->boolean('is_split') && in_array($this->input('type'), ['expense', 'income'], true)) {
+                $totalAmount = (float) $this->input('amount', 0);
+                $splits = $this->input('splits', []);
+                if (is_array($splits) && count($splits) >= 2) {
+                    $sum = round(array_sum(array_map(fn ($s) => (float) ($s['amount'] ?? 0), $splits)), 2);
+                    if (abs($sum - round($totalAmount, 2)) >= 0.01) {
+                        $validator->errors()->add('splits', 'Total alokasi kategori (Rp '.number_format($sum, 0, ',', '.').') harus tepat sama dengan total nominal transaksi (Rp '.number_format($totalAmount, 0, ',', '.').').');
+                    }
+                }
+            }
         });
     }
 

@@ -369,7 +369,7 @@ class FinancialTransactionController extends Controller
         $recentExpenseCategoryIds = $space->recentCategoryIds('expense', 5);
         $members = $space->customMembers()->active()->orderBy('name')->get();
 
-        $transaction->load(['entries.account', 'category', 'feeCategory', 'member']);
+        $transaction->load(['entries.account', 'category', 'feeCategory', 'member', 'splits.category', 'splits.member']);
 
         return view('transactions.edit', compact(
             'transaction',

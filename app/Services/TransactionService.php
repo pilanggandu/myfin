@@ -521,17 +521,25 @@ class TransactionService
                 ]);
             }
 
-            $lockedTransaction->load(['entries.account', 'category', 'feeCategory']);
+            $lockedTransaction->load(['entries.account', 'category', 'feeCategory', 'splits.category', 'splits.member']);
             $beforeSnapshot = $this->buildRevisionSnapshot($lockedTransaction);
 
             $categoryId = null;
             $feeAmount = 0.0;
             $feeCategoryId = null;
 
+            $isSplit = ! empty($data['is_split']) && ! empty($data['splits']) && is_array($data['splits']);
             $isSplitPayment = ! empty($data['is_split_payment']) && ! empty($data['payments']) && is_array($data['payments']);
+            $preparedSplits = [];
 
             if ($type === 'income') {
-                $category = $this->resolveActiveCategory($space, (int) $data['category_id'], 'income');
+                if ($isSplit) {
+                    $preparedSplits = $this->validateAndPrepareSplits($space, 'income', $amount, $data['splits']);
+                    $catId = ! empty($data['category_id']) ? (int) $data['category_id'] : $preparedSplits[0]['category_id'];
+                } else {
+                    $catId = (int) ($data['category_id'] ?? 0);
+                }
+                $category = $this->resolveActiveCategory($space, $catId, 'income');
                 $categoryId = $category->id;
 
                 $lockedTransaction->entries()->delete();
@@ -555,8 +563,27 @@ class TransactionService
                         'amount_signed' => $amount,
                     ]);
                 }
+
+                $lockedTransaction->splits()->delete();
+                if ($isSplit) {
+                    foreach ($preparedSplits as $split) {
+                        $lockedTransaction->splits()->create([
+                            'space_id' => $space->id,
+                            'category_id' => $split['category_id'],
+                            'member_id' => $split['member_id'],
+                            'amount' => $split['amount'],
+                            'notes' => $split['notes'],
+                        ]);
+                    }
+                }
             } elseif ($type === 'expense') {
-                $category = $this->resolveActiveCategory($space, (int) $data['category_id'], 'expense');
+                if ($isSplit) {
+                    $preparedSplits = $this->validateAndPrepareSplits($space, 'expense', $amount, $data['splits']);
+                    $catId = ! empty($data['category_id']) ? (int) $data['category_id'] : $preparedSplits[0]['category_id'];
+                } else {
+                    $catId = (int) ($data['category_id'] ?? 0);
+                }
+                $category = $this->resolveActiveCategory($space, $catId, 'expense');
                 $categoryId = $category->id;
 
                 $lockedTransaction->entries()->delete();
@@ -579,6 +606,19 @@ class TransactionService
                         'account_id' => $account->id,
                         'amount_signed' => -$amount,
                     ]);
+                }
+
+                $lockedTransaction->splits()->delete();
+                if ($isSplit) {
+                    foreach ($preparedSplits as $split) {
+                        $lockedTransaction->splits()->create([
+                            'space_id' => $space->id,
+                            'category_id' => $split['category_id'],
+                            'member_id' => $split['member_id'],
+                            'amount' => $split['amount'],
+                            'notes' => $split['notes'],
+                        ]);
+                    }
                 }
             } elseif ($type === 'transfer') {
                 $sourceId = (int) ($data['source_account_id'] ?? 0);
@@ -624,12 +664,13 @@ class TransactionService
                 'fee_amount' => $type === 'transfer' ? $feeAmount : 0,
                 'fee_category_id' => $type === 'transfer' ? $feeCategoryId : null,
                 'member_id' => array_key_exists('member_id', $data) ? $data['member_id'] : $lockedTransaction->member_id,
+                'is_split' => in_array($type, ['income', 'expense'], true) ? $isSplit : false,
                 'is_split_payment' => $type === 'transfer' ? false : $isSplitPayment,
                 'updated_by' => $actor->id,
                 'version' => $lockedTransaction->version + 1,
             ]);
 
-            $lockedTransaction->load(['entries.account', 'category', 'feeCategory']);
+            $lockedTransaction->load(['entries.account', 'category', 'feeCategory', 'splits.category', 'splits.member']);
             $afterSnapshot = $this->buildRevisionSnapshot($lockedTransaction);
 
             TransactionRevision::create([
@@ -1221,6 +1262,7 @@ class TransactionService
             $occurrence->update([
                 'status' => 'pending',
                 'transaction_id' => null,
+                'late_interest_amount' => 0,
                 'confirmed_at' => null,
                 'confirmed_by' => null,
             ]);
@@ -1238,6 +1280,8 @@ class TransactionService
         foreach ($paidInstallments as $paidInst) {
             $paidInst->update([
                 'status' => 'pending',
+                'late_interest_amount' => 0,
+                'total_amount' => round((float) $paidInst->principal_amount + (float) $paidInst->interest_amount + (float) $paidInst->fee_amount, 2),
                 'paid_at' => null,
                 'payment_transaction_id' => null,
             ]);
