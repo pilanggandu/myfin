@@ -914,7 +914,7 @@ class CreditInstallmentTest extends TestCase
         $inst->refresh();
         $this->assertTrue($inst->isPaid());
         $this->assertEquals(600000.25, $inst->principal_amount);
-        $this->assertEquals($initialBalance - 600000.25, $this->bankAccount->currentBalance());
+        $this->assertEquals($initialBalance - (600000.25 + (float) $inst->fee_amount), $this->bankAccount->currentBalance());
 
         // 3. Simpan nota kredit dengan nilai desimal "7,33"
         $this->actingAs($this->user)

@@ -35,26 +35,42 @@ class CreditFacility extends Model
         return $this->hasMany(CreditAccount::class);
     }
 
+    public function effectiveLimit(): float
+    {
+        $extraTemporaryLimit = (float) ($this->creditAccounts()
+            ->active()
+            ->where(function ($query): void {
+                $query->whereNull('sub_limit')->orWhere('sub_limit', '<=', 0);
+            })
+            ->with('space')
+            ->get()
+            ->max(fn (CreditAccount $account): float => $account->activeTemporaryLimit()) ?? 0.0);
+
+        return round((float) $this->total_limit + $extraTemporaryLimit, 2);
+    }
+
     public function currentLiability(): float
     {
         return round($this->creditAccounts()
             ->active()
+            ->with('ledgerAccount')
             ->get()
             ->sum(fn (CreditAccount $account) => $account->currentLiability()), 2);
     }
 
     public function availableLimit(): float
     {
-        return max(0.0, round((float) $this->total_limit - $this->currentLiability(), 2));
+        return max(0.0, round($this->effectiveLimit() - $this->currentLiability(), 2));
     }
 
     public function utilizationRate(): float
     {
-        if ($this->total_limit <= 0) {
+        $effectiveLimit = $this->effectiveLimit();
+        if ($effectiveLimit <= 0) {
             return 0.0;
         }
 
-        return round(($this->currentLiability() / $this->total_limit) * 100, 1);
+        return round(($this->currentLiability() / $effectiveLimit) * 100, 1);
     }
 
     public function utilizationStatus(): string

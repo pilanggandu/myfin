@@ -656,7 +656,7 @@
                             </option>
                         @endforeach
                     </select>
-                    <span class="text-[10px] text-muted">Saldo rekening ini akan berkurang sebesar nominal pembayaran pokok.</span>
+                    <span class="text-[10px] text-muted">Saldo rekening sumber akan dipotong sebesar pokok + bunga &amp; admin cicilan (serta bunga telat bila ada).</span>
                 </div>
 
                 <div id="paymentAmountWrapper">
@@ -675,6 +675,10 @@
                         onfocus="this.select()"
                         class="w-full px-3 py-2.5 text-xs border border-line rounded-lg bg-panel text-charcoal font-mono font-bold text-base focus:outline-none focus:ring-1 focus:ring-forest"
                     >
+                    <div id="installmentChargesNotice" class="hidden mt-1.5 p-2 rounded-lg bg-cream/60 border border-line text-[11px] flex items-center justify-between gap-2">
+                        <span class="text-muted">Bunga + Admin Cicilan Ini:</span>
+                        <span id="installmentChargesText" class="font-mono font-bold text-charcoal">Rp 0</span>
+                    </div>
                     <span id="maxAmountHint" class="text-[10px] text-muted"></span>
                 </div>
 
@@ -1480,11 +1484,23 @@
             const lateInput = document.getElementById('payment_late_interest_amount');
             if (lateInput) lateInput.disabled = false;
 
+            const chargesBox = document.getElementById('installmentChargesNotice');
+            const chargesText = document.getElementById('installmentChargesText');
+            const contractualCharges = (Number(installment.interest_amount) || 0) + (Number(installment.fee_amount) || 0);
+            if (chargesBox && chargesText) {
+                if (contractualCharges > 0) {
+                    chargesBox.classList.remove('hidden');
+                    chargesText.textContent = window.ArusLateInterest.formatCurrency(contractualCharges);
+                } else {
+                    chargesBox.classList.add('hidden');
+                }
+            }
+
             toggleWithoutCashMode(false);
 
             document.getElementById('paymentForm').action = "/credit/installments/" + installment.id + "/pay";
             document.getElementById('payment_amount').value = installment.principal_amount;
-            document.getElementById('maxAmountHint').textContent = 'Maksimal pembayaran pokok cicilan: Rp ' + parseInt(installment.principal_amount, 10).toLocaleString('id-ID');
+            document.getElementById('maxAmountHint').textContent = 'Maksimal pembayaran pokok cicilan: ' + window.ArusLateInterest.formatCurrency(Number(installment.principal_amount) || 0);
             recalculateInstallmentLateInterest();
             document.getElementById('paymentModal').classList.remove('hidden');
             setTimeout(() => document.getElementById('source_account_id').focus(), 50);
@@ -1548,11 +1564,12 @@
 
         function updateInstallmentPaymentSummary() {
             const amount = Number(document.getElementById('payment_amount')?.value) || 0;
+            const charges = (Number(currentPayingInstallment?.interest_amount) || 0) + (Number(currentPayingInstallment?.fee_amount) || 0);
             const waive = document.getElementById('payment_waive_late')?.checked;
             const late = waive ? 0 : (Number(document.getElementById('payment_late_interest_amount')?.value) || 0);
             const totalEl = document.getElementById('installmentTotalOutflowText');
             if (totalEl) {
-                totalEl.textContent = window.ArusLateInterest.formatCurrency(amount + late);
+                totalEl.textContent = window.ArusLateInterest.formatCurrency(amount + charges + late);
             }
         }
 

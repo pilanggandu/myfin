@@ -530,7 +530,8 @@ class CreditService
             ]);
         }
 
-        $paymentAmount = isset($data['amount']) ? round((float) $data['amount'], 2) : round((float) $installment->principal_amount, 2);
+        $maxPrincipal = round((float) $installment->principal_amount, 2);
+        $paymentAmount = isset($data['amount']) ? round((float) $data['amount'], 2) : $maxPrincipal;
 
         if ($paymentAmount <= 0) {
             throw ValidationException::withMessages([
@@ -538,9 +539,10 @@ class CreditService
             ]);
         }
 
-        if ($paymentAmount > $installment->principal_amount) {
+        if ($paymentAmount > $maxPrincipal) {
+            $decimals = fmod($maxPrincipal, 1.0) == 0.0 ? 0 : 2;
             throw ValidationException::withMessages([
-                'amount' => 'Nominal pembayaran tidak boleh melebihi sisa pokok cicilan ini (Rp '.number_format($installment->principal_amount, 0, ',', '.').'). Gunakan Nota Debit jika ada penambahan pokok atau biaya penyesuaian.',
+                'amount' => 'Nominal pembayaran pokok tidak boleh melebihi sisa pokok cicilan ini (Rp '.number_format($maxPrincipal, $decimals, ',', '.').'). Gunakan Nota Debit jika ada penambahan pokok atau biaya penyesuaian.',
             ]);
         }
 
@@ -553,12 +555,18 @@ class CreditService
             }
 
             $creditAccount = $lockedInstallment->installmentPlan->creditAccount;
-            $diff = $paymentAmount - (int) $lockedInstallment->principal_amount;
+            $lockedOriginalPrincipal = round((float) $lockedInstallment->principal_amount, 2);
+            $diff = round($paymentAmount - $lockedOriginalPrincipal, 2);
+            $hasRoundingDiff = abs($diff) >= 0.01;
+
+            $interestAmount = round((float) $lockedInstallment->interest_amount, 2);
+            $feeAmount = round((float) $lockedInstallment->fee_amount, 2);
 
             $lateCalc = $creditAccount->calculateLateInterestFor($paymentAmount, $lockedInstallment->due_date, $data['payment_date']);
             $lateInterestAmount = $this->lateInterest->resolveEffectiveAmount($data, $lateCalc['late_interest_amount']);
-            $totalCashOutflow = round($paymentAmount + $lateInterestAmount, 2);
-            $feeCategoryId = $lateInterestAmount > 0
+            $totalFinancingCharge = round($interestAmount + $feeAmount + $lateInterestAmount, 2);
+            $totalCashOutflow = round($paymentAmount + $totalFinancingCharge, 2);
+            $feeCategoryId = $totalFinancingCharge > 0
                 ? $this->lateInterest->resolveFeeCategoryId($space, ! empty($data['late_interest_category_id']) ? (int) $data['late_interest_category_id'] : null)
                 : null;
 
@@ -574,10 +582,10 @@ class CreditService
                 'space_id' => $space->id,
                 'type' => 'credit_payment',
                 'transaction_date' => $data['payment_date'],
-                'transaction_time' => ! empty($data['transaction_time']) ? $data['transaction_time'] : now()->format('H:i:s'),
+                'transaction_time' => ! empty($data['transaction_time']) ? $data['transaction_time'] : $space->now()->format('H:i:s'),
                 'description' => 'Pembayaran Cicilan #'.$lockedInstallment->installment_number.' - '.$lockedInstallment->installmentPlan->name.$lateSuffix,
                 'category_id' => null,
-                'fee_amount' => $lateInterestAmount,
+                'fee_amount' => $totalFinancingCharge,
                 'fee_category_id' => $feeCategoryId,
                 'member_id' => $lockedInstallment->installmentPlan->member_id,
                 'status' => 'posted',
@@ -595,12 +603,12 @@ class CreditService
                 'amount_signed' => $paymentAmount,
             ]);
 
-            if ($diff !== 0 && Schema::hasTable('credit_debit_notes')) {
+            if ($hasRoundingDiff && Schema::hasTable('credit_debit_notes')) {
                 $noteTx = FinancialTransaction::create([
                     'space_id' => $space->id,
                     'type' => 'adjustment',
                     'transaction_date' => $data['payment_date'],
-                    'transaction_time' => ! empty($data['transaction_time']) ? $data['transaction_time'] : now()->format('H:i:s'),
+                    'transaction_time' => ! empty($data['transaction_time']) ? $data['transaction_time'] : $space->now()->format('H:i:s'),
                     'description' => ($diff < 0 ? 'Nota Kredit (Selisih Pembulatan): ' : 'Nota Debit (Selisih Biaya/Pembulatan): ').'Cicilan #'.$lockedInstallment->installment_number.' - '.$lockedInstallment->installmentPlan->name,
                     'category_id' => null,
                     'member_id' => $lockedInstallment->installmentPlan->member_id,
@@ -632,21 +640,21 @@ class CreditService
             $lockedInstallment->update([
                 'principal_amount' => $paymentAmount,
                 'late_interest_amount' => $lateInterestAmount,
-                'total_amount' => round($paymentAmount + (float) $lockedInstallment->interest_amount + (float) $lockedInstallment->fee_amount + $lateInterestAmount, 2),
+                'total_amount' => $totalCashOutflow,
                 'status' => 'paid',
                 'paid_at' => now(),
                 'payment_transaction_id' => $transaction->id,
             ]);
 
-            if ($diff !== 0) {
+            if ($hasRoundingDiff) {
                 $lockedInstallment->installmentPlan->update([
-                    'total_amount' => (int) $lockedInstallment->installmentPlan->installments()->sum('principal_amount'),
+                    'total_amount' => round((float) $lockedInstallment->installmentPlan->installments()->sum('principal_amount'), 2),
                 ]);
             }
 
             $defaultNote = null;
-            if ($diff !== 0) {
-                $defaultNote = 'Pembayaran dengan penyesuaian selisih '.($diff < 0 ? '- Rp '.number_format(abs($diff), 0, ',', '.') : '+ Rp '.number_format($diff, 0, ',', '.'));
+            if ($hasRoundingDiff) {
+                $defaultNote = 'Pembayaran dengan penyesuaian selisih '.($diff < 0 ? '- '.$this->activityLog->formatCurrency(abs($diff)) : '+ '.$this->activityLog->formatCurrency($diff));
             } elseif ($lateInterestAmount > 0) {
                 $defaultNote = 'Termasuk bunga keterlambatan '.$this->activityLog->formatCurrency($lateInterestAmount);
             }
@@ -658,10 +666,10 @@ class CreditService
                 'source_account_id' => $sourceAccount->id,
                 'transaction_id' => $transaction->id,
                 'principal_amount' => $paymentAmount,
-                'interest_amount' => (int) $lockedInstallment->interest_amount,
-                'fee_amount' => (int) $lockedInstallment->fee_amount,
+                'interest_amount' => $interestAmount,
+                'fee_amount' => $feeAmount,
                 'late_interest_amount' => $lateInterestAmount,
-                'total_amount' => round($paymentAmount + (float) $lockedInstallment->interest_amount + (float) $lockedInstallment->fee_amount + $lateInterestAmount, 2),
+                'total_amount' => $totalCashOutflow,
                 'payment_date' => $data['payment_date'],
                 'notes' => $data['notes'] ?? $defaultNote,
             ]);
@@ -679,6 +687,8 @@ class CreditService
                 properties: [
                     'installment_number' => $lockedInstallment->installment_number,
                     'principal_amount' => $paymentAmount,
+                    'interest_amount' => $interestAmount,
+                    'fee_amount' => $feeAmount,
                     'late_interest_amount' => $lateInterestAmount,
                     'total_amount' => $totalCashOutflow,
                     'source_account' => $sourceAccount->name,
@@ -770,7 +780,7 @@ class CreditService
                 ]);
             }
 
-            $totalRemainingPrincipal = (int) $pendingInstallments->sum('principal_amount');
+            $totalRemainingPrincipal = round((float) $pendingInstallments->sum('principal_amount'), 2);
             $creditAccount = $lockedPlan->creditAccount;
 
             $autoLateInterest = 0.0;
@@ -799,7 +809,7 @@ class CreditService
                 'space_id' => $space->id,
                 'type' => 'credit_payment',
                 'transaction_date' => $data['payment_date'],
-                'transaction_time' => ! empty($data['transaction_time']) ? $data['transaction_time'] : now()->format('H:i:s'),
+                'transaction_time' => ! empty($data['transaction_time']) ? $data['transaction_time'] : $space->now()->format('H:i:s'),
                 'description' => 'Pelunasan Dipercepat: '.$lockedPlan->name.' ('.$pendingInstallments->count().' Cicilan)'.$lateSuffix,
                 'category_id' => null,
                 'fee_amount' => $lateInterestAmount,
@@ -832,9 +842,12 @@ class CreditService
                     }
                 }
 
+                $instPrincipal = round((float) $inst->principal_amount, 2);
                 $inst->update([
+                    'interest_amount' => 0.0,
+                    'fee_amount' => 0.0,
                     'late_interest_amount' => $instLate,
-                    'total_amount' => round((float) $inst->principal_amount + (float) $inst->interest_amount + (float) $inst->fee_amount + $instLate, 2),
+                    'total_amount' => round($instPrincipal + $instLate, 2),
                     'status' => 'paid',
                     'paid_at' => now(),
                     'payment_transaction_id' => $transaction->id,
@@ -846,11 +859,11 @@ class CreditService
                     'installment_id' => $inst->id,
                     'source_account_id' => $sourceAccount->id,
                     'transaction_id' => $transaction->id,
-                    'principal_amount' => $inst->principal_amount,
-                    'interest_amount' => (int) $inst->interest_amount,
-                    'fee_amount' => (int) $inst->fee_amount,
+                    'principal_amount' => $instPrincipal,
+                    'interest_amount' => 0.0,
+                    'fee_amount' => 0.0,
                     'late_interest_amount' => $instLate,
-                    'total_amount' => round((float) $inst->principal_amount + (float) $inst->interest_amount + (float) $inst->fee_amount + $instLate, 2),
+                    'total_amount' => round($instPrincipal + $instLate, 2),
                     'payment_date' => $data['payment_date'],
                     'notes' => $data['notes'] ?? 'Pelunasan Dipercepat Sekaligus',
                 ]);
@@ -1175,13 +1188,13 @@ class CreditService
                 }
 
                 if ($installment && ! $installment->isPaid()) {
-                    $newPrincipal = max(0, $installment->principal_amount - $amount);
+                    $newPrincipal = round(max(0.0, (float) $installment->principal_amount - $amount), 2);
                     $installment->update([
                         'principal_amount' => $newPrincipal,
-                        'total_amount' => $newPrincipal + (int) $installment->interest_amount + (int) $installment->fee_amount,
+                        'total_amount' => round($newPrincipal + (float) $installment->interest_amount + (float) $installment->fee_amount, 2),
                     ]);
                     $installmentPlan?->update([
-                        'total_amount' => (int) $installmentPlan->installments()->sum('principal_amount'),
+                        'total_amount' => round((float) $installmentPlan->installments()->sum('principal_amount'), 2),
                     ]);
                 }
             } else {
@@ -1198,13 +1211,13 @@ class CreditService
                 }
 
                 if ($installment && ! $installment->isPaid()) {
-                    $newPrincipal = $installment->principal_amount + $amount;
+                    $newPrincipal = round((float) $installment->principal_amount + $amount, 2);
                     $installment->update([
                         'principal_amount' => $newPrincipal,
-                        'total_amount' => $newPrincipal + (int) $installment->interest_amount + (int) $installment->fee_amount,
+                        'total_amount' => round($newPrincipal + (float) $installment->interest_amount + (float) $installment->fee_amount, 2),
                     ]);
                     $installmentPlan?->update([
-                        'total_amount' => (int) $installmentPlan->installments()->sum('principal_amount'),
+                        'total_amount' => round((float) $installmentPlan->installments()->sum('principal_amount'), 2),
                     ]);
                 }
             }
@@ -1273,12 +1286,6 @@ class CreditService
             ]);
         }
 
-        if ($paymentAmount > $currentLiability) {
-            throw ValidationException::withMessages([
-                'amount' => 'Nominal pembayaran melebihi total kewajiban ('.$creditAccount->formatted_liability.').',
-            ]);
-        }
-
         $sourceAccount = Account::where('space_id', $space->id)
             ->where('id', $data['source_account_id'])
             ->first();
@@ -1295,7 +1302,7 @@ class CreditService
             ]);
         }
 
-        return DB::transaction(function () use ($space, $actor, $creditAccount, $sourceAccount, $paymentAmount, $data) {
+        return DB::transaction(function () use ($space, $actor, $creditAccount, $sourceAccount, $currentLiability, $paymentAmount, $data) {
             $accountIds = [$sourceAccount->id, $creditAccount->account_id];
             sort($accountIds);
             Account::whereIn('id', $accountIds)->lockForUpdate()->get();
@@ -1318,26 +1325,73 @@ class CreditService
                     $q->where('credit_account_id', $creditAccount->id)->where('status', 'active');
                 })->where('status', 'pending')->orderBy('due_date', 'asc')->orderBy('id', 'asc')->lockForUpdate()->get();
 
+            $ceilingCharges = $targetInstallments->isNotEmpty()
+                ? round((float) $targetInstallments->sum(fn (Installment $inst): float => (float) $inst->interest_amount + (float) $inst->fee_amount), 2)
+                : $creditAccount->installmentInterestAndFeeLiability();
+
+            $totalPayableCeiling = round($currentLiability + $ceilingCharges, 2);
+            if ($paymentAmount > $totalPayableCeiling + 0.001) {
+                $formattedCeiling = $creditAccount->formatted_payable_liability;
+                throw ValidationException::withMessages([
+                    'amount' => 'Nominal pembayaran melebihi total kewajiban ('.$formattedCeiling.').',
+                ]);
+            }
+
             $autoLateInterest = 0.0;
             $perInstallmentLate = [];
+            $appliedInterest = 0.0;
+            $appliedFee = 0.0;
+            $appliedCharges = 0.0;
+            $ledgerCreditAmount = $paymentAmount;
+            $diff = 0.0;
+            $settledInstallments = collect();
+
             if ($targetInstallments->isNotEmpty()) {
+                $targetPrincipal = round((float) $targetInstallments->sum('principal_amount'), 2);
+                $targetInterest = round((float) $targetInstallments->sum('interest_amount'), 2);
+                $targetFee = round((float) $targetInstallments->sum('fee_amount'), 2);
+                $targetCharges = round($targetInterest + $targetFee, 2);
+
+                $appliedCharges = round(min($paymentAmount, $targetCharges), 2);
+                $appliedInterest = $targetCharges > 0 ? round(min($targetInterest, $appliedCharges), 2) : 0.0;
+                $appliedFee = round($appliedCharges - $appliedInterest, 2);
+                $ledgerCreditAmount = round($paymentAmount - $appliedCharges, 2);
+                $diff = round($ledgerCreditAmount - $targetPrincipal, 2);
+                $settledInstallments = $targetInstallments;
+
                 foreach ($targetInstallments as $inst) {
                     $calc = $creditAccount->calculateLateInterestFor((float) $inst->principal_amount, $inst->due_date, $data['payment_date']);
                     $perInstallmentLate[$inst->id] = $calc['late_interest_amount'];
                     $autoLateInterest += $calc['late_interest_amount'];
                 }
             } elseif ($pendingInstallments->isNotEmpty()) {
-                $remainingForCalc = $paymentAmount;
+                $remainingToAllocate = $paymentAmount;
+                $allocatedPrincipal = 0.0;
                 foreach ($pendingInstallments as $inst) {
-                    if ($remainingForCalc <= 0) {
+                    if ($remainingToAllocate <= 0) {
                         break;
                     }
-                    $allocated = min($remainingForCalc, (float) $inst->principal_amount);
-                    $calc = $creditAccount->calculateLateInterestFor($allocated, $inst->due_date, $data['payment_date']);
-                    $perInstallmentLate[$inst->id] = $calc['late_interest_amount'];
-                    $autoLateInterest += $calc['late_interest_amount'];
-                    $remainingForCalc -= $allocated;
+
+                    $instPrincipal = round((float) $inst->principal_amount, 2);
+                    $instInterest = round((float) $inst->interest_amount, 2);
+                    $instFee = round((float) $inst->fee_amount, 2);
+                    $instContractual = round($instPrincipal + $instInterest + $instFee, 2);
+
+                    if ($remainingToAllocate + 0.001 >= $instContractual) {
+                        $settledInstallments->push($inst);
+                        $allocatedPrincipal = round($allocatedPrincipal + $instPrincipal, 2);
+                        $appliedInterest = round($appliedInterest + $instInterest, 2);
+                        $appliedFee = round($appliedFee + $instFee, 2);
+                        $remainingToAllocate = max(0.0, round($remainingToAllocate - $instContractual, 2));
+
+                        $calc = $creditAccount->calculateLateInterestFor($instPrincipal, $inst->due_date, $data['payment_date']);
+                        $perInstallmentLate[$inst->id] = $calc['late_interest_amount'];
+                        $autoLateInterest += $calc['late_interest_amount'];
+                    }
                 }
+
+                $appliedCharges = round($appliedInterest + $appliedFee, 2);
+                $ledgerCreditAmount = round($allocatedPrincipal + $remainingToAllocate, 2);
             } elseif (! empty($data['due_date'])) {
                 $calc = $creditAccount->calculateLateInterestFor($paymentAmount, $data['due_date'], $data['payment_date']);
                 $autoLateInterest = $calc['late_interest_amount'];
@@ -1345,8 +1399,9 @@ class CreditService
 
             $autoLateInterest = round($autoLateInterest, 2);
             $lateInterestAmount = $this->lateInterest->resolveEffectiveAmount($data, $autoLateInterest);
+            $totalFinancingCharge = round($appliedCharges + $lateInterestAmount, 2);
             $totalCashOutflow = round($paymentAmount + $lateInterestAmount, 2);
-            $feeCategoryId = $lateInterestAmount > 0
+            $feeCategoryId = $totalFinancingCharge > 0
                 ? $this->lateInterest->resolveFeeCategoryId($space, ! empty($data['late_interest_category_id']) ? (int) $data['late_interest_category_id'] : null)
                 : null;
             $lateSuffix = $lateInterestAmount > 0
@@ -1357,10 +1412,10 @@ class CreditService
                 'space_id' => $space->id,
                 'type' => 'credit_payment',
                 'transaction_date' => $data['payment_date'],
-                'transaction_time' => ! empty($data['transaction_time']) ? $data['transaction_time'] : now()->format('H:i:s'),
+                'transaction_time' => ! empty($data['transaction_time']) ? $data['transaction_time'] : $space->now()->format('H:i:s'),
                 'description' => 'Pembayaran Tagihan Kartu/Kredit: '.$creditAccount->name.$lateSuffix,
                 'category_id' => null,
-                'fee_amount' => $lateInterestAmount,
+                'fee_amount' => $totalFinancingCharge,
                 'fee_category_id' => $feeCategoryId,
                 'member_id' => null,
                 'status' => 'posted',
@@ -1373,99 +1428,66 @@ class CreditService
                 'amount_signed' => -$totalCashOutflow,
             ]);
 
-            $transaction->entries()->create([
-                'account_id' => $creditAccount->account_id,
-                'amount_signed' => $paymentAmount,
-            ]);
+            if ($creditAccount->account_id && $ledgerCreditAmount > 0) {
+                $transaction->entries()->create([
+                    'account_id' => $creditAccount->account_id,
+                    'amount_signed' => $ledgerCreditAmount,
+                ]);
+            }
 
-            if ($targetInstallments->isNotEmpty()) {
-                $totalTargetPrincipal = (int) $targetInstallments->sum('principal_amount');
-                $diff = $paymentAmount - $totalTargetPrincipal;
-                $firstTargetId = $targetInstallments->first()?->id;
-
-                foreach ($targetInstallments as $inst) {
-                    $instLate = 0.0;
-                    if ($lateInterestAmount > 0) {
-                        if ($autoLateInterest > 0 && abs($lateInterestAmount - $autoLateInterest) < 0.01) {
-                            $instLate = $perInstallmentLate[$inst->id] ?? 0.0;
-                        } elseif ($inst->id === $firstTargetId) {
-                            $instLate = $lateInterestAmount;
-                        }
-                    }
-
-                    $inst->update([
-                        'late_interest_amount' => $instLate,
-                        'total_amount' => round((float) $inst->principal_amount + (float) $inst->interest_amount + (float) $inst->fee_amount + $instLate, 2),
-                        'status' => 'paid',
-                        'paid_at' => now(),
-                        'payment_transaction_id' => $transaction->id,
-                    ]);
-                    $inst->installmentPlan->checkCompletion();
-                }
-
-                if ($diff !== 0 && Schema::hasTable('credit_debit_notes')) {
-                    $noteTx = FinancialTransaction::create([
-                        'space_id' => $space->id,
-                        'type' => 'adjustment',
-                        'transaction_date' => $data['payment_date'],
-                        'transaction_time' => ! empty($data['transaction_time']) ? $data['transaction_time'] : now()->format('H:i:s'),
-                        'description' => ($diff < 0 ? 'Nota Kredit (Selisih Pembayaran Tagihan): ' : 'Nota Debit (Biaya/Penyesuaian Tagihan): ').$creditAccount->name,
-                        'category_id' => null,
-                        'member_id' => null,
-                        'status' => 'posted',
-                        'created_by' => $actor->id,
-                        'version' => 1,
-                    ]);
-
-                    if ($creditAccount->account_id) {
-                        $noteTx->entries()->create([
-                            'account_id' => $creditAccount->account_id,
-                            'amount_signed' => $diff < 0 ? abs($diff) : -$diff,
-                        ]);
-                    }
-
-                    CreditDebitNote::create([
-                        'space_id' => $space->id,
-                        'credit_account_id' => $creditAccount->id,
-                        'installment_plan_id' => null,
-                        'installment_id' => null,
-                        'financial_transaction_id' => $noteTx->id,
-                        'type' => $diff < 0 ? 'credit_note' : 'debit_note',
-                        'amount' => abs($diff),
-                        'note_date' => $data['payment_date'],
-                        'description' => ($diff < 0 ? 'Nota Kredit (Selisih Pembayaran Tagihan) ' : 'Nota Debit (Biaya/Penyesuaian Tagihan) ').$creditAccount->name,
-                    ]);
-                }
-            } else {
-                $remainingToAllocate = $paymentAmount;
-                $firstSettled = true;
-
-                foreach ($pendingInstallments as $inst) {
-                    if ($remainingToAllocate <= 0) {
-                        break;
-                    }
-                    if ($remainingToAllocate >= $inst->principal_amount) {
-                        $instLate = 0.0;
-                        if ($lateInterestAmount > 0) {
-                            if ($autoLateInterest > 0 && abs($lateInterestAmount - $autoLateInterest) < 0.01) {
-                                $instLate = $perInstallmentLate[$inst->id] ?? 0.0;
-                            } elseif ($firstSettled) {
-                                $instLate = $lateInterestAmount;
-                            }
-                        }
-
-                        $inst->update([
-                            'late_interest_amount' => $instLate,
-                            'total_amount' => round((float) $inst->principal_amount + (float) $inst->interest_amount + (float) $inst->fee_amount + $instLate, 2),
-                            'status' => 'paid',
-                            'paid_at' => now(),
-                            'payment_transaction_id' => $transaction->id,
-                        ]);
-                        $remainingToAllocate -= $inst->principal_amount;
-                        $firstSettled = false;
-                        $inst->installmentPlan->checkCompletion();
+            $firstSettledId = $settledInstallments->first()?->id;
+            foreach ($settledInstallments as $inst) {
+                $instLate = 0.0;
+                if ($lateInterestAmount > 0) {
+                    if ($autoLateInterest > 0 && abs($lateInterestAmount - $autoLateInterest) < 0.01) {
+                        $instLate = $perInstallmentLate[$inst->id] ?? 0.0;
+                    } elseif ($inst->id === $firstSettledId) {
+                        $instLate = $lateInterestAmount;
                     }
                 }
+
+                $inst->update([
+                    'late_interest_amount' => $instLate,
+                    'total_amount' => round((float) $inst->principal_amount + (float) $inst->interest_amount + (float) $inst->fee_amount + $instLate, 2),
+                    'status' => 'paid',
+                    'paid_at' => now(),
+                    'payment_transaction_id' => $transaction->id,
+                ]);
+                $inst->installmentPlan->checkCompletion();
+            }
+
+            if ($targetInstallments->isNotEmpty() && abs($diff) >= 0.01 && Schema::hasTable('credit_debit_notes')) {
+                $noteTx = FinancialTransaction::create([
+                    'space_id' => $space->id,
+                    'type' => 'adjustment',
+                    'transaction_date' => $data['payment_date'],
+                    'transaction_time' => ! empty($data['transaction_time']) ? $data['transaction_time'] : $space->now()->format('H:i:s'),
+                    'description' => ($diff < 0 ? 'Nota Kredit (Selisih Pembayaran Tagihan): ' : 'Nota Debit (Biaya/Penyesuaian Tagihan): ').$creditAccount->name,
+                    'category_id' => null,
+                    'member_id' => null,
+                    'status' => 'posted',
+                    'created_by' => $actor->id,
+                    'version' => 1,
+                ]);
+
+                if ($creditAccount->account_id) {
+                    $noteTx->entries()->create([
+                        'account_id' => $creditAccount->account_id,
+                        'amount_signed' => $diff < 0 ? abs($diff) : -$diff,
+                    ]);
+                }
+
+                CreditDebitNote::create([
+                    'space_id' => $space->id,
+                    'credit_account_id' => $creditAccount->id,
+                    'installment_plan_id' => null,
+                    'installment_id' => null,
+                    'financial_transaction_id' => $noteTx->id,
+                    'type' => $diff < 0 ? 'credit_note' : 'debit_note',
+                    'amount' => abs($diff),
+                    'note_date' => $data['payment_date'],
+                    'description' => ($diff < 0 ? 'Nota Kredit (Selisih Pembayaran Tagihan) ' : 'Nota Debit (Biaya/Penyesuaian Tagihan) ').$creditAccount->name,
+                ]);
             }
 
             $payment = CreditPayment::create([
@@ -1474,9 +1496,9 @@ class CreditService
                 'installment_id' => null,
                 'source_account_id' => $sourceAccount->id,
                 'transaction_id' => $transaction->id,
-                'principal_amount' => $paymentAmount,
-                'interest_amount' => 0,
-                'fee_amount' => 0,
+                'principal_amount' => $ledgerCreditAmount,
+                'interest_amount' => $appliedInterest,
+                'fee_amount' => $appliedFee,
                 'late_interest_amount' => $lateInterestAmount,
                 'total_amount' => $totalCashOutflow,
                 'payment_date' => $data['payment_date'],

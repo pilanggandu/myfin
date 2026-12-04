@@ -2,13 +2,28 @@
 
 namespace App\Http\Requests\Credit;
 
+use App\Http\Requests\Concerns\NormalizesMonetaryInputs;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateCreditFacilityRequest extends FormRequest
 {
+    use NormalizesMonetaryInputs;
+
     public function authorize(): bool
     {
         return true;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('total_limit')) {
+            $totalLimit = $this->input('total_limit');
+            if ($totalLimit !== null && $totalLimit !== '') {
+                $this->merge([
+                    'total_limit' => $this->normalizeMonetaryInput($totalLimit) ?? $totalLimit,
+                ]);
+            }
+        }
     }
 
     public function rules(): array

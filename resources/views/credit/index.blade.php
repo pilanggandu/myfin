@@ -114,7 +114,8 @@
                 <span class="text-base">💳</span>
             </div>
             <div class="font-serif text-2xl font-medium text-charcoal">
-                <span class="privacy-balance" data-raw-value="Rp {{ number_format($totalCreditLimit, 0, ',', '.') }}">Rp {{ number_format($totalCreditLimit, 0, ',', '.') }}</span>
+                @php $decLim = fmod((float) $totalCreditLimit, 1.0) == 0.0 ? 0 : 2; @endphp
+                <span class="privacy-balance" data-raw-value="Rp {{ number_format($totalCreditLimit, $decLim, ',', '.') }}">Rp {{ number_format($totalCreditLimit, $decLim, ',', '.') }}</span>
             </div>
             <div class="mt-2 text-xs text-muted">
                 Dari {{ $creditAccounts->whereNull('archived_at')->count() }} akun aktif
@@ -128,7 +129,8 @@
                 <span class="text-base">⏳</span>
             </div>
             <div class="font-serif text-2xl font-medium text-amber-600 dark:text-amber-400">
-                <span class="privacy-balance" data-raw-value="Rp {{ number_format($totalLiability, 0, ',', '.') }}">Rp {{ number_format($totalLiability, 0, ',', '.') }}</span>
+                @php $decLiab = fmod((float) $totalLiability, 1.0) == 0.0 ? 0 : 2; @endphp
+                <span class="privacy-balance" data-raw-value="Rp {{ number_format($totalLiability, $decLiab, ',', '.') }}">Rp {{ number_format($totalLiability, $decLiab, ',', '.') }}</span>
             </div>
             <div class="mt-2 text-xs text-muted">
                 {{ $activePlans->count() }} rencana cicilan berjalan
@@ -142,7 +144,8 @@
                 <span class="text-base">✨</span>
             </div>
             <div class="font-serif text-2xl font-medium text-forest">
-                <span class="privacy-balance" data-raw-value="Rp {{ number_format($totalAvailableLimit, 0, ',', '.') }}">Rp {{ number_format($totalAvailableLimit, 0, ',', '.') }}</span>
+                @php $decAvail = fmod((float) $totalAvailableLimit, 1.0) == 0.0 ? 0 : 2; @endphp
+                <span class="privacy-balance" data-raw-value="Rp {{ number_format($totalAvailableLimit, $decAvail, ',', '.') }}">Rp {{ number_format($totalAvailableLimit, $decAvail, ',', '.') }}</span>
             </div>
             <div class="mt-2 text-xs text-muted">
                 Dapat digunakan belanja
@@ -260,10 +263,10 @@
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         @foreach ($creditFacilities as $fac)
                             @php
-                                $facLiability = $fac->currentLiability();
-                                $facLimit = $fac->total_limit;
-                                $facAvailable = $fac->availableLimit();
-                                $facPercent = $facLimit > 0 ? min(100, round(($facLiability / $facLimit) * 100)) : 0;
+                                            $facLiability = $fac->currentLiability();
+                                            $facLimit = $fac->effectiveLimit();
+                                            $facAvailable = $fac->availableLimit();
+                                            $facPercent = $facLimit > 0 ? min(100, round(($facLiability / $facLimit) * 100)) : 0;
                             @endphp
                             <div class="panel-card p-4.5 border border-line bg-panel hover:shadow-xs transition flex flex-col justify-between">
                                 <div>
@@ -541,11 +544,12 @@
                                                     'id' => $i->id,
                                                     'due_date' => $i->due_date->toDateString(),
                                                     'principal_amount' => (float) $i->principal_amount,
+                                                    'contractual_total' => round((float) $i->principal_amount + (float) $i->interest_amount + (float) $i->fee_amount, 2),
                                                 ]);
                                         @endphp
                                         <button 
                                             type="button" 
-                                            onclick="openPayBillModal({{ $account->id }}, '{{ addslashes($account->name) }}', {{ $statement['total_pending'] }}, '{{ $statement['formatted_total_pending'] }}', {{ $liability }}, '{{ $account->formatted_liability }}', {{ json_encode($statement['installments']->where('status', 'pending')->pluck('id')->values()) }}, '{{ $account->late_interest_type ?? 'none' }}', {{ (float) ($account->late_interest_rate ?? 0) }}, {{ (int) ($account->late_grace_days ?? 0) }}, {{ json_encode($pendingForPayBill) }})" 
+                                            onclick="openPayBillModal({{ $account->id }}, '{{ addslashes($account->name) }}', {{ $statement['total_pending'] }}, '{{ $statement['formatted_total_pending'] }}', {{ $account->totalPayableLiability() }}, '{{ $account->formatted_payable_liability }}', {{ json_encode($statement['installments']->where('status', 'pending')->pluck('id')->values()) }}, '{{ $account->late_interest_type ?? 'none' }}', {{ (float) ($account->late_interest_rate ?? 0) }}, {{ (int) ($account->late_grace_days ?? 0) }}, {{ json_encode($pendingForPayBill) }})" 
                                             class="w-full min-h-[40px] sm:min-h-[36px] px-3 py-1.5 bg-forest text-white rounded-lg text-xs font-bold hover:bg-forest-hover transition cursor-pointer shadow-xs inline-flex items-center justify-center gap-1.5 focus:outline-none focus:ring-2 focus:ring-forest/50"
                                         >
                                             <span>Bayar Tagihan</span>
@@ -1337,9 +1341,11 @@
 
                 let remaining = amount;
                 for (const inst of items) {
+                    const instPrincipal = Number(inst.principal_amount) || 0;
+                    const instContractual = Number(inst.contractual_total || instPrincipal);
                     const base = currentModalPayMode === 'statement'
-                        ? Number(inst.principal_amount)
-                        : Math.min(remaining, Number(inst.principal_amount));
+                        ? instPrincipal
+                        : (remaining + 0.001 >= instContractual ? instPrincipal : 0);
                     if (base <= 0) break;
                     const res = window.ArusLateInterest.calculate(
                         base,
@@ -1354,7 +1360,7 @@
                         overdueCount++;
                     }
                     if (currentModalPayMode !== 'statement') {
-                        remaining -= base;
+                        remaining -= instContractual;
                     }
                 }
             }

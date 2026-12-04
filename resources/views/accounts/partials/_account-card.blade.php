@@ -55,11 +55,13 @@
         </div>
 
         <div class="mt-4 p-3.5 rounded-lg bg-sidebar/50 border border-line">
-            @if ($account->isCreditCard() && $availableLimit !== null)
+            @if ($account->isCreditSpendAccount() && $availableLimit !== null)
                 @php
-                    $creditLimit = (float) ($account->creditAccount?->credit_limit ?? 0);
+                    $creditLimit = (float) ($account->creditAccount?->effectiveLimit() ?? 0);
                     $usedAmount = $account->liabilityAmount();
                     $usedPct = $creditLimit > 0 ? min(100, round(($usedAmount / $creditLimit) * 100)) : 0;
+                    $availDec = fmod((float) $availableLimit, 1.0) == 0.0 ? 0 : 2;
+                    $usedDec = fmod((float) $usedAmount, 1.0) == 0.0 ? 0 : 2;
                 @endphp
                 <div class="flex items-center justify-between gap-2">
                     <span class="text-[11px] font-bold uppercase tracking-wider text-charcoal/80">Sisa Limit Tersedia</span>
@@ -68,15 +70,15 @@
                     </span>
                 </div>
                 <div class="font-mono text-xl sm:text-2xl font-bold tracking-tight text-emerald-700 dark:text-emerald-400 mt-1">
-                    <span class="privacy-balance" data-raw-value="Rp {{ number_format($availableLimit, 0, ',', '.') }}">
-                        Rp {{ number_format($availableLimit, 0, ',', '.') }}
+                    <span class="privacy-balance" data-raw-value="Rp {{ number_format($availableLimit, $availDec, ',', '.') }}">
+                        Rp {{ number_format($availableLimit, $availDec, ',', '.') }}
                     </span>
                 </div>
                 <div class="mt-2 text-xs text-charcoal/80 flex items-center justify-between gap-2">
                     <span>
                         Terpakai:
-                        <span class="privacy-balance font-mono font-semibold text-charcoal" data-raw-value="Rp {{ number_format($usedAmount, 0, ',', '.') }}">
-                            Rp {{ number_format($usedAmount, 0, ',', '.') }}
+                        <span class="privacy-balance font-mono font-semibold text-charcoal" data-raw-value="Rp {{ number_format($usedAmount, $usedDec, ',', '.') }}">
+                            Rp {{ number_format($usedAmount, $usedDec, ',', '.') }}
                         </span>
                     </span>
                     @if ($creditLimit > 0)
@@ -88,7 +90,13 @@
                         <div class="h-full rounded-full {{ $usedPct >= 80 ? 'bg-red' : 'bg-forest' }}" style="width: {{ $usedPct }}%"></div>
                     </div>
                 @endif
-            @elseif ($account->isLoan())
+            @elseif ($account->isLiability())
+                @php
+                    $liabilityVal = $account->creditAccount
+                        ? $account->liabilityAmount()
+                        : round(max(0.0, -$balance), 2);
+                    $liabDec = fmod($liabilityVal, 1.0) == 0.0 ? 0 : 2;
+                @endphp
                 <div class="flex items-center justify-between gap-2">
                     <span class="text-[11px] font-bold uppercase tracking-wider text-charcoal/80">Sisa Kewajiban</span>
                     <span class="text-[10px] font-bold text-amber-800 dark:text-amber-300 bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 rounded uppercase tracking-wider">
@@ -96,8 +104,8 @@
                     </span>
                 </div>
                 <div class="font-mono text-xl sm:text-2xl font-bold tracking-tight text-charcoal mt-1">
-                    <span class="privacy-balance" data-raw-value="Rp {{ number_format(abs($balance), 0, ',', '.') }}">
-                        Rp {{ number_format(abs($balance), 0, ',', '.') }}
+                    <span class="privacy-balance" data-raw-value="Rp {{ number_format($liabilityVal, $liabDec, ',', '.') }}">
+                        Rp {{ number_format($liabilityVal, $liabDec, ',', '.') }}
                     </span>
                 </div>
                 <div class="mt-1.5 text-xs text-charcoal/80">Total hutang berjalan</div>

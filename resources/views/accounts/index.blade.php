@@ -256,11 +256,11 @@
                                         <div class="flex items-center gap-2 flex-wrap">
                                             <span class="font-bold text-base text-charcoal line-clamp-2">{{ $account->name }}</span>
                                             <x-badge variant="default">{{ $typeLabel }}</x-badge>
-                                            @if ($account->isCreditCard() && $availableLimit !== null)
+                                            @if ($account->isCreditSpendAccount() && $availableLimit !== null)
                                                 <span class="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full uppercase tracking-wider">
                                                     Sisa Limit
                                                 </span>
-                                            @elseif ($account->isLoan())
+                                            @elseif ($account->isLiability())
                                                 <span class="text-[10px] font-bold text-amber-800 dark:text-amber-300 bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 rounded-full uppercase tracking-wider">
                                                     Kewajiban
                                                 </span>
@@ -289,24 +289,35 @@
                             </div>
 
                             <div class="p-3 rounded-lg bg-sidebar/50 border border-line flex items-center justify-between gap-2">
-                                @if ($account->isCreditCard() && $availableLimit !== null)
+                                @if ($account->isCreditSpendAccount() && $availableLimit !== null)
+                                    @php
+                                        $mobileAvailDec = fmod((float) $availableLimit, 1.0) == 0.0 ? 0 : 2;
+                                        $mobileUsed = $account->liabilityAmount();
+                                        $mobileUsedDec = fmod((float) $mobileUsed, 1.0) == 0.0 ? 0 : 2;
+                                    @endphp
                                     <div>
                                         <span class="text-xs text-charcoal/80 block">Sisa Limit Tersedia:</span>
-                                        <span class="text-[11px] text-charcoal/80">Terpakai: <span class="privacy-balance font-mono" data-raw-value="Rp {{ number_format($account->liabilityAmount(), 0, ',', '.') }}">Rp {{ number_format($account->liabilityAmount(), 0, ',', '.') }}</span></span>
+                                        <span class="text-[11px] text-charcoal/80">Terpakai: <span class="privacy-balance font-mono" data-raw-value="Rp {{ number_format($mobileUsed, $mobileUsedDec, ',', '.') }}">Rp {{ number_format($mobileUsed, $mobileUsedDec, ',', '.') }}</span></span>
                                     </div>
                                     <span class="font-bold text-base font-mono text-emerald-700 dark:text-emerald-400">
-                                        <span class="privacy-balance" data-raw-value="Rp {{ number_format($availableLimit, 0, ',', '.') }}">
-                                            Rp {{ number_format($availableLimit, 0, ',', '.') }}
+                                        <span class="privacy-balance" data-raw-value="Rp {{ number_format($availableLimit, $mobileAvailDec, ',', '.') }}">
+                                            Rp {{ number_format($availableLimit, $mobileAvailDec, ',', '.') }}
                                         </span>
                                     </span>
-                                @elseif ($account->isLoan())
+                                @elseif ($account->isLiability())
+                                    @php
+                                        $mobileLiab = $account->creditAccount
+                                            ? $account->liabilityAmount()
+                                            : round(max(0.0, -(float) $balance), 2);
+                                        $mobileLiabDec = fmod($mobileLiab, 1.0) == 0.0 ? 0 : 2;
+                                    @endphp
                                     <div>
                                         <span class="text-xs text-charcoal/80 block">Sisa Kewajiban:</span>
                                         <span class="text-[11px] text-charcoal/80">Total Hutang Berjalan</span>
                                     </div>
                                     <span class="font-bold text-base font-mono text-charcoal">
-                                        <span class="privacy-balance" data-raw-value="Rp {{ number_format(abs($balance), 0, ',', '.') }}">
-                                            Rp {{ number_format(abs($balance), 0, ',', '.') }}
+                                        <span class="privacy-balance" data-raw-value="Rp {{ number_format($mobileLiab, $mobileLiabDec, ',', '.') }}">
+                                            Rp {{ number_format($mobileLiab, $mobileLiabDec, ',', '.') }}
                                         </span>
                                     </span>
                                 @else
@@ -446,11 +457,11 @@
                                             <div>
                                                 <div class="flex items-center gap-2 flex-wrap">
                                                     <span class="font-bold text-sm text-charcoal">{{ $account->name }}</span>
-                                                    @if ($account->isCreditCard() && $availableLimit !== null)
+                                                    @if ($account->isCreditSpendAccount() && $availableLimit !== null)
                                                         <span class="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full uppercase tracking-wider">
                                                             Sisa Limit
                                                         </span>
-                                                    @elseif ($account->isLoan())
+                                                    @elseif ($account->isLiability())
                                                         <span class="text-[10px] font-bold text-amber-800 dark:text-amber-300 bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 rounded-full uppercase tracking-wider">
                                                             Kewajiban
                                                         </span>
@@ -484,19 +495,30 @@
                                         @endif
                                     </td>
                                     <td class="py-4 px-4 whitespace-nowrap text-right font-mono">
-                                        @if ($account->isCreditCard() && $availableLimit !== null)
+                                        @if ($account->isCreditSpendAccount() && $availableLimit !== null)
+                                            @php
+                                                $tableAvailDec = fmod((float) $availableLimit, 1.0) == 0.0 ? 0 : 2;
+                                                $tableUsed = $account->liabilityAmount();
+                                                $tableUsedDec = fmod((float) $tableUsed, 1.0) == 0.0 ? 0 : 2;
+                                            @endphp
                                             <div class="font-bold text-sm text-emerald-700 dark:text-emerald-400">
-                                                <span class="privacy-balance" data-raw-value="Rp {{ number_format($availableLimit, 0, ',', '.') }}">
-                                                    Rp {{ number_format($availableLimit, 0, ',', '.') }}
+                                                <span class="privacy-balance" data-raw-value="Rp {{ number_format($availableLimit, $tableAvailDec, ',', '.') }}">
+                                                    Rp {{ number_format($availableLimit, $tableAvailDec, ',', '.') }}
                                                 </span>
                                             </div>
                                             <div class="text-[11px] text-muted font-sans">
-                                                Terpakai: <span class="privacy-balance font-mono" data-raw-value="Rp {{ number_format($account->liabilityAmount(), 0, ',', '.') }}">Rp {{ number_format($account->liabilityAmount(), 0, ',', '.') }}</span>
+                                                Terpakai: <span class="privacy-balance font-mono" data-raw-value="Rp {{ number_format($tableUsed, $tableUsedDec, ',', '.') }}">Rp {{ number_format($tableUsed, $tableUsedDec, ',', '.') }}</span>
                                             </div>
-                                        @elseif ($account->isLoan())
+                                        @elseif ($account->isLiability())
+                                            @php
+                                                $tableLiab = $account->creditAccount
+                                                    ? $account->liabilityAmount()
+                                                    : round(max(0.0, -(float) $balance), 2);
+                                                $tableLiabDec = fmod($tableLiab, 1.0) == 0.0 ? 0 : 2;
+                                            @endphp
                                             <div class="font-bold text-sm text-charcoal">
-                                                <span class="privacy-balance" data-raw-value="Rp {{ number_format(abs($balance), 0, ',', '.') }}">
-                                                    Rp {{ number_format(abs($balance), 0, ',', '.') }}
+                                                <span class="privacy-balance" data-raw-value="Rp {{ number_format($tableLiab, $tableLiabDec, ',', '.') }}">
+                                                    Rp {{ number_format($tableLiab, $tableLiabDec, ',', '.') }}
                                                 </span>
                                             </div>
                                             <div class="text-[11px] text-muted font-sans">

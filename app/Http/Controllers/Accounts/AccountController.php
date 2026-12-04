@@ -29,7 +29,7 @@ class AccountController extends Controller
     {
         $space = app('currentSpace');
         $rawAccounts = $space->accounts()
-            ->with('creditAccount')
+            ->with(['creditAccount.creditFacility', 'creditAccount.space'])
             ->orderBy('archived_at')
             ->orderBy('name')
             ->get();
@@ -119,7 +119,7 @@ class AccountController extends Controller
     {
         Gate::authorize('view', $account);
 
-        $account->load('creditAccount');
+        $account->load(['creditAccount.creditFacility', 'creditAccount.space']);
 
         $entries = $account->entries()
             ->with(['transaction.category', 'transaction.creator'])
@@ -474,11 +474,17 @@ class AccountController extends Controller
             $archivedItems = $items->filter(fn (Account $a): bool => $a->isArchived())->values();
             $orderedItems = $activeItems->concat($archivedItems)->values();
 
-            if ($type === 'credit_card' && $orderedItems->contains(fn (Account $a): bool => $a->availableLimit() !== null)) {
-                $totalAmount = (float) $orderedItems->sum(fn (Account $a): float => (float) ($a->availableLimit() ?? 0.0));
+            if (in_array($type, ['credit_card', 'paylater'], true) && $orderedItems->contains(fn (Account $a): bool => $a->availableLimit() !== null)) {
+                $totalAmount = $this->sumGroupAvailableLimit($orderedItems);
                 $summaryLabel = 'Total Sisa Limit';
             } elseif (in_array($type, ['loan', 'paylater'], true)) {
-                $totalAmount = (float) $orderedItems->sum(fn (Account $a): float => abs((float) ($accountBalances[$a->id] ?? 0.0)));
+                $totalAmount = (float) $orderedItems->sum(function (Account $a) use ($accountBalances): float {
+                    if ($a->creditAccount) {
+                        return $a->creditAccount->currentLiability();
+                    }
+
+                    return max(0.0, -(float) ($accountBalances[$a->id] ?? 0.0));
+                });
                 $summaryLabel = 'Total Kewajiban';
             } else {
                 $totalAmount = (float) $orderedItems->sum(fn (Account $a): float => (float) ($accountBalances[$a->id] ?? 0.0));
@@ -514,5 +520,38 @@ class AccountController extends Controller
         $labelB = mb_strtolower(Account::labelForType($typeB));
 
         return $descending ? ($labelB <=> $labelA) : ($labelA <=> $labelB);
+    }
+
+    /**
+     * Hitung total sisa limit grup akun kredit/paylater tanpa menggandakan pool fasilitas gabungan yang sama.
+     *
+     * @param  Collection<int, Account>  $accounts
+     */
+    private function sumGroupAvailableLimit(Collection $accounts): float
+    {
+        $total = 0.0;
+        $countedFacilities = [];
+
+        foreach ($accounts as $account) {
+            $creditAccount = $account->creditAccount;
+            if (! $creditAccount) {
+                continue;
+            }
+
+            if ($creditAccount->isSharedFacility() && $creditAccount->creditFacility) {
+                $facilityId = $creditAccount->creditFacility->id;
+                if (isset($countedFacilities[$facilityId])) {
+                    continue;
+                }
+                $countedFacilities[$facilityId] = true;
+                $total += $creditAccount->creditFacility->availableLimit();
+
+                continue;
+            }
+
+            $total += $creditAccount->availableLimit();
+        }
+
+        return round($total, 2);
     }
 }

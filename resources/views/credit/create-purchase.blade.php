@@ -90,7 +90,7 @@
                                             <option 
                                                 value="{{ $acc->id }}" 
                                                 data-available="{{ $acc->availableLimit() }}"
-                                                data-limit="{{ $acc->credit_limit }}"
+                                                data-limit="{{ $acc->effectiveLimit() }}"
                                                 data-facility=""
                                                 data-sub-limit=""
                                                 data-billing-day="{{ $acc->billing_cycle_day ?? '' }}"

@@ -1187,7 +1187,7 @@ class RecurringTest extends TestCase
 
         $payment = CreditPayment::where('credit_account_id', $creditCard->id)->first();
         $this->assertNotNull($payment);
-        $this->assertSame(1500000, $payment->total_amount);
+        $this->assertEquals(1500000, $payment->total_amount);
         $this->assertSame('credit_payment', $payment->transaction->type);
 
         $schedule->refresh();

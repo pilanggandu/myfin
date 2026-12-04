@@ -219,7 +219,7 @@ class Account extends Model
 
     public function availableLimit(): ?float
     {
-        if ($this->isCreditCard() && $this->creditAccount) {
+        if ($this->isLiability() && $this->creditAccount) {
             return $this->creditAccount->availableLimit();
         }
 
@@ -240,11 +240,11 @@ class Account extends Model
 
     public function liabilityAmount(): float
     {
-        if ($this->isCreditCard() && $this->creditAccount) {
+        if ($this->isLiability() && $this->creditAccount) {
             return $this->creditAccount->currentLiability();
         }
 
-        return abs((float) $this->currentBalance());
+        return round(max(0.0, -(float) $this->currentBalance()), 2);
     }
 
     public function formattedLiabilityAmount(): string

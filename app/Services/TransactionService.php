@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Models\Account;
 use App\Models\Category;
+use App\Models\CreditDebitNote;
+use App\Models\CreditPayment;
 use App\Models\FinancialTransaction;
 use App\Models\Installment;
 use App\Models\InstallmentPlan;
@@ -18,6 +20,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 class TransactionService
@@ -1570,18 +1573,101 @@ class TransactionService
         }
 
         // Sync dengan Installment jika transaksi yang di-void adalah transaksi pembayaran cicilan
-        $paidInstallments = Installment::where('payment_transaction_id', $lockedTransaction->id)->get();
+        $paidInstallments = Installment::where('payment_transaction_id', $lockedTransaction->id)
+            ->with('installmentPlan')
+            ->get();
+
+        $linkedPayments = $lockedTransaction->isCreditPayment()
+            ? CreditPayment::where('transaction_id', $lockedTransaction->id)->get()
+            : collect();
+
         foreach ($paidInstallments as $paidInst) {
+            $restoredPrincipal = round((float) $paidInst->principal_amount, 2);
+            $principalChanged = false;
+
+            if ($lockedTransaction->isCreditPayment() && Schema::hasTable('credit_debit_notes')) {
+                $roundingNotes = CreditDebitNote::query()
+                    ->where('installment_id', $paidInst->id)
+                    ->where(function ($query): void {
+                        $query->where('description', 'like', 'Nota Kredit (Selisih Pembulatan) Pembayaran Cicilan #%')
+                            ->orWhere('description', 'like', 'Nota Debit (Selisih Biaya/Pembulatan) Pembayaran Cicilan #%');
+                    })
+                    ->with('transaction')
+                    ->get();
+
+                foreach ($roundingNotes as $note) {
+                    if ($note->transaction && $note->transaction->isPosted()) {
+                        $note->transaction->update([
+                            'status' => 'void',
+                            'updated_by' => $actor->id,
+                            'version' => $note->transaction->version + 1,
+                        ]);
+                    }
+
+                    $restoredPrincipal = $note->isCreditNote()
+                        ? round($restoredPrincipal + (float) $note->amount, 2)
+                        : round(max(0.0, $restoredPrincipal - (float) $note->amount), 2);
+                    $principalChanged = true;
+                    $note->delete();
+                }
+            }
+
             $paidInst->update([
+                'principal_amount' => $restoredPrincipal,
                 'status' => 'pending',
                 'late_interest_amount' => 0,
-                'total_amount' => round((float) $paidInst->principal_amount + (float) $paidInst->interest_amount + (float) $paidInst->fee_amount, 2),
+                'total_amount' => round($restoredPrincipal + (float) $paidInst->interest_amount + (float) $paidInst->fee_amount, 2),
                 'paid_at' => null,
                 'payment_transaction_id' => null,
             ]);
-            if ($paidInst->installmentPlan && $paidInst->installmentPlan->status === 'completed') {
-                $paidInst->installmentPlan->update(['status' => 'active']);
+
+            if ($paidInst->installmentPlan) {
+                $planUpdates = [];
+                if ($principalChanged) {
+                    $planUpdates['total_amount'] = round((float) $paidInst->installmentPlan->installments()->sum('principal_amount'), 2);
+                }
+                if ($paidInst->installmentPlan->status === 'completed') {
+                    $planUpdates['status'] = 'active';
+                }
+                if ($planUpdates !== []) {
+                    $paidInst->installmentPlan->update($planUpdates);
+                }
             }
+        }
+
+        if ($lockedTransaction->isCreditPayment()) {
+            if (Schema::hasTable('credit_debit_notes')) {
+                $creditAccountIds = $linkedPayments->pluck('credit_account_id')->filter()->unique()->values()->all();
+                if ($creditAccountIds !== []) {
+                    $windowStart = ($lockedTransaction->created_at ?? now())->copy()->subSeconds(5);
+                    $windowEnd = ($lockedTransaction->created_at ?? now())->copy()->addSeconds(5);
+
+                    $billRoundingNotes = CreditDebitNote::query()
+                        ->whereIn('credit_account_id', $creditAccountIds)
+                        ->whereNull('installment_id')
+                        ->where('note_date', $lockedTransaction->transaction_date?->toDateString())
+                        ->whereBetween('created_at', [$windowStart, $windowEnd])
+                        ->where(function ($query): void {
+                            $query->where('description', 'like', 'Nota Kredit (Selisih Pembayaran Tagihan) %')
+                                ->orWhere('description', 'like', 'Nota Debit (Biaya/Penyesuaian Tagihan) %');
+                        })
+                        ->with('transaction')
+                        ->get();
+
+                    foreach ($billRoundingNotes as $billNote) {
+                        if ($billNote->transaction && $billNote->transaction->isPosted()) {
+                            $billNote->transaction->update([
+                                'status' => 'void',
+                                'updated_by' => $actor->id,
+                                'version' => $billNote->transaction->version + 1,
+                            ]);
+                        }
+                        $billNote->delete();
+                    }
+                }
+            }
+
+            CreditPayment::where('transaction_id', $lockedTransaction->id)->delete();
         }
 
         // Sync dengan Piutang jika transaksi pencairan atau pelunasan di-void langsung dari buku transaksi

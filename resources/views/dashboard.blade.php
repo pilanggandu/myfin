@@ -836,22 +836,27 @@
             </div>
 
             <div class="p-4 grid grid-cols-1 sm:grid-cols-3 gap-2 border-b border-line bg-cream/40">
+                @php
+                    $decDashLimit = fmod((float) $totalCreditLimit, 1.0) == 0.0 ? 0 : 2;
+                    $decDashLiab = fmod((float) $totalCreditLiability, 1.0) == 0.0 ? 0 : 2;
+                    $decDashAvail = fmod((float) $totalAvailableCredit, 1.0) == 0.0 ? 0 : 2;
+                @endphp
                 <div class="p-2.5 sm:p-2 rounded-lg sm:rounded bg-panel border border-line flex items-center justify-between sm:block sm:text-center">
                     <span class="block text-[10px] uppercase font-bold text-muted">Limit Gabungan</span>
-                    <span class="text-xs font-bold font-mono text-charcoal block sm:mt-0.5 privacy-balance" data-raw-value="{{ 'Rp ' . number_format($totalCreditLimit, 0, ',', '.') }}">
-                        Rp {{ number_format($totalCreditLimit, 0, ',', '.') }}
+                    <span class="text-xs font-bold font-mono text-charcoal block sm:mt-0.5 privacy-balance" data-raw-value="{{ 'Rp ' . number_format($totalCreditLimit, $decDashLimit, ',', '.') }}">
+                        Rp {{ number_format($totalCreditLimit, $decDashLimit, ',', '.') }}
                     </span>
                 </div>
                 <div class="p-2.5 sm:p-2 rounded-lg sm:rounded bg-panel border border-line flex items-center justify-between sm:block sm:text-center">
                     <span class="block text-[10px] uppercase font-bold text-muted">Kewajiban Terpakai</span>
-                    <span class="text-xs font-bold font-mono text-amber-600 block sm:mt-0.5 privacy-balance" data-raw-value="{{ 'Rp ' . number_format($totalCreditLiability, 0, ',', '.') }}">
-                        Rp {{ number_format($totalCreditLiability, 0, ',', '.') }}
+                    <span class="text-xs font-bold font-mono text-amber-600 block sm:mt-0.5 privacy-balance" data-raw-value="{{ 'Rp ' . number_format($totalCreditLiability, $decDashLiab, ',', '.') }}">
+                        Rp {{ number_format($totalCreditLiability, $decDashLiab, ',', '.') }}
                     </span>
                 </div>
                 <div class="p-2.5 sm:p-2 rounded-lg sm:rounded bg-panel border border-line flex items-center justify-between sm:block sm:text-center">
                     <span class="block text-[10px] uppercase font-bold text-muted">Limit Tersedia</span>
-                    <span class="text-xs font-bold font-mono text-forest block sm:mt-0.5 privacy-balance" data-raw-value="{{ 'Rp ' . number_format($totalAvailableCredit, 0, ',', '.') }}">
-                        Rp {{ number_format($totalAvailableCredit, 0, ',', '.') }}
+                    <span class="text-xs font-bold font-mono text-forest block sm:mt-0.5 privacy-balance" data-raw-value="{{ 'Rp ' . number_format($totalAvailableCredit, $decDashAvail, ',', '.') }}">
+                        Rp {{ number_format($totalAvailableCredit, $decDashAvail, ',', '.') }}
                     </span>
                 </div>
             </div>

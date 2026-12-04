@@ -309,14 +309,14 @@ class Space extends Model
         return $total;
     }
 
-    public function creditLiabilities(): int
+    public function creditLiabilities(): float
     {
-        $total = 0;
-        foreach ($this->creditAccounts()->whereNull('archived_at')->get() as $creditAccount) {
+        $total = 0.0;
+        foreach ($this->creditAccounts()->whereNull('archived_at')->with('ledgerAccount')->get() as $creditAccount) {
             $total += $creditAccount->currentLiability();
         }
 
-        return $total;
+        return round($total, 2);
     }
 
     public function totalCreditLimit(): float
@@ -324,12 +324,31 @@ class Space extends Model
         $standaloneLimit = (float) $this->creditAccounts()
             ->whereNull('archived_at')
             ->whereNull('credit_facility_id')
+            ->with('space')
             ->get()
             ->sum(fn (CreditAccount $account): float => $account->effectiveLimit());
 
-        $facilitiesLimit = (float) $this->creditFacilities()->sum('total_limit');
+        $facilitiesLimit = (float) $this->creditFacilities()
+            ->get()
+            ->sum(fn (CreditFacility $facility): float => $facility->effectiveLimit());
 
         return round($standaloneLimit + $facilitiesLimit, 2);
+    }
+
+    public function totalAvailableLimit(): float
+    {
+        $standaloneAvailable = (float) $this->creditAccounts()
+            ->whereNull('archived_at')
+            ->whereNull('credit_facility_id')
+            ->with(['ledgerAccount', 'space'])
+            ->get()
+            ->sum(fn (CreditAccount $account): float => $account->availableLimit());
+
+        $facilitiesAvailable = (float) $this->creditFacilities()
+            ->get()
+            ->sum(fn (CreditFacility $facility): float => $facility->availableLimit());
+
+        return round($standaloneAvailable + $facilitiesAvailable, 2);
     }
 
     public function createDefaultCategories(): void

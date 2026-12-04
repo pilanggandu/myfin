@@ -117,6 +117,31 @@ class NetWorthAnalysisService
             ];
         }
 
+        // Rekening kewajiban mandiri (pinjaman/paylater/kartu kredit tanpa CreditAccount terhubung)
+        $linkedLedgerIds = $creditAccounts->pluck('account_id')->filter()->values()->all();
+        $standaloneLiabilityAccounts = $space->activeAccounts()
+            ->whereIn('type', ['credit_card', 'paylater', 'loan'])
+            ->when($linkedLedgerIds !== [], fn ($q) => $q->whereNotIn('id', $linkedLedgerIds))
+            ->get();
+
+        foreach ($standaloneLiabilityAccounts as $acc) {
+            $liab = round(max(0.0, -(float) $acc->currentBalance()), 2);
+            if ($liab <= 0) {
+                continue;
+            }
+
+            $creditCardDebt += $liab;
+            $creditCardComposition[] = [
+                'id' => 'acc_'.$acc->id,
+                'name' => $acc->name,
+                'type' => $acc->type,
+                'liability' => $liab,
+                'credit_limit' => 0.0,
+                'utilization' => 0.0,
+            ];
+        }
+        $creditCardDebt = round($creditCardDebt, 2);
+
         // Kewajiban: Cicilan Berjalan (Installment Plans)
         $activePlans = $space->installmentPlans()
             ->active()
@@ -232,6 +257,11 @@ class NetWorthAnalysisService
             ->get();
 
         $creditAccounts = $space->creditAccounts()->active()->with('ledgerAccount')->get();
+        $linkedLedgerIds = $creditAccounts->pluck('account_id')->filter()->values()->all();
+        $standaloneLiabilityAccounts = $space->activeAccounts()
+            ->whereIn('type', ['credit_card', 'paylater', 'loan'])
+            ->when($linkedLedgerIds !== [], fn ($q) => $q->whereNotIn('id', $linkedLedgerIds))
+            ->get();
 
         // 2. Query transaksi posted dalam space hingga end_date
         $allEntries = DB::table('transaction_entries')
@@ -249,10 +279,11 @@ class NetWorthAnalysisService
         // Kelompokkan entries per account
         $entriesByAccount = $allEntries->groupBy('account_id');
 
-        // 3. Ambil seluruh data cicilan & piutang aktif
+        // 3. Ambil seluruh data cicilan aktif (kecualikan rencana/transaksi dibatalkan atau void) & piutang aktif
         $allInstallments = Installment::query()
+            ->active()
             ->whereHas('installmentPlan', fn ($q) => $q->where('space_id', $space->id))
-            ->with('installmentPlan')
+            ->with(['installmentPlan', 'paymentTransaction:id,transaction_date,status'])
             ->get();
 
         $receivablesForTrend = $space->receivables()
@@ -304,39 +335,77 @@ class NetWorthAnalysisService
             $monthAssets = round($monthLiquid + $monthInvestment + $monthReceivables, 2);
 
             // KEWAJIBAN / UTANG
-            // a. Kartu kredit & Paylater
-            $monthCreditDebt = 0.0;
-            foreach ($creditAccounts as $ca) {
-                if ($ca->ledgerAccount) {
-                    $ledgerId = $ca->ledgerAccount->id;
-                    $entriesUpToMonth = ($entriesByAccount->get($ledgerId) ?? collect())
-                        ->filter(fn ($e) => $e->transaction_date <= $monthEndDate)
-                        ->sum('amount_signed');
+            // a. Sisa pokok cicilan yang belum lunas pada akhir bulan ini (dikelompokkan per akun kredit + unlinked)
+            $cardInstallmentDebtMap = [];
+            $unlinkedInstallmentDebt = 0.0;
 
-                    $ledgerBal = round((float) $ca->ledgerAccount->opening_balance + (float) $entriesUpToMonth, 2);
-                    if ($ledgerBal < 0) {
-                        $monthCreditDebt += abs($ledgerBal);
-                    }
-                }
-            }
-
-            // b. Pokok cicilan yang belum lunas pada akhir bulan ini
-            $monthInstallmentDebt = 0.0;
             foreach ($allInstallments as $inst) {
                 $plan = $inst->installmentPlan;
                 if (! $plan || ($plan->start_date && $plan->start_date->toDateString() > $monthEndDate)) {
                     continue;
                 }
 
-                // Cicilan dianggap belum lunas di bulan ini jika statusnya pending ATAU paid_at terjadi setelah akhir bulan ini
-                $isUnpaidAtDate = ($inst->status === 'pending') || ($inst->paid_at && $inst->paid_at->toDateString() > $monthEndDate);
+                $settledDate = null;
+                if ($inst->status === 'paid') {
+                    if ($inst->paymentTransaction && $inst->paymentTransaction->isPosted()) {
+                        $settledDate = $inst->paymentTransaction->transaction_date?->toDateString();
+                    }
+                    $settledDate ??= $inst->paid_at?->toDateString();
+                }
 
-                if ($isUnpaidAtDate) {
-                    $monthInstallmentDebt += (float) $inst->principal_amount;
+                // Cicilan dianggap belum lunas di akhir bulan ini jika statusnya masih pending
+                // ATAU tanggal pelunasan efektifnya terjadi setelah akhir bulan ini
+                $isUnpaidAtDate = ($inst->status === 'pending') || ($settledDate !== null && $settledDate > $monthEndDate);
+
+                if (! $isUnpaidAtDate) {
+                    continue;
+                }
+
+                $principalAmt = (float) $inst->principal_amount;
+                if ($plan->credit_account_id) {
+                    $cardInstallmentDebtMap[$plan->credit_account_id] = ($cardInstallmentDebtMap[$plan->credit_account_id] ?? 0.0) + $principalAmt;
+                } else {
+                    $unlinkedInstallmentDebt += $principalAmt;
                 }
             }
 
-            // Total liabilitas = utang kartu kredit (non-installment) + sisa pokok cicilan
+            // b. Pemakaian kartu/kredit non-cicilan + akun pinjaman mandiri (mencegah double counting pokok cicilan di ledger)
+            $monthNonInstallmentDebt = 0.0;
+            foreach ($creditAccounts as $ca) {
+                $ledgerDebt = 0.0;
+                $ledgerAccount = $ca->ledgerAccount;
+                if ($ledgerAccount) {
+                    $openedOn = $ledgerAccount->opened_on?->toDateString();
+                    $openingBal = (! $openedOn || $openedOn <= $monthEndDate) ? (float) $ledgerAccount->opening_balance : 0.0;
+                    $entriesUpToMonth = ($entriesByAccount->get($ledgerAccount->id) ?? collect())
+                        ->filter(fn ($e) => $e->transaction_date <= $monthEndDate)
+                        ->sum('amount_signed');
+
+                    $ledgerBal = round($openingBal + (float) $entriesUpToMonth, 2);
+                    $ledgerDebt = max(0.0, -$ledgerBal);
+                }
+
+                $cardPendingPrincipal = round($cardInstallmentDebtMap[$ca->id] ?? 0.0, 2);
+                $monthNonInstallmentDebt += max(0.0, round($ledgerDebt - $cardPendingPrincipal, 2));
+            }
+
+            foreach ($standaloneLiabilityAccounts as $acc) {
+                $openedOn = $acc->opened_on?->toDateString();
+                $openingBal = (! $openedOn || $openedOn <= $monthEndDate) ? (float) $acc->opening_balance : 0.0;
+                $entriesUpToMonth = ($entriesByAccount->get($acc->id) ?? collect())
+                    ->filter(fn ($e) => $e->transaction_date <= $monthEndDate)
+                    ->sum('amount_signed');
+
+                $ledgerBal = round($openingBal + (float) $entriesUpToMonth, 2);
+                if ($ledgerBal < 0) {
+                    $monthNonInstallmentDebt += abs($ledgerBal);
+                }
+            }
+
+            $monthCreditDebt = round($monthNonInstallmentDebt, 2);
+            $monthInstallmentDebt = round(array_sum($cardInstallmentDebtMap) + $unlinkedInstallmentDebt, 2);
+
+            // Total liabilitas = utang kartu/pinjaman non-cicilan + sisa pokok cicilan (tanpa double-counting)
             $monthLiabilities = round($monthCreditDebt + $monthInstallmentDebt, 2);
             $monthNetWorth = round($monthAssets - $monthLiabilities, 2);
 
@@ -419,7 +488,14 @@ class NetWorthAnalysisService
      */
     public function getDebtHistorySummary(Space $space): array
     {
-        $plans = $space->installmentPlans()->with(['installments', 'category', 'creditAccount'])->get();
+        $plans = $space->installmentPlans()
+            ->where('status', '!=', 'cancelled')
+            ->where(function ($query): void {
+                $query->whereNull('financial_transaction_id')
+                    ->orWhereHas('purchaseTransaction', fn ($q) => $q->where('status', '!=', 'void'));
+            })
+            ->with(['installments', 'category', 'creditAccount'])
+            ->get();
 
         $totalPrincipalBorrowed = 0.0;
         $totalPrincipalPaid = 0.0;

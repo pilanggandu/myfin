@@ -39,6 +39,8 @@ class CreditAccountController extends Controller
         $creditAccounts = $space->creditAccounts()
             ->with([
                 'creditFacility',
+                'space',
+                'ledgerAccount',
                 'installmentPlans.installments',
                 'recurringSchedules' => fn ($query) => $this->constrainVisibleRecurringSchedules($query),
             ])
@@ -77,9 +79,9 @@ class CreditAccountController extends Controller
 
         $completedPlans = $completedPlansQuery->orderBy('start_date', 'desc')->get();
 
-        $totalCreditLimit = (int) $space->totalCreditLimit();
-        $totalLiability = (int) $space->creditLiabilities();
-        $totalAvailableLimit = max(0, $totalCreditLimit - $totalLiability);
+        $totalCreditLimit = $space->totalCreditLimit();
+        $totalLiability = $space->creditLiabilities();
+        $totalAvailableLimit = $space->totalAvailableLimit();
         $totalUtilizationRate = $totalCreditLimit > 0 ? round(($totalLiability / $totalCreditLimit) * 100, 1) : 0.0;
         $utilizationStatus = $totalUtilizationRate <= 30.0 ? 'safe' : ($totalUtilizationRate <= 70.0 ? 'moderate' : 'high');
 
@@ -87,9 +89,10 @@ class CreditAccountController extends Controller
         $members = $space->customMembers()->active()->orderBy('name')->get();
         $cashAccounts = $space->accounts()->whereNull('archived_at')->whereIn('type', ['bank', 'cash', 'e-wallet'])->orderBy('name')->get();
 
+        $spaceNow = $space->now();
         // Overdue and Due Soon Installments
-        $today = now()->startOfDay()->toDateString();
-        $threeDaysLater = now()->addDays(3)->endOfDay()->toDateString();
+        $today = $spaceNow->copy()->startOfDay()->toDateString();
+        $threeDaysLater = $spaceNow->copy()->addDays(3)->endOfDay()->toDateString();
 
         $overdueInstallments = Installment::query()
             ->where('space_id', $space->id)
@@ -111,19 +114,19 @@ class CreditAccountController extends Controller
 
         // 6-Month Monthly Installment Projections
         $monthlyProjections = [];
-        $currentMonth = now()->startOfMonth();
+        $currentMonth = $spaceNow->copy()->startOfMonth();
         for ($m = 0; $m < 6; $m++) {
             $monthObj = $currentMonth->copy()->addMonths($m);
             $monthKey = $monthObj->format('Y-m');
             $monthStart = $monthObj->startOfMonth()->toDateString();
             $monthEnd = $monthObj->endOfMonth()->toDateString();
 
-            $monthSum = (int) Installment::query()
+            $monthSum = round((float) Installment::query()
                 ->where('space_id', $space->id)
                 ->active()
                 ->pending()
                 ->whereBetween('due_date', [$monthStart, $monthEnd])
-                ->sum('total_amount');
+                ->sum('total_amount'), 2);
 
             $monthlyProjections[] = [
                 'month_name' => $monthObj->translatedFormat('F Y'),
@@ -161,7 +164,7 @@ class CreditAccountController extends Controller
         $space = app('currentSpace');
         $tz = $space->timezone ?? 'Asia/Jakarta';
 
-        $month = $request->query('month', now()->format('Y-m'));
+        $month = $request->query('month', $space->now()->format('Y-m'));
         $statement = $creditAccount->getStatementBill($month);
 
         $recurringSchedules = $this->constrainVisibleRecurringSchedules(

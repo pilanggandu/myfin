@@ -111,12 +111,12 @@ class DashboardController extends Controller
             : ['total_due_count' => 0, 'overdue_count' => 0, 'due_today_count' => 0, 'upcoming_count' => 0, 'items' => []];
 
         $creditAccounts = $currentSpace
-            ? $currentSpace->creditAccounts()->active()->with(['installmentPlans.installments'])->get()
+            ? $currentSpace->creditAccounts()->active()->with(['creditFacility', 'ledgerAccount', 'installmentPlans.installments'])->get()
             : collect();
 
-        $totalCreditLimit = $currentSpace ? (int) $currentSpace->totalCreditLimit() : 0;
-        $totalCreditLiability = $currentSpace ? (int) $currentSpace->creditLiabilities() : 0;
-        $totalAvailableCredit = max(0, $totalCreditLimit - $totalCreditLiability);
+        $totalCreditLimit = $currentSpace ? $currentSpace->totalCreditLimit() : 0.0;
+        $totalCreditLiability = $currentSpace ? $currentSpace->creditLiabilities() : 0.0;
+        $totalAvailableCredit = $currentSpace ? $currentSpace->totalAvailableLimit() : 0.0;
 
         $upcomingInstallments = $currentSpace
             ? Installment::query()

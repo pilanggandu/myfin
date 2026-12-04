@@ -112,7 +112,7 @@ class CreditAccount extends Model
                 return round((float) $this->sub_limit + $this->activeTemporaryLimit(), 2);
             }
 
-            return (float) $this->creditFacility->total_limit;
+            return round((float) $this->creditFacility->total_limit + $this->activeTemporaryLimit(), 2);
         }
 
         return round((float) $this->credit_limit + $this->activeTemporaryLimit(), 2);
@@ -256,12 +256,21 @@ class CreditAccount extends Model
                 return min($subAvailable, $facilityAvailable);
             }
 
+            if ($this->activeTemporaryLimit() > 0) {
+                return max(0.0, round(((float) $this->creditFacility->total_limit + $this->activeTemporaryLimit()) - $this->creditFacility->currentLiability(), 2));
+            }
+
             return $facilityAvailable;
         }
 
         $available = $this->effectiveLimit() - $this->currentLiability();
 
         return max(0.0, round($available, 2));
+    }
+
+    public function totalPayableLiability(): float
+    {
+        return round($this->currentLiability() + $this->installmentInterestAndFeeLiability(), 2);
     }
 
     public function utilizationRate(): float
@@ -271,6 +280,12 @@ class CreditAccount extends Model
                 $subCap = (float) $this->sub_limit + $this->activeTemporaryLimit();
 
                 return $subCap > 0 ? round(($this->currentLiability() / $subCap) * 100, 1) : 0.0;
+            }
+
+            if ($this->activeTemporaryLimit() > 0) {
+                $cap = $this->effectiveLimit();
+
+                return $cap > 0 ? round(($this->creditFacility->currentLiability() / $cap) * 100, 1) : 0.0;
             }
 
             return $this->creditFacility->utilizationRate();
@@ -349,6 +364,14 @@ class CreditAccount extends Model
         return 'Rp '.number_format($amt, $decimals, ',', '.');
     }
 
+    public function getFormattedPayableLiabilityAttribute(): string
+    {
+        $amt = $this->totalPayableLiability();
+        $decimals = fmod($amt, 1.0) == 0.0 ? 0 : 2;
+
+        return 'Rp '.number_format($amt, $decimals, ',', '.');
+    }
+
     public function getFormattedAvailableLimitAttribute(): string
     {
         $amt = $this->availableLimit();
@@ -359,10 +382,12 @@ class CreditAccount extends Model
 
     public function getStatementBill(?string $monthYear = null): array
     {
+        $spaceNow = $this->space?->now() ?? now();
+
         try {
-            $date = $monthYear ? Carbon::createFromFormat('Y-m', $monthYear)->startOfMonth() : now()->startOfMonth();
+            $date = $monthYear ? Carbon::createFromFormat('Y-m', $monthYear)->startOfMonth() : $spaceNow->copy()->startOfMonth();
         } catch (\Throwable) {
-            $date = now()->startOfMonth();
+            $date = $spaceNow->copy()->startOfMonth();
         }
 
         $startOfMonth = $date->copy()->startOfMonth()->toDateString();
@@ -384,9 +409,9 @@ class CreditAccount extends Model
             ->orderBy('installment_number', 'asc')
             ->get();
 
-        $totalBilled = (int) $installments->sum('total_amount');
-        $totalPending = (int) $installments->where('status', 'pending')->sum('total_amount');
-        $totalPaid = (int) $installments->where('status', 'paid')->sum('total_amount');
+        $totalBilled = round((float) $installments->sum('total_amount'), 2);
+        $totalPending = round((float) $installments->where('status', 'pending')->sum('total_amount'), 2);
+        $totalPaid = round((float) $installments->where('status', 'paid')->sum('total_amount'), 2);
 
         $cycleDate = null;
         if (! empty($this->billing_cycle_day)) {
@@ -419,9 +444,9 @@ class CreditAccount extends Model
             'total_paid' => $totalPaid,
             'estimated_late_interest' => $estimatedLateInterest,
             'total_pending_with_late_interest' => $totalPendingWithLate,
-            'formatted_total_billed' => 'Rp '.number_format($totalBilled, 0, ',', '.'),
-            'formatted_total_pending' => 'Rp '.number_format($totalPending, 0, ',', '.'),
-            'formatted_total_paid' => 'Rp '.number_format($totalPaid, 0, ',', '.'),
+            'formatted_total_billed' => 'Rp '.number_format($totalBilled, fmod($totalBilled, 1.0) == 0.0 ? 0 : 2, ',', '.'),
+            'formatted_total_pending' => 'Rp '.number_format($totalPending, fmod($totalPending, 1.0) == 0.0 ? 0 : 2, ',', '.'),
+            'formatted_total_paid' => 'Rp '.number_format($totalPaid, fmod($totalPaid, 1.0) == 0.0 ? 0 : 2, ',', '.'),
             'formatted_estimated_late_interest' => 'Rp '.number_format($estimatedLateInterest, fmod($estimatedLateInterest, 1.0) == 0.0 ? 0 : 2, ',', '.'),
             'formatted_total_pending_with_late_interest' => 'Rp '.number_format($totalPendingWithLate, fmod($totalPendingWithLate, 1.0) == 0.0 ? 0 : 2, ',', '.'),
             'is_fully_paid' => $isFullyPaid,
@@ -431,14 +456,17 @@ class CreditAccount extends Model
         ];
     }
 
-    public function getStatementDueAmountAttribute(): int
+    public function getStatementDueAmountAttribute(): float
     {
         return $this->getStatementBill()['total_pending'];
     }
 
     public function getFormattedStatementDueAttribute(): string
     {
-        return 'Rp '.number_format($this->statement_due_amount, 0, ',', '.');
+        $amt = $this->statement_due_amount;
+        $decimals = fmod($amt, 1.0) == 0.0 ? 0 : 2;
+
+        return 'Rp '.number_format($amt, $decimals, ',', '.');
     }
 
     public function getStatementPendingCountAttribute(): int

@@ -16,16 +16,32 @@ class StoreCreditAccountRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        $merged = [];
+
+        if ($this->has('credit_limit')) {
+            $creditLimit = $this->input('credit_limit');
+            if ($creditLimit !== null && $creditLimit !== '') {
+                $merged['credit_limit'] = $this->normalizeMonetaryInput($creditLimit) ?? $creditLimit;
+            }
+        }
+
+        if ($this->has('sub_limit')) {
+            $subLimit = $this->input('sub_limit');
+            if ($subLimit !== null && $subLimit !== '') {
+                $merged['sub_limit'] = $this->normalizeMonetaryInput($subLimit) ?? $subLimit;
+            }
+        }
+
         if ($this->has('temporary_limit')) {
-            $this->merge([
-                'temporary_limit' => $this->normalizeMonetaryInput($this->input('temporary_limit')) ?? 0,
-            ]);
+            $merged['temporary_limit'] = $this->normalizeMonetaryInput($this->input('temporary_limit')) ?? 0;
         }
 
         if ($this->has('late_interest_rate')) {
-            $this->merge([
-                'late_interest_rate' => $this->normalizeRateInput($this->input('late_interest_rate'), 5),
-            ]);
+            $merged['late_interest_rate'] = $this->normalizeRateInput($this->input('late_interest_rate'), 5);
+        }
+
+        if ($merged !== []) {
+            $this->merge($merged);
         }
     }
 

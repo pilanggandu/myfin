@@ -54,17 +54,28 @@
     @endphp
 
     <div data-privacy-scope="account-detail-metrics" class="privacy-scope grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-        @if ($account->isCreditCard() && $availableLimit !== null)
+        @if ($account->isCreditSpendAccount() && $availableLimit !== null)
+            @php
+                $effLimit = (float) ($account->creditAccount?->effectiveLimit() ?? 0);
+                $availDec = fmod((float) $availableLimit, 1.0) == 0.0 ? 0 : 2;
+                $liabVal = $account->liabilityAmount();
+                $liabDec = fmod((float) $liabVal, 1.0) == 0.0 ? 0 : 2;
+                $effDec = fmod($effLimit, 1.0) == 0.0 ? 0 : 2;
+            @endphp
             <x-metric-card 
                 label="SISA LIMIT TERSEDIA" 
-                :value="'Rp ' . number_format($availableLimit, 0, ',', '.')" 
+                :value="'Rp ' . number_format($availableLimit, $availDec, ',', '.')" 
                 dark="green" 
-                :sub="'Terpakai: Rp ' . number_format($account->liabilityAmount(), 0, ',', '.') . ($account->creditAccount?->credit_limit ? ' • Limit: Rp ' . number_format($account->creditAccount->credit_limit, 0, ',', '.') : '')" 
+                :sub="'Terpakai: Rp ' . number_format($liabVal, $liabDec, ',', '.') . ($effLimit > 0 ? ' • Limit: Rp ' . number_format($effLimit, $effDec, ',', '.') : '')" 
             />
-        @elseif ($account->isLoan())
+        @elseif ($account->isLiability())
+            @php
+                $liabVal = $account->liabilityAmount();
+                $liabDec = fmod((float) $liabVal, 1.0) == 0.0 ? 0 : 2;
+            @endphp
             <x-metric-card 
                 label="KEWAJIBAN / SISA HUTANG" 
-                :value="'Rp ' . number_format(abs($account->currentBalance()), 0, ',', '.')" 
+                :value="'Rp ' . number_format($liabVal, $liabDec, ',', '.')" 
                 dark="red" 
                 :sub="'Tipe: ' . $typeLabel" 
             />

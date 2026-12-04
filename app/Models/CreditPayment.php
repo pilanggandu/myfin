@@ -28,11 +28,11 @@ class CreditPayment extends Model
     protected function casts(): array
     {
         return [
-            'principal_amount' => 'integer',
-            'interest_amount' => 'integer',
-            'fee_amount' => 'integer',
+            'principal_amount' => 'float',
+            'interest_amount' => 'float',
+            'fee_amount' => 'float',
             'late_interest_amount' => 'float',
-            'total_amount' => 'integer',
+            'total_amount' => 'float',
             'payment_date' => 'date',
         ];
     }
@@ -64,6 +64,9 @@ class CreditPayment extends Model
 
     public function getFormattedTotalAmountAttribute(): string
     {
-        return 'Rp '.number_format($this->total_amount, 0, ',', '.');
+        $amt = (float) $this->total_amount;
+        $decimals = fmod($amt, 1.0) == 0.0 ? 0 : 2;
+
+        return 'Rp '.number_format($amt, $decimals, ',', '.');
     }
 }
