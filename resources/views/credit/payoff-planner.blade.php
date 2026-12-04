@@ -156,7 +156,7 @@
 
                 <!-- Ringkasan Angka Utama -->
                 <div class="lg:w-72 p-4 rounded-xl bg-forest/5 dark:bg-forest/15 border border-forest/20 space-y-3 shrink-0">
-                    <div class="text-xs font-bold text-forest dark:text-emerald-400">Total Komitmen Pelunasan</div>
+                    <div class="text-xs font-bold text-forest">Total Komitmen Pelunasan</div>
                     <div>
                         <div class="text-[11px] text-muted">Angsuran Pokok + Ekstra:</div>
                         <div id="totalCommitmentDisplay" class="text-2xl font-serif font-bold text-charcoal mt-0.5">
@@ -373,7 +373,7 @@
                             type="button" 
                             id="btnToggleAvalanche" 
                             onclick="selectStrategy('avalanche')" 
-                            class="px-2.5 py-1 rounded-md font-bold bg-panel text-forest dark:text-emerald-400 shadow-2xs transition"
+                            class="px-2.5 py-1 rounded-md font-bold bg-panel text-forest shadow-2xs transition"
                         >
                             Avalanche
                         </button>
@@ -392,7 +392,7 @@
                     @foreach ($planData['strategies']['avalanche']['payoff_order'] as $idx => $order)
                         <div class="pt-3 first:pt-0 flex items-center justify-between gap-3">
                             <div class="flex items-center gap-3">
-                                <span class="w-8 h-8 rounded-full bg-forest/10 dark:bg-forest/20 text-forest dark:text-emerald-400 font-bold text-xs flex items-center justify-center shrink-0">
+                                <span class="w-8 h-8 rounded-full bg-forest/10 dark:bg-forest/20 text-forest font-bold text-xs flex items-center justify-center shrink-0">
                                     #{{ $idx + 1 }}
                                 </span>
                                 <div>
@@ -412,7 +412,7 @@
             <div class="space-y-4">
                 <div class="panel-card p-5 space-y-3">
                     <h3 class="font-serif text-sm font-bold text-charcoal flex items-center gap-1.5">
-                        <span class="text-forest dark:text-emerald-400">💡</span>
+                        <span class="text-forest">💡</span>
                         <span>Kapan Memilih Avalanche?</span>
                     </h3>
                     <p class="text-xs text-muted leading-relaxed">
@@ -583,7 +583,7 @@
             const btnAv = document.getElementById('btnToggleAvalanche');
             const btnSn = document.getElementById('btnToggleSnowball');
             if (currentStrategy === 'avalanche') {
-                btnAv.className = 'px-2.5 py-1 rounded-md font-bold bg-panel text-forest dark:text-emerald-400 shadow-2xs transition';
+                btnAv.className = 'px-2.5 py-1 rounded-md font-bold bg-panel text-forest shadow-2xs transition';
                 btnSn.className = 'px-2.5 py-1 rounded-md font-semibold text-muted hover:text-charcoal transition';
                 document.getElementById('activeStrategyTitle').textContent = 'Avalanche';
             } else {
@@ -625,7 +625,7 @@
                         <td class="p-3 font-semibold text-charcoal whitespace-nowrap">${r.date_formatted}</td>
                         <td class="p-3 font-mono font-medium text-charcoal whitespace-nowrap">Rp ${Number(r.principal_paid).toLocaleString('id-ID')}</td>
                         <td class="p-3 font-mono text-muted whitespace-nowrap">Rp ${Number(r.interest_paid).toLocaleString('id-ID')}</td>
-                        <td class="p-3 font-mono font-bold text-forest dark:text-emerald-400 whitespace-nowrap">Rp ${Number(r.total_paid).toLocaleString('id-ID')}</td>
+                        <td class="p-3 font-mono font-bold text-forest whitespace-nowrap">Rp ${Number(r.total_paid).toLocaleString('id-ID')}</td>
                         <td class="p-3 font-mono font-bold text-charcoal whitespace-nowrap">Rp ${Number(r.remaining_debt).toLocaleString('id-ID')}</td>
                         <td class="p-3">
                             ${r.paid_off_debts && r.paid_off_debts.length > 0

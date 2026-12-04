@@ -7,29 +7,29 @@
             </h1>
             <p class="text-xs text-muted">Seluruh pencatatan arus kas masuk, pengeluaran, dan mutasi transfer antar-rekening.</p>
         </div>
-        <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+        <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
             <button 
                 type="button" 
                 onclick="toggleCardPrivacy(this, '[data-privacy-scope=\'transactions-table\']')" 
-                class="privacy-card-toggle inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-lg border border-line bg-panel hover:bg-cream dark:hover:bg-line/40 text-xs font-semibold text-charcoal shadow-sm transition-colors cursor-pointer flex-1 sm:flex-initial"
+                class="privacy-card-toggle inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-lg border border-line bg-panel hover:bg-cream dark:hover:bg-line/40 text-xs font-semibold text-charcoal shadow-sm transition-colors cursor-pointer"
                 title="Sembunyikan / Tampilkan Nominal Transaksi"
             >
                 <span class="privacy-toggle-icon text-muted"></span>
                 <span class="privacy-toggle-text">Nominal Transaksi</span>
             </button>
-            <a href="{{ route('transactions.import') }}" class="btn-arus-secondary inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3 text-xs font-semibold">
-                <svg class="w-4 h-4 text-forest dark:text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <a href="{{ route('transactions.import') }}" class="btn-arus-secondary inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3 text-xs font-semibold">
+                <svg class="w-4 h-4 text-forest shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5" />
                 </svg>
                 <span>Impor CSV</span>
             </a>
-            <a href="{{ route('transaction-rules.index') }}" class="btn-arus-secondary inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3 text-xs font-semibold">
-                <svg class="w-4 h-4 text-forest dark:text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <a href="{{ route('transaction-rules.index') }}" class="btn-arus-secondary inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3 text-xs font-semibold col-span-2 sm:col-span-1">
+                <svg class="w-4 h-4 text-forest shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09ZM18.259 8.715 18 9.75l-.259-1.035a3.375 3.375 0 0 0-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 0 0 2.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 0 0 2.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 0 0-2.456 2.456Z" />
                 </svg>
                 <span>Aturan Otomatis</span>
             </a>
-            <a href="{{ route('transactions.create') }}" class="btn-arus-primary w-full sm:w-auto min-h-[44px] sm:min-h-[38px]">
+            <a href="{{ route('transactions.create') }}" class="btn-arus-primary col-span-2 sm:col-span-1 w-full sm:w-auto min-h-[44px] sm:min-h-[38px]">
                 + Catat Transaksi Baru
             </a>
         </div>

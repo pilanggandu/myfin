@@ -195,28 +195,32 @@
     </div>
 
     <!-- Tab Navigasi Pengelompokan & Jadwal -->
-    <div class="flex items-center gap-2 mb-6 overflow-x-auto pb-1 text-xs font-bold border-b border-line">
+    <div class="flex items-center gap-1.5 mb-6 overflow-x-auto p-1.5 rounded-xl bg-cream/60 dark:bg-line/20 border border-line text-xs font-bold" role="tablist" aria-label="Pengelompokan analisis langganan">
         <a 
             href="{{ route('recurring.subscriptions', array_merge(request()->query(), ['tab' => 'category'])) }}" 
-            class="whitespace-nowrap px-4 py-2.5 border-b-2 transition flex items-center gap-1.5 {{ $tab === 'category' ? 'border-forest text-forest bg-panel/50 rounded-t-lg' : 'border-transparent text-muted hover:text-charcoal' }}"
+            role="tab"
+            aria-selected="{{ $tab === 'category' ? 'true' : 'false' }}"
+            class="whitespace-nowrap min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-lg transition flex items-center gap-1.5 {{ $tab === 'category' ? 'bg-forest text-white shadow-xs' : 'text-muted hover:text-charcoal hover:bg-panel' }}"
         >
             <span>🗂️ Berdasarkan Kategori</span>
-            <span class="text-[11px] px-1.5 py-0.2 rounded-full bg-cream dark:bg-line/40 text-muted">
+            <span class="text-[11px] px-1.5 py-0.2 rounded-full {{ $tab === 'category' ? 'bg-white/20 text-white' : 'bg-cream dark:bg-line/40 text-muted' }}">
                 {{ count($analytics['by_category']) }}
             </span>
         </a>
 
         <a 
             href="{{ route('recurring.subscriptions', array_merge(request()->query(), ['tab' => 'timeline'])) }}" 
-            class="whitespace-nowrap px-4 py-2.5 border-b-2 transition flex items-center gap-1.5 {{ $tab === 'timeline' ? 'border-forest text-forest bg-panel/50 rounded-t-lg' : 'border-transparent text-muted hover:text-charcoal' }}"
+            role="tab"
+            aria-selected="{{ $tab === 'timeline' ? 'true' : 'false' }}"
+            class="whitespace-nowrap min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-lg transition flex items-center gap-1.5 {{ $tab === 'timeline' ? 'bg-forest text-white shadow-xs' : 'text-muted hover:text-charcoal hover:bg-panel' }}"
         >
             <span>📅 Jadwal Berikutnya</span>
             @if ($analytics['summary']['upcoming_overdue_count'] > 0)
-                <span class="text-[11px] px-1.5 py-0.2 rounded-full bg-rose-500/20 text-rose-700 dark:text-rose-300">
+                <span class="text-[11px] px-1.5 py-0.2 rounded-full {{ $tab === 'timeline' ? 'bg-rose-500 text-white' : 'bg-rose-500/20 text-rose-700 dark:text-rose-300' }}">
                     {{ $analytics['summary']['upcoming_overdue_count'] }} Terlambat
                 </span>
             @elseif ($analytics['summary']['upcoming_due_today_count'] > 0)
-                <span class="text-[11px] px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-800 dark:text-amber-300">
+                <span class="text-[11px] px-1.5 py-0.2 rounded-full {{ $tab === 'timeline' ? 'bg-amber-500 text-white' : 'bg-amber-500/20 text-amber-800 dark:text-amber-300' }}">
                     {{ $analytics['summary']['upcoming_due_today_count'] }} Hari Ini
                 </span>
             @endif
@@ -224,11 +228,13 @@
 
         <a 
             href="{{ route('recurring.subscriptions', array_merge(request()->query(), ['tab' => 'price_hikes'])) }}" 
-            class="whitespace-nowrap px-4 py-2.5 border-b-2 transition flex items-center gap-1.5 {{ $tab === 'price_hikes' ? 'border-forest text-forest bg-panel/50 rounded-t-lg' : 'border-transparent text-muted hover:text-charcoal' }}"
+            role="tab"
+            aria-selected="{{ $tab === 'price_hikes' ? 'true' : 'false' }}"
+            class="whitespace-nowrap min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-lg transition flex items-center gap-1.5 {{ $tab === 'price_hikes' ? 'bg-forest text-white shadow-xs' : 'text-muted hover:text-charcoal hover:bg-panel' }}"
         >
             <span>📈 Riwayat Kenaikan Biaya</span>
             @if ($analytics['summary']['price_hike_count'] > 0)
-                <span class="text-[11px] px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-800 dark:text-amber-300">
+                <span class="text-[11px] px-1.5 py-0.2 rounded-full {{ $tab === 'price_hikes' ? 'bg-amber-500 text-white' : 'bg-amber-500/20 text-amber-800 dark:text-amber-300' }}">
                     {{ $analytics['summary']['price_hike_count'] }}
                 </span>
             @endif
@@ -236,14 +242,18 @@
 
         <a 
             href="{{ route('recurring.subscriptions', array_merge(request()->query(), ['tab' => 'frequency'])) }}" 
-            class="whitespace-nowrap px-4 py-2.5 border-b-2 transition flex items-center gap-1.5 {{ $tab === 'frequency' ? 'border-forest text-forest bg-panel/50 rounded-t-lg' : 'border-transparent text-muted hover:text-charcoal' }}"
+            role="tab"
+            aria-selected="{{ $tab === 'frequency' ? 'true' : 'false' }}"
+            class="whitespace-nowrap min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-lg transition flex items-center gap-1.5 {{ $tab === 'frequency' ? 'bg-forest text-white shadow-xs' : 'text-muted hover:text-charcoal hover:bg-panel' }}"
         >
             <span>🔁 Frekuensi Pembayaran</span>
         </a>
 
         <a 
             href="{{ route('recurring.subscriptions', array_merge(request()->query(), ['tab' => 'account'])) }}" 
-            class="whitespace-nowrap px-4 py-2.5 border-b-2 transition flex items-center gap-1.5 {{ $tab === 'account' ? 'border-forest text-forest bg-panel/50 rounded-t-lg' : 'border-transparent text-muted hover:text-charcoal' }}"
+            role="tab"
+            aria-selected="{{ $tab === 'account' ? 'true' : 'false' }}"
+            class="whitespace-nowrap min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-lg transition flex items-center gap-1.5 {{ $tab === 'account' ? 'bg-forest text-white shadow-xs' : 'text-muted hover:text-charcoal hover:bg-panel' }}"
         >
             <span>💳 Metode Bayar / Rekening</span>
         </a>
@@ -251,7 +261,9 @@
         @if ($space && ! $space->isPersonal())
             <a 
                 href="{{ route('recurring.subscriptions', array_merge(request()->query(), ['tab' => 'member'])) }}" 
-                class="whitespace-nowrap px-4 py-2.5 border-b-2 transition flex items-center gap-1.5 {{ $tab === 'member' ? 'border-forest text-forest bg-panel/50 rounded-t-lg' : 'border-transparent text-muted hover:text-charcoal' }}"
+                role="tab"
+                aria-selected="{{ $tab === 'member' ? 'true' : 'false' }}"
+                class="whitespace-nowrap min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-lg transition flex items-center gap-1.5 {{ $tab === 'member' ? 'bg-forest text-white shadow-xs' : 'text-muted hover:text-charcoal hover:bg-panel' }}"
             >
                 <span>👥 Anggota Penanggung Jawab</span>
             </a>

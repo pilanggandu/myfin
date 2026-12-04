@@ -419,4 +419,30 @@ class DashboardTest extends TestCase
         $response->assertSee('Jatuh Tempo', false);
         $response->assertSee('Sudah Jatuh Tempo', false);
     }
+
+    public function test_sidebar_settings_group_collapses_on_dashboard_and_auto_expands_on_settings_route(): void
+    {
+        $dashboardResponse = $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->get(route('dashboard'));
+
+        $dashboardResponse->assertOk();
+        $dashboardResponse->assertDontSee('JENIS RUANG', false);
+        $dashboardResponse->assertDontSee('animate-pulse', false);
+        $dashboardResponse->assertSee('class="sidebar-nav-details"', false);
+        $this->assertDoesNotMatchRegularExpression(
+            '/<details\s+class="sidebar-nav-details"[^>]*\bopen\b/',
+            $dashboardResponse->getContent()
+        );
+
+        $categoriesResponse = $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->get(route('categories.index'));
+
+        $categoriesResponse->assertOk();
+        $this->assertMatchesRegularExpression(
+            '/<details\s+class="sidebar-nav-details"[^>]*\bopen\b/',
+            $categoriesResponse->getContent()
+        );
+    }
 }

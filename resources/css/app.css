@@ -240,6 +240,16 @@ div:has(> div > .borderless-amount-input:focus-visible) {
   }
 }
 
+.sidebar-nav-toggle {
+  list-style: none;
+}
+.sidebar-nav-toggle::-webkit-details-marker {
+  display: none;
+}
+.sidebar-nav-details[open] .sidebar-chevron {
+  transform: rotate(180deg);
+}
+
 .sidebar-nav-parent {
   display: flex;
   align-items: center;

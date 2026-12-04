@@ -122,7 +122,7 @@
         </div>
 
         <!-- Total Kewajiban Aktif -->
-        <div class="panel-card p-5 border-l-4 border-l-amber-500">
+        <div class="panel-card p-5 border-amber-500/35">
             <div class="flex items-center justify-between text-muted text-xs mb-2">
                 <span class="font-semibold uppercase tracking-wider text-[11px]">Total Kewajiban</span>
                 <span class="text-base">⏳</span>
@@ -136,7 +136,7 @@
         </div>
 
         <!-- Sisa Limit Tersedia -->
-        <div class="panel-card p-5 border-l-4 border-l-forest">
+        <div class="panel-card p-5 border-forest/35">
             <div class="flex items-center justify-between text-muted text-xs mb-2">
                 <span class="font-semibold uppercase tracking-wider text-[11px]">Limit Tersedia</span>
                 <span class="text-base">✨</span>
@@ -150,7 +150,7 @@
         </div>
 
         <!-- Rasio Utilisasi Kredit -->
-        <div class="panel-card p-5 border-l-4 {{ $utilizationStatus === 'safe' ? 'border-l-emerald-500' : ($utilizationStatus === 'moderate' ? 'border-l-amber-500' : 'border-l-red') }}">
+        <div class="panel-card p-5 {{ $utilizationStatus === 'safe' ? 'border-emerald-500/35' : ($utilizationStatus === 'moderate' ? 'border-amber-500/35' : 'border-red/35') }}">
             <div class="flex items-center justify-between text-muted text-xs mb-2">
                 <span class="font-semibold uppercase tracking-wider text-[11px]">Utilisasi Limit</span>
                 <span class="text-[10px] font-bold px-2 py-0.5 rounded {{ $utilizationStatus === 'safe' ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : ($utilizationStatus === 'moderate' ? 'bg-amber-500/10 text-amber-600' : 'bg-red/10 text-red') }}">

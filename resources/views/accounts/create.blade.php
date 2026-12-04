@@ -470,7 +470,7 @@
                                     </div>
                                     <span class="text-white/60 text-xs">⚡</span>
                                 </div>
-                                <div id="previewDefaultBadge" class="hidden text-[10px] font-bold px-2 py-0.5 rounded bg-amber-400 text-slate-950 flex items-center gap-1 shadow-xs">
+                                <div id="previewDefaultBadge" class="hidden text-[10px] font-bold px-2 py-0.5 rounded bg-amber-400 text-amber-950 flex items-center gap-1 shadow-xs">
                                     <span>★</span>
                                     <span>DEFAULT</span>
                                 </div>

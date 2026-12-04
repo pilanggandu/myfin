@@ -306,7 +306,7 @@
         <!-- Kolom Kanan: Hasil Analisis Dampak & Kelayakan (7 Kolom) -->
         <div class="lg:col-span-7 space-y-4">
             <!-- Verdict Header Card -->
-            <div id="verdict-card" class="panel-card border-l-4 border-l-emerald-500 p-5 bg-panel transition-all">
+            <div id="verdict-card" class="panel-card border-emerald-500/40 p-5 bg-panel transition-all">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-2">
                     <div class="flex items-center gap-2">
                         <span id="verdict-icon" class="text-2xl">✅</span>
@@ -679,24 +679,24 @@
             const verdictSummary = document.getElementById('verdict-summary');
             const verdictIcon = document.getElementById('verdict-icon');
 
-            verdictCard.classList.remove('border-l-emerald-500', 'border-l-amber-500', 'border-l-rose-500');
+            verdictCard.classList.remove('border-emerald-500/40', 'border-amber-500/40', 'border-rose-500/40');
             verdictBadge.classList.remove('bg-emerald-100', 'text-emerald-800', 'bg-amber-100', 'text-amber-800', 'bg-rose-100', 'text-rose-800', 'dark:bg-emerald-950/60', 'dark:text-emerald-300', 'dark:bg-amber-950/60', 'dark:text-amber-300', 'dark:bg-rose-950/60', 'dark:text-rose-300');
             verdictScore.classList.remove('text-emerald-600', 'text-amber-600', 'text-rose-600', 'dark:text-emerald-400', 'dark:text-amber-400', 'dark:text-rose-400');
 
             if (res.health_status === 'safe') {
-                verdictCard.classList.add('border-l-emerald-500');
+                verdictCard.classList.add('border-emerald-500/40');
                 verdictBadge.classList.add('bg-emerald-100', 'text-emerald-800', 'dark:bg-emerald-950/60', 'dark:text-emerald-300');
                 verdictBadge.innerText = 'SANGAT LAYAK & AMAN';
                 verdictScore.classList.add('text-emerald-600', 'dark:text-emerald-400');
                 verdictIcon.innerText = '✅';
             } else if (res.health_status === 'warning') {
-                verdictCard.classList.add('border-l-amber-500');
+                verdictCard.classList.add('border-amber-500/40');
                 verdictBadge.classList.add('bg-amber-100', 'text-amber-800', 'dark:bg-amber-950/60', 'dark:text-amber-300');
                 verdictBadge.innerText = 'CUKUP LAYAK (WASPADA)';
                 verdictScore.classList.add('text-amber-600', 'dark:text-amber-400');
                 verdictIcon.innerText = '⚠️';
             } else {
-                verdictCard.classList.add('border-l-rose-500');
+                verdictCard.classList.add('border-rose-500/40');
                 verdictBadge.classList.add('bg-rose-100', 'text-rose-800', 'dark:bg-rose-950/60', 'dark:text-rose-300');
                 verdictBadge.innerText = 'BERISIKO TINGGI';
                 verdictScore.classList.add('text-rose-600', 'dark:text-rose-400');

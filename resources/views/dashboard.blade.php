@@ -1,7 +1,7 @@
 <x-layouts.app title="Dashboard">
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div class="lg:col-span-7 panel-card p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center gap-4">
-            <span class="avatar-circle w-12 h-12 text-base font-bold flex-shrink-0 shadow-xs">
+    <div class="panel-card p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="flex items-start sm:items-center gap-3.5 min-w-0">
+            <span class="avatar-circle w-12 h-12 text-base font-bold shrink-0 shadow-xs">
                 {{ strtoupper(substr($user->name, 0, 1)) }}
             </span>
             <div class="min-w-0 flex-1">
@@ -18,103 +18,33 @@
                     }
                 @endphp
                 <div class="flex items-center gap-2 flex-wrap">
-                    <h1 class="text-lg sm:text-xl font-bold text-charcoal leading-tight">
-                        {{ $greeting }}, {{ $user->name }}! 👋
+                    <h1 class="font-serif text-2xl sm:text-[26px] font-normal text-charcoal leading-tight">
+                        {{ $greeting }}, {{ $user->name }}
                     </h1>
                     <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-line bg-cream text-[11px] font-semibold text-charcoal">
                         <span class="w-1.5 h-1.5 rounded-full {{ $netCashFlow >= 0 ? 'bg-emerald-500' : 'bg-rose-500' }}"></span>
                         {{ $netCashFlow >= 0 ? 'Kondisi: Surplus' : 'Kondisi: Defisit' }}
                     </span>
                     @if (($overdueScheduleCount ?? 0) > 0)
-                        <a href="#dashboard-timeline" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-rose-300 bg-rose-100 dark:bg-rose-950/60 text-[11px] font-bold text-rose-800 dark:text-rose-300 hover:opacity-90 transition text-decoration-none">
-                            <span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse"></span>
+                        <a href="#dashboard-timeline" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-rose-300 bg-rose-100 dark:bg-rose-950/60 text-[11px] font-bold text-rose-800 dark:text-rose-300 hover:opacity-90 transition">
+                            <span class="w-1.5 h-1.5 rounded-full bg-rose-600"></span>
                             {{ $overdueScheduleCount }} Jadwal Jatuh Tempo
                         </a>
                     @endif
                 </div>
                 <p class="text-xs text-muted mt-1 leading-normal">
-                    Berikut ringkasan kondisi keuangan ruang <strong class="text-charcoal font-semibold">{{ $space?->name }}</strong> ({{ $space?->isPersonal() ? 'Personal' : 'Bersama' }}) yang perlu diperhatikan hari ini.
+                    Ruang <strong class="text-charcoal font-semibold">{{ $space?->name }}</strong> ({{ $space?->isPersonal() ? 'Personal' : 'Bersama' }})
+                    &bull; {{ now()->translatedFormat('F Y') }}
+                    &bull; {{ $accounts->count() }} rekening aktif
                 </p>
             </div>
         </div>
 
-        <div class="lg:col-span-5 grid grid-cols-1 min-[360px]:grid-cols-2 gap-2.5">
-            <a href="{{ route('transactions.index') }}" class="panel-card p-3 min-h-[56px] flex items-center gap-2.5 hover:bg-cream hover:border-sage transition cursor-pointer text-decoration-none group">
-                <span class="w-8 h-8 rounded-lg bg-forest-light text-forest flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform">
-                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0ZM3.75 12h.007v.008H3.75V12Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0ZM3.75 17.25h.007v.008H3.75v-.008Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z" />
-                    </svg>
-                </span>
-                <div class="min-w-0">
-                    <span class="block text-xs font-bold text-charcoal group-hover:text-forest truncate">Transaksi</span>
-                    <span class="block text-[10.5px] text-muted truncate">Catatan arus kas</span>
-                </div>
-            </a>
-
-            <a href="{{ route('accounts.index') }}" class="panel-card p-3 flex items-center gap-2.5 hover:bg-cream hover:border-sage transition cursor-pointer text-decoration-none group">
-                <span class="w-8 h-8 rounded-lg bg-forest-light text-forest flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform">
-                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-6.75 3h18a2.25 2.25 0 0 0 2.25-2.25V6.75A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25v10.5A2.25 2.25 0 0 0 4.5 19.5Z" />
-                    </svg>
-                </span>
-                <div class="min-w-0">
-                    <span class="block text-xs font-bold text-charcoal group-hover:text-forest truncate">Rekening & Wallet</span>
-                    <span class="block text-[10.5px] text-muted truncate">{{ $accounts->count() }} akun aktif</span>
-                </div>
-            </a>
-
-            <a href="{{ route('budgets.index') }}" class="panel-card p-3 flex items-center gap-2.5 hover:bg-cream hover:border-sage transition cursor-pointer text-decoration-none group">
-                <span class="w-8 h-8 rounded-lg bg-forest-light text-forest flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform">
-                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-                    </svg>
-                </span>
-                <div class="min-w-0">
-                    <span class="block text-xs font-bold text-charcoal group-hover:text-forest truncate">Anggaran</span>
-                    <span class="block text-[10.5px] text-muted truncate">Kontrol limit bulanan</span>
-                </div>
-            </a>
-
-            <a href="{{ route('reports.index') }}" class="panel-card p-3 flex items-center gap-2.5 hover:bg-cream hover:border-sage transition cursor-pointer text-decoration-none group">
-                <span class="w-8 h-8 rounded-lg bg-forest-light text-forest flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform">
-                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 0 1 3 19.875v-6.75ZM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V8.625ZM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V4.125Z" />
-                    </svg>
-                </span>
-                <div class="min-w-0">
-                    <span class="block text-xs font-bold text-charcoal group-hover:text-forest truncate">Laporan Keuangan</span>
-                    <span class="block text-[10.5px] text-muted truncate">Arus kas & riwayat</span>
-                </div>
-            </a>
-        </div>
-    </div>
-
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-2.5 rounded-lg bg-panel border border-line">
-        <div class="flex items-center gap-2 flex-wrap text-xs text-muted">
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-cream border border-line text-charcoal font-semibold">
-                <span>🏠</span>
-                <span>{{ $space?->name }}</span>
-                <span class="text-[10px] text-muted font-normal">({{ $space?->isPersonal() ? 'Personal' : 'Bersama' }})</span>
-            </span>
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-cream border border-line text-charcoal font-semibold">
-                <span>📅</span>
-                <span>{{ now()->translatedFormat('F Y') }}</span>
-            </span>
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-cream border border-line text-charcoal font-semibold">
-                <span>💳</span>
-                <span>{{ $accounts->count() }} Rekening Aktif</span>
-            </span>
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-cream border border-line text-charcoal font-semibold">
-                <span>💱</span>
-                <span>IDR (Rp)</span>
-            </span>
-        </div>
-
-        <div class="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+        <div class="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0">
             <button 
                 type="button" 
                 onclick="toggleCardPrivacy(this, '[data-privacy-scope=\'dashboard-metrics\']')" 
-                class="privacy-card-toggle btn-arus-secondary inline-flex items-center gap-1.5 cursor-pointer text-xs font-semibold min-h-[44px] sm:min-h-0 sm:h-8.5 py-2 sm:py-1" 
+                class="privacy-card-toggle btn-arus-secondary inline-flex items-center gap-1.5 cursor-pointer text-xs font-semibold min-h-[44px] sm:min-h-[38px] py-2 sm:py-1.5" 
                 title="Sembunyikan / Tampilkan Saldo Ringkasan"
             >
                 <span class="privacy-toggle-icon text-muted"></span>
@@ -124,14 +54,14 @@
             <button 
                 type="button" 
                 onclick="openQuickTransactionModal()" 
-                class="btn-arus-primary cursor-pointer text-xs font-bold min-h-[44px] sm:min-h-0 sm:h-8.5 py-2 sm:py-1"
+                class="btn-arus-primary cursor-pointer text-xs font-bold min-h-[44px] sm:min-h-[38px] py-2 sm:py-1.5"
             >
                 ⚡ Catat Cepat
             </button>
 
             <a 
                 href="{{ route('transactions.create', ['return_to' => route('dashboard')]) }}" 
-                class="btn-arus-secondary text-xs font-semibold min-h-[44px] sm:min-h-0 sm:h-8.5 py-2 sm:py-1"
+                class="btn-arus-secondary text-xs font-semibold min-h-[44px] sm:min-h-[38px] py-2 sm:py-1.5"
             >
                 + Transaksi Baru
             </a>
@@ -225,7 +155,7 @@
                             <button 
                                 type="button" 
                                 onclick="toggleCardPrivacy(this)" 
-                                class="privacy-card-toggle w-11 h-11 sm:w-6 sm:h-6 -my-2 sm:my-0 rounded-lg sm:rounded border border-line bg-panel text-muted hover:text-forest transition inline-flex items-center justify-center cursor-pointer text-[10.5px] shrink-0" 
+                                class="privacy-card-toggle min-w-[44px] min-h-[44px] lg:min-w-0 lg:min-h-0 lg:w-7 lg:h-7 -my-2 lg:my-0 rounded-lg border border-line bg-panel text-muted hover:text-forest transition inline-flex items-center justify-center cursor-pointer text-[10.5px] shrink-0" 
                                 title="Sembunyikan / Tampilkan Nominal Transaksi Terkini"
                                 aria-label="Sembunyikan atau tampilkan nominal transaksi terkini"
                             >
@@ -315,7 +245,7 @@
                             <button 
                                 type="button" 
                                 onclick="toggleCardPrivacy(this)" 
-                                class="privacy-card-toggle w-11 h-11 sm:w-6 sm:h-6 -my-2 sm:my-0 rounded-lg sm:rounded border border-line bg-panel text-muted hover:text-forest transition inline-flex items-center justify-center cursor-pointer text-[10.5px] shrink-0" 
+                                class="privacy-card-toggle min-w-[44px] min-h-[44px] lg:min-w-0 lg:min-h-0 lg:w-7 lg:h-7 -my-2 lg:my-0 rounded-lg border border-line bg-panel text-muted hover:text-forest transition inline-flex items-center justify-center cursor-pointer text-[10.5px] shrink-0" 
                                 title="Sembunyikan / Tampilkan Saldo Rekening & Dompet"
                                 aria-label="Sembunyikan atau tampilkan saldo rekening"
                             >
@@ -443,7 +373,7 @@
                     </span>
                 @endif
                 @if (($overdueScheduleCount ?? 0) > 0)
-                    <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-300 uppercase animate-pulse">
+                    <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-300 uppercase">
                         🚨 {{ $overdueScheduleCount }} Jatuh Tempo
                     </span>
                 @else
@@ -474,7 +404,7 @@
                 <button 
                     type="button" 
                     onclick="toggleCardPrivacy(this)" 
-                    class="privacy-card-toggle w-11 h-11 sm:w-6 sm:h-6 -my-2 sm:my-0 rounded-lg sm:rounded border border-line bg-panel text-muted hover:text-forest transition inline-flex items-center justify-center cursor-pointer text-[10.5px] shrink-0" 
+                    class="privacy-card-toggle min-w-[44px] min-h-[44px] lg:min-w-0 lg:min-h-0 lg:w-7 lg:h-7 -my-2 lg:my-0 rounded-lg border border-line bg-panel text-muted hover:text-forest transition inline-flex items-center justify-center cursor-pointer text-[10.5px] shrink-0" 
                     title="Sembunyikan / Tampilkan Nominal Timeline"
                     aria-label="Sembunyikan atau tampilkan nominal timeline"
                 >
@@ -592,7 +522,7 @@
                     $isOverflow = $idx >= 6;
                 @endphp
                 <div 
-                    class="timeline-event-row px-4 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition {{ $isOverflow ? 'timeline-event-overflow hidden' : '' }} {{ $isItemOverdue ? 'bg-rose-50/50 dark:bg-rose-950/20 border-l-4 border-rose-500 hover:bg-rose-50/80 dark:hover:bg-rose-950/40' : 'hover:bg-cream/40' }}" 
+                    class="timeline-event-row px-4 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition {{ $isOverflow ? 'timeline-event-overflow hidden' : '' }} {{ $isItemOverdue ? 'bg-rose-50/70 dark:bg-rose-950/25 ring-1 ring-inset ring-rose-500/35 hover:bg-rose-50 dark:hover:bg-rose-950/40' : 'hover:bg-cream/40' }}" 
                     data-flow="{{ $evt['flow'] }}"
                     data-is-overdue="{{ $isItemOverdue ? 'true' : 'false' }}"
                 >
@@ -723,7 +653,7 @@
                     <button 
                         type="button" 
                         onclick="toggleCardPrivacy(this)" 
-                        class="privacy-card-toggle w-11 h-11 sm:w-6 sm:h-6 -my-2 sm:my-0 rounded-lg sm:rounded border border-line bg-panel text-muted hover:text-forest transition inline-flex items-center justify-center cursor-pointer text-[10.5px] shrink-0" 
+                        class="privacy-card-toggle min-w-[44px] min-h-[44px] lg:min-w-0 lg:min-h-0 lg:w-7 lg:h-7 -my-2 lg:my-0 rounded-lg border border-line bg-panel text-muted hover:text-forest transition inline-flex items-center justify-center cursor-pointer text-[10.5px] shrink-0" 
                         title="Sembunyikan / Tampilkan Nominal Tagihan Berulang"
                         aria-label="Sembunyikan atau tampilkan nominal tagihan berulang"
                     >
@@ -798,7 +728,7 @@
                     <button 
                         type="button" 
                         onclick="toggleCardPrivacy(this)" 
-                        class="privacy-card-toggle w-11 h-11 sm:w-6 sm:h-6 -my-2 sm:my-0 rounded-lg sm:rounded border border-line bg-panel text-muted hover:text-forest transition inline-flex items-center justify-center cursor-pointer text-[10.5px] shrink-0" 
+                        class="privacy-card-toggle min-w-[44px] min-h-[44px] lg:min-w-0 lg:min-h-0 lg:w-7 lg:h-7 -my-2 lg:my-0 rounded-lg border border-line bg-panel text-muted hover:text-forest transition inline-flex items-center justify-center cursor-pointer text-[10.5px] shrink-0" 
                         title="Sembunyikan / Tampilkan Nominal Anggaran"
                         aria-label="Sembunyikan atau tampilkan nominal anggaran"
                     >
@@ -864,7 +794,7 @@
                     <button 
                         type="button" 
                         onclick="toggleCardPrivacy(this)" 
-                        class="privacy-card-toggle w-11 h-11 sm:w-6 sm:h-6 -my-2 sm:my-0 rounded-lg sm:rounded border border-line bg-panel text-muted hover:text-forest transition inline-flex items-center justify-center cursor-pointer text-[10.5px] shrink-0" 
+                        class="privacy-card-toggle min-w-[44px] min-h-[44px] lg:min-w-0 lg:min-h-0 lg:w-7 lg:h-7 -my-2 lg:my-0 rounded-lg border border-line bg-panel text-muted hover:text-forest transition inline-flex items-center justify-center cursor-pointer text-[10.5px] shrink-0" 
                         title="Sembunyikan / Tampilkan Kewajiban Kredit"
                         aria-label="Sembunyikan atau tampilkan kewajiban kredit"
                     >
@@ -949,7 +879,7 @@
                     <button 
                         type="button" 
                         onclick="toggleCardPrivacy(this)" 
-                        class="privacy-card-toggle w-11 h-11 sm:w-6 sm:h-6 -my-2 sm:my-0 rounded-lg sm:rounded border border-line bg-panel text-muted hover:text-forest transition inline-flex items-center justify-center cursor-pointer text-[10.5px] shrink-0" 
+                        class="privacy-card-toggle min-w-[44px] min-h-[44px] lg:min-w-0 lg:min-h-0 lg:w-7 lg:h-7 -my-2 lg:my-0 rounded-lg border border-line bg-panel text-muted hover:text-forest transition inline-flex items-center justify-center cursor-pointer text-[10.5px] shrink-0" 
                         title="Sembunyikan / Tampilkan Target Impian"
                         aria-label="Sembunyikan atau tampilkan target impian"
                     >
@@ -1019,7 +949,7 @@
                     <button
                         type="button"
                         onclick="toggleCardPrivacy(this)"
-                        class="privacy-card-toggle w-11 h-11 sm:w-6 sm:h-6 -my-2 sm:my-0 rounded-lg sm:rounded border border-line bg-panel text-muted hover:text-forest transition inline-flex items-center justify-center cursor-pointer text-[10.5px] shrink-0"
+                        class="privacy-card-toggle min-w-[44px] min-h-[44px] lg:min-w-0 lg:min-h-0 lg:w-7 lg:h-7 -my-2 lg:my-0 rounded-lg border border-line bg-panel text-muted hover:text-forest transition inline-flex items-center justify-center cursor-pointer text-[10.5px] shrink-0"
                         title="Sembunyikan / Tampilkan Nominal Short Plan"
                         aria-label="Sembunyikan atau tampilkan nominal short plan"
                     >

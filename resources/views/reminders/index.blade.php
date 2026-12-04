@@ -385,10 +385,15 @@
 
             <div class="divide-y divide-line/60 text-xs">
                 @foreach ($recentLogs as $log)
+                    @php
+                        $channelBadgeClass = $log->channel === 'whatsapp'
+                            ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300'
+                            : 'bg-cream text-charcoal border border-line';
+                    @endphp
                     <div class="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <div>
                             <div class="font-bold text-charcoal flex items-center gap-2">
-                                <span class="px-1.5 py-0.2 rounded text-[10px] uppercase font-bold {{ $log->channel === 'whatsapp' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-800' }}">
+                                <span class="px-1.5 py-0.2 rounded text-[10px] uppercase font-bold {{ $channelBadgeClass }}">
                                     {{ strtoupper($log->channel) }}
                                 </span>
                                 <span>{{ $log->title }}</span>
