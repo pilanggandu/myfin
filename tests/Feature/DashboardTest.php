@@ -381,7 +381,8 @@ class DashboardTest extends TestCase
 
     public function test_dashboard_displays_overdue_schedules_in_timeline(): void
     {
-        $today = Carbon::today();
+        $today = Carbon::now('Asia/Jakarta')->startOfDay();
+        $dueDate = $today->copy()->subDays(4);
 
         RecurringSchedule::create([
             'space_id' => $this->space->id,
@@ -390,8 +391,9 @@ class DashboardTest extends TestCase
             'category_id' => $this->category->id,
             'source_account_id' => $this->account->id,
             'frequency' => 'monthly',
-            'start_date' => $today->copy()->subMonth()->toDateString(),
-            'next_due_date' => $today->copy()->subDays(4)->toDateString(),
+            'anchor_day' => $dueDate->day,
+            'start_date' => $dueDate->copy()->subMonthNoOverflow()->toDateString(),
+            'next_due_date' => $dueDate->toDateString(),
             'amount' => 55000,
             'status' => 'active',
             'created_by' => $this->user->id,
