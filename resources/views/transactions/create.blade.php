@@ -188,7 +188,7 @@
                         </div>
 
                         <!-- Hero Nominal Input Box -->
-                        <div class="p-4 sm:p-5 rounded-xl bg-sidebar/70 border border-line">
+                        <div class="p-4 sm:p-5 rounded-xl bg-sidebar/70 border border-line nominal-hero-box" style="outline: none !important; box-shadow: none !important;">
                             <div class="flex items-center justify-between mb-2">
                                 <label for="amountInput" class="text-[11px] font-bold tracking-wider text-muted uppercase">
                                     2. Nominal Transaksi
@@ -198,7 +198,7 @@
                                 </span>
                             </div>
 
-                            <div class="flex items-baseline justify-between gap-3">
+                            <div class="flex items-baseline justify-between gap-3 nominal-input-row" style="outline: none !important; border: 0 !important; box-shadow: none !important;">
                                 <span class="font-serif text-2xl sm:text-3xl text-muted font-normal select-none flex-shrink-0">Rp</span>
                                 <input 
                                     type="hidden" 
