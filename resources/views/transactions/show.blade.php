@@ -29,12 +29,22 @@
                         <span>💳 {{ $transaction->isSplitPayment() ? 'Kelola Split Rekening' : 'Split Rekening Pembayaran' }}</span>
                     </button>
                 @endif
-                <a href="{{ route('transactions.edit', $transaction) }}" class="btn-arus-secondary min-h-[44px] sm:min-h-[38px]">
-                    <svg class="w-4 h-4 text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125" />
-                    </svg>
-                    <span>Koreksi Transaksi</span>
-                </a>
+                @if ($transaction->canBeRefunded())
+                    <button type="button" onclick="openRefundModal()" class="btn-arus-secondary min-h-[44px] sm:min-h-[38px] text-amber-700 dark:text-amber-300 border-amber-500/30 hover:bg-amber-500/10">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3" />
+                        </svg>
+                        <span>Refund</span>
+                    </button>
+                @endif
+                @if (! $transaction->isRefund())
+                    <a href="{{ route('transactions.edit', $transaction) }}" class="btn-arus-secondary min-h-[44px] sm:min-h-[38px]">
+                        <svg class="w-4 h-4 text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125" />
+                        </svg>
+                        <span>Koreksi Transaksi</span>
+                    </a>
+                @endif
                 <button type="button" onclick="document.getElementById('void-modal').classList.remove('hidden')" class="btn-arus-danger min-h-[44px] sm:min-h-[38px]">
                     <svg class="w-4 h-4 text-red" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 0 0 5.636 5.636m12.728 12.728A9 9 0 0 1 5.636 5.636m12.728 12.728L5.636 5.636" />
@@ -63,20 +73,71 @@
         </div>
     @endif
 
+    @php
+        $postedRefundsList = $transaction->refunds->where('status', 'posted')->values();
+        $refundedTotal = $transaction->refundedAmount();
+        $remainingRefundable = $transaction->remainingRefundableAmount();
+    @endphp
+
+    @if ($transaction->isRefund() && $transaction->refundedTransaction)
+        <div class="p-4 mb-6 rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs text-charcoal dark:text-amber-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="font-bold uppercase tracking-wider text-[11px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-800 dark:text-amber-200 border border-amber-500/30 shrink-0">
+                    Transaksi Refund
+                </span>
+                <span>
+                    Pengembalian dana untuk transaksi <strong>#{{ $transaction->refundedTransaction->id }}</strong>
+                    ({{ $transaction->refundedTransaction->description }}, {{ $transaction->refundedTransaction->transaction_date->format('d M Y') }}).
+                </span>
+            </div>
+            <a href="{{ route('transactions.show', $transaction->refundedTransaction) }}" class="btn-arus-secondary text-xs py-1.5 px-3 shrink-0 min-h-[44px] sm:min-h-[34px]">
+                Lihat Transaksi Asal
+            </a>
+        </div>
+    @elseif ($refundedTotal > 0)
+        <div class="p-4 mb-6 rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs text-charcoal dark:text-amber-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="space-y-1">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-bold uppercase tracking-wider text-[11px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-800 dark:text-amber-200 border border-amber-500/30 shrink-0">
+                        {{ $remainingRefundable === 0 ? 'Refund Penuh (100%)' : 'Refund Sebagian' }}
+                    </span>
+                    <span>
+                        Sudah di-refund <strong class="font-mono privacy-balance" data-raw-value="Rp {{ number_format($refundedTotal, 0, ',', '.') }}">Rp {{ number_format($refundedTotal, 0, ',', '.') }}</strong>
+                        dari <strong class="font-mono privacy-balance" data-raw-value="Rp {{ number_format($transaction->totalAmount(), 0, ',', '.') }}">Rp {{ number_format($transaction->totalAmount(), 0, ',', '.') }}</strong>
+                        @if ($remainingRefundable > 0)
+                            (Sisa dapat di-refund: <strong class="font-mono privacy-balance" data-raw-value="Rp {{ number_format($remainingRefundable, 0, ',', '.') }}">Rp {{ number_format($remainingRefundable, 0, ',', '.') }}</strong>)
+                        @endif
+                    </span>
+                </div>
+            </div>
+            @if ($transaction->canBeRefunded())
+                <button type="button" onclick="openRefundModal()" class="btn-arus-secondary text-xs py-1.5 px-3 shrink-0 min-h-[44px] sm:min-h-[34px]">
+                    + Tambah Refund
+                </button>
+            @endif
+        </div>
+    @endif
+
     <!-- Metric Cards Overview -->
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
         @php
             $isIncome = $transaction->isIncome();
             $isExpense = $transaction->isExpense();
             $isTransfer = $transaction->isTransfer();
+            $isRefund = $transaction->isRefund();
+            $isExpenseRefund = $transaction->isExpenseRefund();
             $amount = $transaction->totalAmount();
+            $metricDark = $isIncome || $isExpenseRefund ? 'green' : ($isExpense || $isRefund ? 'red' : 'blue');
+            $metricTypeLabel = $isRefund
+                ? ($isExpenseRefund ? 'REFUND PENGELUARAN' : 'REFUND PEMASUKAN')
+                : strtoupper($transaction->type);
         @endphp
 
         <x-metric-card 
             label="NOMINAL TRANSAKSI" 
             :value="'Rp ' . number_format($amount, 0, ',', '.')" 
-            :dark="$isIncome ? 'green' : ($isExpense ? 'red' : 'blue')" 
-            :sub="'Tipe: ' . strtoupper($transaction->type)" 
+            :dark="$metricDark" 
+            :sub="'Tipe: ' . $metricTypeLabel" 
         />
 
         <x-metric-card 
@@ -244,12 +305,25 @@
                             <span class="px-2.5 py-1 rounded-md text-[11px] font-bold uppercase tracking-wider bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-900">
                                 PENGELUARAN
                             </span>
+                        @elseif ($transaction->isRefund())
+                            <span class="px-2.5 py-1 rounded-md text-[11px] font-bold uppercase tracking-wider bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900">
+                                {{ $transaction->isExpenseRefund() ? 'REFUND PENGELUARAN' : 'REFUND PEMASUKAN' }}
+                            </span>
                         @else
                             <x-badge variant="default">
                                 {{ strtoupper($transaction->type) }}
                             </x-badge>
                         @endif
                     </div>
+
+                    @if ($transaction->isRefund() && $transaction->refundedTransaction)
+                        <div class="py-3 flex justify-between items-center gap-3">
+                            <span class="text-muted">Transaksi Asal</span>
+                            <a href="{{ route('transactions.show', $transaction->refundedTransaction) }}" class="font-bold text-forest hover:underline text-right">
+                                #{{ $transaction->refundedTransaction->id }} - {{ $transaction->refundedTransaction->description }}
+                            </a>
+                        </div>
+                    @endif
 
                     <div class="py-3 flex justify-between items-center">
                         <span class="text-muted">Kategori</span>
@@ -264,8 +338,11 @@
                         </span>
                     </div>
 
+                    @php
+                        $isInflowAccount = $transaction->isIncome() || $transaction->isExpenseRefund();
+                    @endphp
                     <div class="py-3 flex justify-between items-center">
-                        <span class="text-muted">{{ $transaction->isIncome() ? 'Rekening Tujuan' : 'Rekening Pembayaran' }}</span>
+                        <span class="text-muted">{{ $isInflowAccount ? 'Rekening Tujuan' : 'Rekening Pembayaran' }}</span>
                         <span class="font-bold text-charcoal">
                             @if ($transaction->isSplitPayment())
                                 <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-500/20">
@@ -275,7 +352,7 @@
                                 <span>{{ $transaction->sourceAccount()?->name }} &rarr; {{ $transaction->destinationAccount()?->name }}</span>
                             @else
                                 @php
-                                    $primaryAcc = $transaction->isIncome() ? $transaction->destinationAccount() : $transaction->sourceAccount();
+                                    $primaryAcc = $isInflowAccount ? $transaction->destinationAccount() : $transaction->sourceAccount();
                                 @endphp
                                 @if ($primaryAcc)
                                     <a href="{{ route('accounts.show', $primaryAcc) }}" class="hover:text-forest hover:underline">
@@ -336,6 +413,15 @@
                             {{ $transaction->description }}
                         </span>
                     </div>
+
+                    @if (! empty($transaction->notes))
+                        <div class="py-3 flex justify-between items-start gap-4">
+                            <span class="text-muted shrink-0">Catatan</span>
+                            <span class="text-charcoal text-right max-w-xs sm:max-w-md whitespace-pre-line">
+                                {{ $transaction->notes }}
+                            </span>
+                        </div>
+                    @endif
 
                     <div class="py-3 flex justify-between items-center">
                         <span class="text-muted">Status Mutasi</span>
@@ -748,6 +834,37 @@
                     </table>
                 </div>
             </x-panel>
+
+            @if ($transaction->refunds->isNotEmpty())
+                <x-panel eyebrow="RIWAYAT REFUND TERKAIT">
+                    <div class="space-y-2.5">
+                        @foreach ($transaction->refunds as $ref)
+                            @php
+                                $refAcc = $ref->destinationAccount() ?? $ref->sourceAccount();
+                                $refIsVoid = $ref->isVoid();
+                            @endphp
+                            <a href="{{ route('transactions.show', $ref) }}" class="block p-3 rounded-xl border border-line bg-sidebar/40 hover:bg-cream/40 transition {{ $refIsVoid ? 'opacity-60' : '' }}">
+                                <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                                    <div class="min-w-0">
+                                        <div class="font-bold text-charcoal flex items-center gap-2 {{ $refIsVoid ? 'line-through' : '' }}">
+                                            <span>#{{ $ref->id }} {{ $ref->description }}</span>
+                                            @if ($refIsVoid)
+                                                <x-badge variant="inactive">VOID</x-badge>
+                                            @endif
+                                        </div>
+                                        <div class="text-[11px] text-muted mt-0.5">
+                                            {{ $ref->transaction_date->format('d M Y') }} &bull; {{ $refAcc?->name ?? 'Rekening' }}
+                                        </div>
+                                    </div>
+                                    <span class="font-mono font-bold {{ $ref->isExpenseRefund() ? 'text-emerald-600 dark:text-emerald-400' : 'text-red dark:text-rose-400' }} {{ $refIsVoid ? 'line-through' : '' }} privacy-balance" data-raw-value="{{ $ref->isExpenseRefund() ? '+' : '-' }} Rp {{ number_format($ref->totalAmount(), 0, ',', '.') }}">
+                                        {{ $ref->isExpenseRefund() ? '+' : '-' }} Rp {{ number_format($ref->totalAmount(), 0, ',', '.') }}
+                                    </span>
+                                </div>
+                            </a>
+                        @endforeach
+                    </div>
+                </x-panel>
+            @endif
         </div>
 
         <!-- Audit Trail / Histori Revisi -->
@@ -1543,6 +1660,177 @@
 
                 return true;
             }
+        </script>
+    @endif
+
+    @if ($transaction->canBeRefunded())
+        @php
+            $defaultRefundAccountId = $transaction->isExpense()
+                ? ($transaction->sourceAccount()?->id ?? $accounts->first()?->id)
+                : ($transaction->destinationAccount()?->id ?? $accounts->first()?->id);
+            $maxRefundAmount = $transaction->remainingRefundableAmount();
+            $defaultRefundAmount = old('amount', $maxRefundAmount);
+            $defaultRefundDate = old('transaction_date', $transaction->space->now()->toDateString());
+            $defaultRefundTime = old('transaction_time', $transaction->space->now()->format('H:i'));
+            $defaultRefundDesc = old('description', 'Refund: ' . $transaction->description);
+            $hasRefundErrors = $errors->hasAny(['amount', 'account_id', 'transaction_date', 'transaction_time', 'description', 'notes', 'transaction']);
+        @endphp
+        <div id="refund-modal" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden" role="dialog" aria-modal="true" aria-labelledby="refundModalTitle">
+            <div class="panel-card bg-panel border border-line rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-xl my-4 sm:my-0 max-h-[calc(100dvh-2rem)] overflow-y-auto space-y-4">
+                <div class="flex items-start justify-between gap-3 pb-3 border-b border-line">
+                    <div>
+                        <div class="text-[11px] font-bold text-muted uppercase tracking-wider">ARUS / PENGEMBALIAN DANA</div>
+                        <h3 id="refundModalTitle" class="font-serif text-xl sm:text-2xl text-forest font-normal mt-0.5">
+                            Catat Refund Transaksi
+                        </h3>
+                        <p class="text-xs text-muted mt-0.5">
+                            {{ $transaction->isExpense() ? 'Dana pengembalian akan menambah saldo rekening tujuan.' : 'Pengembalian pemasukan akan mengurangi saldo rekening sumber.' }}
+                        </p>
+                    </div>
+                    <button type="button" onclick="closeRefundModal()" class="w-11 h-11 sm:w-8 sm:h-8 rounded-lg border border-line bg-panel text-muted hover:text-charcoal flex items-center justify-center shrink-0 cursor-pointer" aria-label="Tutup modal refund">
+                        &times;
+                    </button>
+                </div>
+
+                @if ($hasRefundErrors)
+                    <div class="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-600 dark:text-rose-400 space-y-1">
+                        @foreach ($errors->all() as $err)
+                            <div>{{ $err }}</div>
+                        @endforeach
+                    </div>
+                @endif
+
+                <div class="p-3 rounded-xl bg-sidebar/60 border border-line text-xs flex items-center justify-between gap-2">
+                    <span class="text-muted">Sisa maksimal yang dapat di-refund:</span>
+                    <span class="font-mono font-bold text-forest privacy-balance" data-raw-value="Rp {{ number_format($maxRefundAmount, 0, ',', '.') }}">
+                        Rp {{ number_format($maxRefundAmount, 0, ',', '.') }}
+                    </span>
+                </div>
+
+                <form method="POST" action="{{ route('transactions.refund', $transaction) }}" class="space-y-4" id="refundTransactionForm">
+                    @csrf
+                    <input type="hidden" name="request_key" value="{{ (string) \Illuminate\Support\Str::uuid() }}">
+
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="refundAmountDisplay" class="field-label text-xs mb-0">Nominal Refund (Rp)</label>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" onclick="setRefundPercent(50)" class="px-2 py-1 rounded border border-line bg-panel hover:bg-cream text-[11px] font-semibold text-charcoal cursor-pointer">
+                                    50%
+                                </button>
+                                <button type="button" onclick="setRefundPercent(100)" class="px-2 py-1 rounded border border-line bg-panel hover:bg-cream text-[11px] font-semibold text-forest cursor-pointer">
+                                    Penuh (100%)
+                                </button>
+                            </div>
+                        </div>
+                        <input type="hidden" name="amount" id="refundAmountInput" value="{{ (int) $defaultRefundAmount }}">
+                        <input
+                            type="text"
+                            inputmode="numeric"
+                            id="refundAmountDisplay"
+                            value="{{ number_format((int) $defaultRefundAmount, 0, ',', '.') }}"
+                            oninput="onRefundAmountInput(this.value)"
+                            class="field-input text-sm font-mono font-bold text-right"
+                            required
+                        >
+                    </div>
+
+                    <div>
+                        <label for="refundAccountId" class="field-label text-xs">
+                            {{ $transaction->isExpense() ? 'Rekening Tujuan Dana Masuk' : 'Rekening Sumber Pengembalian' }}
+                        </label>
+                        <select name="account_id" id="refundAccountId" class="field-select w-full text-xs" required>
+                            @foreach ($accounts as $acc)
+                                <option value="{{ $acc->id }}" {{ (string) old('account_id', $defaultRefundAccountId) === (string) $acc->id ? 'selected' : '' }}>
+                                    {{ $acc->name }} ({{ $acc->typeLabel() }})
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="refundDate" class="field-label text-xs">Tanggal Refund</label>
+                            <input type="date" name="transaction_date" id="refundDate" value="{{ $defaultRefundDate }}" class="field-input text-xs" required>
+                        </div>
+                        <div>
+                            <label for="refundTime" class="field-label text-xs">Jam (Opsional)</label>
+                            <input type="time" name="transaction_time" id="refundTime" value="{{ $defaultRefundTime }}" class="field-input text-xs">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="refundDescription" class="field-label text-xs">Keterangan</label>
+                        <input type="text" name="description" id="refundDescription" value="{{ $defaultRefundDesc }}" class="field-input text-xs" maxlength="255" required>
+                    </div>
+
+                    <div>
+                        <label for="refundNotes" class="field-label text-xs">Catatan / Alasan Refund (Opsional)</label>
+                        <textarea name="notes" id="refundNotes" rows="2" placeholder="Contoh: Barang retur / selisih ongkir / pembatalan pesanan" class="field-input text-xs" maxlength="1000">{{ old('notes') }}</textarea>
+                    </div>
+
+                    <div class="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2 pt-2 border-t border-line">
+                        <button type="button" onclick="closeRefundModal()" class="btn-arus-secondary w-full sm:w-auto min-h-[44px] sm:min-h-[38px]">
+                            Batal
+                        </button>
+                        <button type="submit" class="btn-arus-primary w-full sm:w-auto min-h-[44px] sm:min-h-[38px]">
+                            Simpan Refund
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <script>
+            const maxRefundableAmount = {{ (int) $maxRefundAmount }};
+
+            function openRefundModal() {
+                const modal = document.getElementById('refund-modal');
+                if (!modal) return;
+                modal.classList.remove('hidden');
+                const input = document.getElementById('refundAmountDisplay');
+                if (input) {
+                    setTimeout(() => {
+                        input.focus();
+                        input.select();
+                    }, 30);
+                }
+            }
+
+            function closeRefundModal() {
+                const modal = document.getElementById('refund-modal');
+                if (modal) modal.classList.add('hidden');
+            }
+
+            function onRefundAmountInput(rawVal) {
+                const digits = String(rawVal || '').replace(/\D/g, '');
+                let num = parseInt(digits, 10) || 0;
+                if (num > maxRefundableAmount) {
+                    num = maxRefundableAmount;
+                }
+                document.getElementById('refundAmountInput').value = num > 0 ? num : '';
+                document.getElementById('refundAmountDisplay').value = num > 0 ? num.toLocaleString('id-ID') : '';
+            }
+
+            function setRefundPercent(percent) {
+                const calc = percent === 100
+                    ? maxRefundableAmount
+                    : Math.max(1, Math.round((maxRefundableAmount * percent) / 100));
+                document.getElementById('refundAmountInput').value = calc;
+                document.getElementById('refundAmountDisplay').value = calc.toLocaleString('id-ID');
+            }
+
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape') {
+                    closeRefundModal();
+                }
+            });
+
+            @if ($hasRefundErrors || request()->boolean('refund'))
+                document.addEventListener('DOMContentLoaded', function () {
+                    openRefundModal();
+                });
+            @endif
         </script>
     @endif
 </x-layouts.app>

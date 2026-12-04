@@ -86,7 +86,16 @@ class ReportController extends Controller
             ->whereBetween('financial_transactions.transaction_date', [$startDate, $endDate])
             ->join('transaction_entries', 'financial_transactions.id', '=', 'transaction_entries.transaction_id');
 
-        $totalIncome = (int) $incomeQuery->sum('transaction_entries.amount_signed');
+        $rawIncome = (int) $incomeQuery->sum('transaction_entries.amount_signed');
+        $incomeRefunds = (int) FinancialTransaction::query()
+            ->where('financial_transactions.space_id', $spaceId)
+            ->posted()
+            ->refund()
+            ->whereBetween('financial_transactions.transaction_date', [$startDate, $endDate])
+            ->join('transaction_entries', 'financial_transactions.id', '=', 'transaction_entries.transaction_id')
+            ->where('transaction_entries.amount_signed', '<', 0)
+            ->sum(DB::raw('ABS(transaction_entries.amount_signed)'));
+        $totalIncome = $rawIncome - $incomeRefunds;
         $incomeCount = FinancialTransaction::query()
             ->where('space_id', $spaceId)
             ->posted()
@@ -108,8 +117,16 @@ class ReportController extends Controller
             ->transfer()
             ->whereBetween('transaction_date', [$startDate, $endDate])
             ->sum('fee_amount');
+        $expenseRefunds = (int) FinancialTransaction::query()
+            ->where('financial_transactions.space_id', $spaceId)
+            ->posted()
+            ->refund()
+            ->whereBetween('financial_transactions.transaction_date', [$startDate, $endDate])
+            ->join('transaction_entries', 'financial_transactions.id', '=', 'transaction_entries.transaction_id')
+            ->where('transaction_entries.amount_signed', '>', 0)
+            ->sum('transaction_entries.amount_signed');
 
-        $totalExpense = $directExpense + $transferFeeSum;
+        $totalExpense = $directExpense + $transferFeeSum - $expenseRefunds;
         $expenseCount = FinancialTransaction::query()
             ->where('space_id', $spaceId)
             ->posted()
@@ -171,6 +188,41 @@ class ReportController extends Controller
             ->get()
             ->keyBy('id');
 
+        $refundByCategory = DB::table('financial_transactions')
+            ->join('transaction_entries', 'financial_transactions.id', '=', 'transaction_entries.transaction_id')
+            ->where('financial_transactions.space_id', $spaceId)
+            ->where('financial_transactions.status', 'posted')
+            ->where('financial_transactions.type', 'refund')
+            ->where('financial_transactions.is_split', false)
+            ->where('transaction_entries.amount_signed', '>', 0)
+            ->whereBetween('financial_transactions.transaction_date', [$startDate, $endDate])
+            ->whereNotNull('financial_transactions.category_id')
+            ->groupBy('financial_transactions.category_id')
+            ->select(
+                'financial_transactions.category_id as id',
+                DB::raw('SUM(transaction_entries.amount_signed) as total_amount')
+            )
+            ->pluck('total_amount', 'id');
+
+        $splitRefundByCategory = DB::table('transaction_splits')
+            ->join('financial_transactions', 'transaction_splits.transaction_id', '=', 'financial_transactions.id')
+            ->where('transaction_splits.space_id', $spaceId)
+            ->where('financial_transactions.status', 'posted')
+            ->where('financial_transactions.type', 'refund')
+            ->whereBetween('financial_transactions.transaction_date', [$startDate, $endDate])
+            ->whereExists(function ($q): void {
+                $q->select(DB::raw(1))
+                    ->from('transaction_entries')
+                    ->whereColumn('transaction_entries.transaction_id', 'financial_transactions.id')
+                    ->where('transaction_entries.amount_signed', '>', 0);
+            })
+            ->groupBy('transaction_splits.category_id')
+            ->select(
+                'transaction_splits.category_id as id',
+                DB::raw('SUM(transaction_splits.amount) as total_amount')
+            )
+            ->pluck('total_amount', 'id');
+
         $combinedCategories = collect();
         $processedIds = [];
 
@@ -191,7 +243,13 @@ class ReportController extends Controller
                 $catCount += (int) $feeItem->transaction_count;
             }
 
+            $catAmount -= (int) ($refundByCategory->get($catId) ?? 0) + (int) ($splitRefundByCategory->get($catId) ?? 0);
+            $catAmount = max(0, $catAmount);
+
             $processedIds[] = $catId;
+            if ($catAmount === 0) {
+                continue;
+            }
 
             $percentage = $totalExpense > 0 ? round(($catAmount / $totalExpense) * 100, 1) : 0;
             $combinedCategories->push((object) [
@@ -214,7 +272,13 @@ class ReportController extends Controller
                     $catCount += (int) $feeItem->transaction_count;
                 }
 
+                $catAmount -= (int) ($refundByCategory->get($catId) ?? 0) + (int) ($splitRefundByCategory->get($catId) ?? 0);
+                $catAmount = max(0, $catAmount);
+
                 $processedIds[] = $catId;
+                if ($catAmount === 0) {
+                    continue;
+                }
 
                 $percentage = $totalExpense > 0 ? round(($catAmount / $totalExpense) * 100, 1) : 0;
                 $combinedCategories->push((object) [
@@ -229,7 +293,10 @@ class ReportController extends Controller
 
         foreach ($transferFeesByCategory as $catId => $feeItem) {
             if (! in_array($catId, $processedIds, true)) {
-                $catAmount = (int) $feeItem->total_amount;
+                $catAmount = max(0, (int) $feeItem->total_amount - (int) ($refundByCategory->get($catId) ?? 0) - (int) ($splitRefundByCategory->get($catId) ?? 0));
+                if ($catAmount === 0) {
+                    continue;
+                }
                 $catCount = (int) $feeItem->transaction_count;
                 $percentage = $totalExpense > 0 ? round(($catAmount / $totalExpense) * 100, 1) : 0;
                 $combinedCategories->push((object) [
@@ -251,13 +318,24 @@ class ReportController extends Controller
             $mStart = $mDate->copy()->startOfMonth()->toDateString();
             $mEnd = $mDate->copy()->endOfMonth()->toDateString();
 
-            $mIncome = (int) DB::table('financial_transactions')
+            $mIncomeRaw = (int) DB::table('financial_transactions')
                 ->join('transaction_entries', 'financial_transactions.id', '=', 'transaction_entries.transaction_id')
                 ->where('financial_transactions.space_id', $spaceId)
                 ->where('financial_transactions.status', 'posted')
                 ->where('financial_transactions.type', 'income')
                 ->whereBetween('financial_transactions.transaction_date', [$mStart, $mEnd])
                 ->sum('transaction_entries.amount_signed');
+
+            $mIncomeRefund = (int) DB::table('financial_transactions')
+                ->join('transaction_entries', 'financial_transactions.id', '=', 'transaction_entries.transaction_id')
+                ->where('financial_transactions.space_id', $spaceId)
+                ->where('financial_transactions.status', 'posted')
+                ->where('financial_transactions.type', 'refund')
+                ->where('transaction_entries.amount_signed', '<', 0)
+                ->whereBetween('financial_transactions.transaction_date', [$mStart, $mEnd])
+                ->sum(DB::raw('ABS(transaction_entries.amount_signed)'));
+
+            $mIncome = $mIncomeRaw - $mIncomeRefund;
 
             $mExpense = (int) DB::table('financial_transactions')
                 ->join('transaction_entries', 'financial_transactions.id', '=', 'transaction_entries.transaction_id')
@@ -274,7 +352,16 @@ class ReportController extends Controller
                 ->whereBetween('transaction_date', [$mStart, $mEnd])
                 ->sum('fee_amount');
 
-            $mTotalExpense = $mExpense + $mTransferFee;
+            $mExpenseRefund = (int) DB::table('financial_transactions')
+                ->join('transaction_entries', 'financial_transactions.id', '=', 'transaction_entries.transaction_id')
+                ->where('financial_transactions.space_id', $spaceId)
+                ->where('financial_transactions.status', 'posted')
+                ->where('financial_transactions.type', 'refund')
+                ->where('transaction_entries.amount_signed', '>', 0)
+                ->whereBetween('financial_transactions.transaction_date', [$mStart, $mEnd])
+                ->sum('transaction_entries.amount_signed');
+
+            $mTotalExpense = $mExpense + $mTransferFee - $mExpenseRefund;
 
             $monthlyTrend[] = (object) [
                 'label' => $mDate->translatedFormat('M Y'),

@@ -16,6 +16,7 @@ class FinancialTransaction extends Model
 
     protected $fillable = [
         'space_id',
+        'refunded_transaction_id',
         'type',
         'transaction_date',
         'transaction_time',
@@ -63,6 +64,24 @@ class FinancialTransaction extends Model
     public function member(): BelongsTo
     {
         return $this->belongsTo(Member::class);
+    }
+
+    public function refundedTransaction(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'refunded_transaction_id');
+    }
+
+    public function refunds(): HasMany
+    {
+        return $this->hasMany(self::class, 'refunded_transaction_id')
+            ->orderBy('transaction_date', 'desc')
+            ->orderBy('transaction_time', 'desc')
+            ->orderBy('id', 'desc');
+    }
+
+    public function postedRefunds(): HasMany
+    {
+        return $this->refunds()->where('status', 'posted');
     }
 
     public function recurringOccurrence(): HasOne
@@ -176,6 +195,11 @@ class FinancialTransaction extends Model
     public function scopeCreditPayment(Builder $query): Builder
     {
         return $query->where('type', 'credit_payment');
+    }
+
+    public function scopeRefund(Builder $query): Builder
+    {
+        return $query->where('type', 'refund');
     }
 
     public function scopePastOrToday(Builder $query, ?string $date = null): Builder
@@ -300,8 +324,73 @@ class FinancialTransaction extends Model
         return $this->type === 'credit_payment';
     }
 
+    public function isRefund(): bool
+    {
+        return $this->type === 'refund';
+    }
+
+    public function isExpenseRefund(): bool
+    {
+        if (! $this->isRefund()) {
+            return false;
+        }
+
+        if ($this->entries->isNotEmpty()) {
+            return (int) $this->entries->sum('amount_signed') >= 0;
+        }
+
+        return $this->refundedTransaction?->isExpense() ?? true;
+    }
+
+    public function isIncomeRefund(): bool
+    {
+        if (! $this->isRefund()) {
+            return false;
+        }
+
+        if ($this->entries->isNotEmpty()) {
+            return (int) $this->entries->sum('amount_signed') < 0;
+        }
+
+        return $this->refundedTransaction?->isIncome() ?? false;
+    }
+
+    public function refundedAmount(): int
+    {
+        if (! in_array($this->type, ['expense', 'income'], true)) {
+            return 0;
+        }
+
+        $refunds = $this->relationLoaded('refunds')
+            ? $this->refunds->where('status', 'posted')
+            : $this->postedRefunds()->with('entries')->get();
+
+        return (int) $refunds->sum(fn (self $refund): int => $refund->totalAmount());
+    }
+
+    public function remainingRefundableAmount(): int
+    {
+        if (! $this->isPosted() || ! in_array($this->type, ['expense', 'income'], true)) {
+            return 0;
+        }
+
+        return max(0, $this->totalAmount() - $this->refundedAmount());
+    }
+
+    public function canBeRefunded(): bool
+    {
+        return $this->isPosted()
+            && in_array($this->type, ['expense', 'income'], true)
+            && $this->installmentPlan === null
+            && $this->remainingRefundableAmount() > 0;
+    }
+
     public function totalAmount(): int
     {
+        if ($this->isRefund()) {
+            return (int) $this->entries->sum(fn (TransactionEntry $entry): int => abs((int) $entry->amount_signed));
+        }
+
         if ($this->isExpense()) {
             $entries = $this->entries->where('amount_signed', '<', 0);
 

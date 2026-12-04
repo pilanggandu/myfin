@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Transactions;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Transaction\BulkCorrectTransactionsRequest;
+use App\Http\Requests\Transaction\RefundTransactionRequest;
 use App\Http\Requests\Transaction\SplitPaymentRequest;
 use App\Http\Requests\Transaction\SplitTransactionRequest;
 use App\Http\Requests\Transaction\StoreTransactionRequest;
@@ -34,7 +35,7 @@ class FinancialTransactionController extends Controller
         $space = app('currentSpace');
 
         $query = $space->financialTransactions()
-            ->with(['category', 'feeCategory', 'entries.account', 'creator', 'member', 'installmentPlan', 'splits.category', 'splits.member']);
+            ->with(['category', 'feeCategory', 'entries.account', 'creator', 'member', 'installmentPlan', 'splits.category', 'splits.member', 'refundedTransaction', 'refunds.entries']);
 
         $sort = $request->input('sort', 'date_desc');
         if ($sort === 'date_asc' || $request->input('direction') === 'asc') {
@@ -156,7 +157,7 @@ class FinancialTransactionController extends Controller
 
     protected function applyIndexFilters(Builder|HasMany $query, Request $request, bool $forUpcomingCount = false): void
     {
-        if ($request->filled('type') && in_array($request->type, ['income', 'expense', 'transfer', 'credit_payment'])) {
+        if ($request->filled('type') && in_array($request->type, ['income', 'expense', 'transfer', 'credit_payment', 'refund'])) {
             $query->where('type', $request->type);
         }
 
@@ -336,7 +337,20 @@ class FinancialTransactionController extends Controller
     {
         Gate::authorize('view', $transaction);
 
-        $transaction->load(['entries.account', 'category', 'feeCategory', 'creator', 'updater', 'revisions.actor', 'member', 'splits.category', 'splits.member']);
+        $transaction->load([
+            'entries.account',
+            'category',
+            'feeCategory',
+            'creator',
+            'updater',
+            'revisions.actor',
+            'member',
+            'splits.category',
+            'splits.member',
+            'installmentPlan',
+            'refundedTransaction.entries.account',
+            'refunds.entries.account',
+        ]);
 
         $anomalyData = $this->anomalyService->detectAnomaliesForSingleTransaction($transaction);
 
@@ -358,6 +372,11 @@ class FinancialTransactionController extends Controller
         if ($transaction->isVoid()) {
             return redirect()->route('transactions.show', $transaction)
                 ->with('error', 'Transaksi yang telah dibatalkan tidak dapat diubah.');
+        }
+
+        if ($transaction->isRefund()) {
+            return redirect()->route('transactions.show', $transaction)
+                ->with('error', 'Transaksi refund tidak dapat dikoreksi secara langsung. Batalkan (void) transaksi refund ini lalu catat ulang refund pada transaksi asal.');
         }
 
         $space = $transaction->space;
@@ -408,6 +427,20 @@ class FinancialTransactionController extends Controller
 
         return redirect()->route('transactions.index')
             ->with('success', 'Transaksi berhasil dibatalkan (void).');
+    }
+
+    public function refund(RefundTransactionRequest $request, FinancialTransaction $transaction): RedirectResponse
+    {
+        Gate::authorize('refund', $transaction);
+
+        $refundTransaction = $this->transactionService->refundTransaction(
+            $transaction,
+            $request->user(),
+            $request->validated()
+        );
+
+        return redirect()->route('transactions.show', $transaction)
+            ->with('success', 'Refund sebesar Rp '.number_format($refundTransaction->totalAmount(), 0, ',', '.').' berhasil dicatat (#'.$refundTransaction->id.').');
     }
 
     public function destroy(Request $request, FinancialTransaction $transaction): RedirectResponse
