@@ -22,6 +22,11 @@ class FinancialTransactionPolicy
         return $transaction->space->hasMember($user);
     }
 
+    public function delete(User $user, FinancialTransaction $transaction): bool
+    {
+        return $transaction->space->hasMember($user);
+    }
+
     public function split(User $user, FinancialTransaction $transaction): bool
     {
         return $transaction->space->hasMember($user);

@@ -1685,4 +1685,151 @@ class TransactionTest extends TestCase
             'description' => 'Top Up Cepat',
         ]);
     }
+
+    public function test_voided_transaction_can_be_permanently_deleted_with_entries_splits_and_revisions(): void
+    {
+        $service = app(TransactionService::class);
+        $secondCat = Category::create([
+            'space_id' => $this->spaceA->id,
+            'name' => 'Kebutuhan Harian',
+            'type' => 'expense',
+        ]);
+
+        $tx = $service->recordExpense($this->spaceA, $this->userA, [
+            'account_id' => $this->bca->id,
+            'category_id' => $this->expenseCat->id,
+            'amount' => 150000,
+            'transaction_date' => '2026-01-05',
+            'description' => 'Belanja Salah Input',
+            'is_split' => true,
+            'splits' => [
+                ['category_id' => $this->expenseCat->id, 'amount' => 100000],
+                ['category_id' => $secondCat->id, 'amount' => 50000],
+            ],
+        ]);
+
+        $balanceBeforeVoid = $this->bca->fresh()->currentBalance();
+        $service->voidTransaction($tx, $this->userA, 'Duplikat pencatatan');
+        $balanceAfterVoid = $this->bca->fresh()->currentBalance();
+        $this->assertGreaterThan($balanceBeforeVoid, $balanceAfterVoid);
+
+        $response = $this->actingAs($this->userA)
+            ->withSession(['active_space_id' => $this->spaceA->id])
+            ->delete(route('transactions.destroy', $tx));
+
+        $response->assertRedirect(route('transactions.index'));
+        $response->assertSessionHas('success', 'Transaksi void berhasil dihapus permanen.');
+
+        $this->assertDatabaseMissing('financial_transactions', ['id' => $tx->id]);
+        $this->assertDatabaseMissing('transaction_entries', ['transaction_id' => $tx->id]);
+        $this->assertDatabaseMissing('transaction_splits', ['transaction_id' => $tx->id]);
+        $this->assertDatabaseMissing('transaction_revisions', ['transaction_id' => $tx->id]);
+        $this->assertEquals($balanceAfterVoid, $this->bca->fresh()->currentBalance());
+
+        $this->assertDatabaseHas('activity_logs', [
+            'space_id' => $this->spaceA->id,
+            'module' => 'transaction',
+            'action' => 'deleted',
+            'subject_label' => "#{$tx->id} Belanja Salah Input",
+        ]);
+    }
+
+    public function test_posted_transaction_cannot_be_deleted_permanently(): void
+    {
+        $service = app(TransactionService::class);
+        $tx = $service->recordExpense($this->spaceA, $this->userA, [
+            'account_id' => $this->bca->id,
+            'category_id' => $this->expenseCat->id,
+            'amount' => 85000,
+            'transaction_date' => '2026-01-05',
+            'description' => 'Transaksi Aktif Posted',
+        ]);
+
+        $response = $this->actingAs($this->userA)
+            ->withSession(['active_space_id' => $this->spaceA->id])
+            ->from(route('transactions.show', $tx))
+            ->delete(route('transactions.destroy', $tx));
+
+        $response->assertRedirect(route('transactions.show', $tx));
+        $response->assertSessionHasErrors('transaction');
+        $this->assertDatabaseHas('financial_transactions', [
+            'id' => $tx->id,
+            'status' => 'posted',
+        ]);
+    }
+
+    public function test_unauthorized_user_cannot_delete_void_transaction_in_another_space(): void
+    {
+        $accountB = Account::create([
+            'space_id' => $this->spaceB->id,
+            'name' => 'Rekening B',
+            'type' => 'bank',
+            'opening_balance' => 1000000,
+            'opened_on' => '2026-01-01',
+        ]);
+        $categoryB = Category::create([
+            'space_id' => $this->spaceB->id,
+            'name' => 'Pengeluaran B',
+            'type' => 'expense',
+        ]);
+
+        $service = app(TransactionService::class);
+        $txB = $service->recordExpense($this->spaceB, $this->userB, [
+            'account_id' => $accountB->id,
+            'category_id' => $categoryB->id,
+            'amount' => 50000,
+            'transaction_date' => '2026-01-05',
+            'description' => 'Void Ruang B',
+        ]);
+        $service->voidTransaction($txB, $this->userB);
+
+        $this->actingAs($this->userA)
+            ->withSession(['active_space_id' => $this->spaceA->id])
+            ->delete(route('transactions.destroy', $txB))
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('financial_transactions', ['id' => $txB->id]);
+    }
+
+    public function test_delete_button_only_appears_for_void_transactions_in_index_and_show_pages(): void
+    {
+        $service = app(TransactionService::class);
+        $postedTx = $service->recordExpense($this->spaceA, $this->userA, [
+            'account_id' => $this->bca->id,
+            'category_id' => $this->expenseCat->id,
+            'amount' => 40000,
+            'transaction_date' => '2026-01-05',
+            'description' => 'Transaksi Masih Aktif',
+        ]);
+        $voidTx = $service->recordExpense($this->spaceA, $this->userA, [
+            'account_id' => $this->bca->id,
+            'category_id' => $this->expenseCat->id,
+            'amount' => 60000,
+            'transaction_date' => '2026-01-05',
+            'description' => 'Transaksi Sudah Void',
+        ]);
+        $service->voidTransaction($voidTx, $this->userA);
+
+        $indexResponse = $this->actingAs($this->userA)
+            ->withSession(['active_space_id' => $this->spaceA->id])
+            ->get(route('transactions.index', ['status' => 'all']));
+
+        $indexResponse->assertOk();
+        $indexResponse->assertSee('action="'.route('transactions.destroy', $voidTx).'"', false);
+        $indexResponse->assertSee('Hapus Permanen Transaksi Void');
+        $indexResponse->assertDontSee('action="'.route('transactions.destroy', $postedTx).'"', false);
+
+        $showVoidResponse = $this->actingAs($this->userA)
+            ->withSession(['active_space_id' => $this->spaceA->id])
+            ->get(route('transactions.show', $voidTx));
+        $showVoidResponse->assertOk();
+        $showVoidResponse->assertSee('Hapus Permanen');
+        $showVoidResponse->assertSee(route('transactions.destroy', $voidTx), false);
+
+        $showPostedResponse = $this->actingAs($this->userA)
+            ->withSession(['active_space_id' => $this->spaceA->id])
+            ->get(route('transactions.show', $postedTx));
+        $showPostedResponse->assertOk();
+        $showPostedResponse->assertDontSee('delete-void-modal');
+    }
 }

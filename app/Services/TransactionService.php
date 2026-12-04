@@ -850,6 +850,52 @@ class TransactionService
     }
 
     /**
+     * Hapus permanen transaksi yang sudah berstatus void beserta entri, split, dan riwayat revisinya.
+     */
+    public function deleteVoidTransaction(FinancialTransaction $transaction, User $actor): void
+    {
+        DB::transaction(function () use ($transaction, $actor): void {
+            $lockedTransaction = FinancialTransaction::where('id', $transaction->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (! $lockedTransaction->isVoid()) {
+                throw ValidationException::withMessages([
+                    'transaction' => 'Hanya transaksi berstatus void yang dapat dihapus permanen.',
+                ]);
+            }
+
+            $lockedTransaction->load(['entries.account', 'category', 'feeCategory', 'splits.category', 'splits.member']);
+            $snapshot = $this->buildRevisionSnapshot($lockedTransaction);
+            $amount = $lockedTransaction->totalAmount();
+            $txId = $lockedTransaction->id;
+            $txDesc = $lockedTransaction->description;
+            $space = $lockedTransaction->space;
+
+            $this->activityLog->log(
+                module: 'transaction',
+                action: 'deleted',
+                description: "Menghapus permanen transaksi void #{$txId} '{$txDesc}' sebesar ".$this->activityLog->formatCurrency($amount),
+                space: $space,
+                actor: $actor,
+                subject: $lockedTransaction,
+                subjectLabel: "#{$txId} {$txDesc}",
+                properties: [
+                    'amount' => $amount,
+                    'type' => $lockedTransaction->type,
+                    'transaction_date' => $lockedTransaction->transaction_date?->toDateString(),
+                    'snapshot' => $snapshot,
+                ],
+            );
+
+            $lockedTransaction->entries()->delete();
+            $lockedTransaction->splits()->delete();
+            $lockedTransaction->revisions()->delete();
+            $lockedTransaction->delete();
+        });
+    }
+
+    /**
      * Terapkan pembaruan field terpilih pada kumpulan transaksi yang sudah dikunci dan divalidasi.
      *
      * @param  Collection<int, FinancialTransaction>  $lockedTransactions

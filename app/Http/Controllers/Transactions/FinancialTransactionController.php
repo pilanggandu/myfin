@@ -410,6 +410,23 @@ class FinancialTransactionController extends Controller
             ->with('success', 'Transaksi berhasil dibatalkan (void).');
     }
 
+    public function destroy(Request $request, FinancialTransaction $transaction): RedirectResponse
+    {
+        Gate::authorize('delete', $transaction);
+
+        $this->transactionService->deleteVoidTransaction($transaction, $request->user());
+
+        $previousUrl = url()->previous();
+        $indexPath = route('transactions.index', [], false);
+        if (parse_url($previousUrl, PHP_URL_PATH) === $indexPath) {
+            return redirect()->to($previousUrl)
+                ->with('success', 'Transaksi void berhasil dihapus permanen.');
+        }
+
+        return redirect()->route('transactions.index')
+            ->with('success', 'Transaksi void berhasil dihapus permanen.');
+    }
+
     /**
      * Terapkan koreksi atau pembatalan (void) seragam secara massal pada transaksi terpilih.
      */
