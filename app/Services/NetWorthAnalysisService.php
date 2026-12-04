@@ -293,7 +293,9 @@ class NetWorthAnalysisService
                 ? round(($deltaNetWorth / abs($prevNetWorth)) * 100, 1)
                 : 0.0;
 
-            $daRatio = $monthAssets > 0 ? round(($monthLiabilities / $monthAssets) * 100, 1) : 0.0;
+            $daRatio = $monthAssets > 0
+                ? round(($monthLiabilities / $monthAssets) * 100, 1)
+                : ($monthLiabilities > 0 ? null : 0.0);
 
             $trendData[] = [
                 'year' => $m['year'],

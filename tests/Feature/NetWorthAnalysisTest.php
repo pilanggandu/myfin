@@ -291,6 +291,82 @@ class NetWorthAnalysisTest extends TestCase
         $response->assertViewHas('insights');
         $response->assertSee('Analisis Kekayaan Bersih');
         $response->assertSee('Total Aset Bruto');
+        $response->assertSee('grid-template-columns: repeat(6, minmax(76px, 1fr))', false);
+        $response->assertDontSee('grid-cols-6');
+    }
+
+    public function test_zero_assets_with_liabilities_reports_null_debt_to_asset_ratio(): void
+    {
+        $spaceC = Space::create([
+            'name' => 'Ruang Tanpa Aset',
+            'type' => 'shared',
+            'owner_id' => $this->userA->id,
+            'timezone' => 'Asia/Jakarta',
+        ]);
+        $spaceC->members()->attach($this->userA->id, ['role' => 'owner', 'status' => 'active']);
+
+        $expenseCategory = Category::create([
+            'space_id' => $spaceC->id,
+            'name' => 'Cicilan',
+            'type' => 'expense',
+        ]);
+
+        $ledgerAcc = Account::create([
+            'space_id' => $spaceC->id,
+            'name' => 'Paylater Tanpa Aset',
+            'type' => 'paylater',
+            'opening_balance' => 0,
+            'opened_on' => '2026-01-01',
+        ]);
+
+        $creditAccount = CreditAccount::create([
+            'space_id' => $spaceC->id,
+            'account_id' => $ledgerAcc->id,
+            'name' => 'Paylater C',
+            'type' => 'paylater',
+            'credit_limit' => 5000000,
+            'statement_day' => 20,
+            'due_day' => 5,
+        ]);
+
+        $plan = InstallmentPlan::create([
+            'space_id' => $spaceC->id,
+            'credit_account_id' => $creditAccount->id,
+            'category_id' => $expenseCategory->id,
+            'name' => 'Cicilan Tanpa Aset',
+            'total_amount' => 3000000,
+            'tenor' => 3,
+            'interest_rate' => 0,
+            'start_date' => '2026-01-01',
+            'status' => 'active',
+        ]);
+
+        for ($i = 1; $i <= 3; $i++) {
+            Installment::create([
+                'space_id' => $spaceC->id,
+                'installment_plan_id' => $plan->id,
+                'installment_number' => $i,
+                'due_date' => Carbon::createFromDate(2026, $i, 10)->toDateString(),
+                'principal_amount' => 1000000,
+                'interest_amount' => 0,
+                'fee_amount' => 0,
+                'total_amount' => 1000000,
+                'status' => 'pending',
+                'paid_at' => null,
+            ]);
+        }
+
+        $service = app(NetWorthAnalysisService::class);
+        $trends = $service->getHistoricalNetWorthTrend($spaceC, 3, 'month', 2026, 6);
+
+        $this->assertNull($trends['trend'][0]['debt_to_asset_ratio']);
+
+        $response = $this->actingAs($this->userA)
+            ->withSession(['active_space_id' => $spaceC->id])
+            ->get("/reports/net-worth?space_id={$spaceC->id}&horizon=3");
+
+        $response->assertOk();
+        $response->assertSee('N/A D/A');
     }
 
     public function test_user_can_export_net_worth_csv(): void

@@ -128,8 +128,10 @@
             <!-- Card 4: Debt-to-Asset Ratio -->
             <x-metric-card 
                 label="DEBT-TO-ASSET RATIO (D/A)" 
-                :value="($balanceSheet['debt_to_asset_ratio'] !== null ? $balanceSheet['debt_to_asset_ratio'] . '%' : '0%')" 
-                :sub="$balanceSheet['debt_to_asset_ratio'] <= 20 ? 'Sangat Aman (&le; 20% prima)' : ($balanceSheet['debt_to_asset_ratio'] <= 40 ? 'Sehat (&le; 40% terkendali)' : 'Waspada (Beban utang tinggi)')" 
+                :value="$balanceSheet['debt_to_asset_ratio'] !== null ? $balanceSheet['debt_to_asset_ratio'] . '%' : ($balanceSheet['total_liabilities'] > 0 ? 'N/A' : '0%')" 
+                :sub="$balanceSheet['debt_to_asset_ratio'] === null
+                    ? ($balanceSheet['total_liabilities'] > 0 ? 'Belum ada aset tercatat untuk rasio D/A' : 'Sangat Aman (bebas kewajiban)')
+                    : ($balanceSheet['debt_to_asset_ratio'] <= 20 ? 'Sangat Aman (&le; 20% prima)' : ($balanceSheet['debt_to_asset_ratio'] <= 40 ? 'Sehat (&le; 40% terkendali)' : 'Waspada (Beban utang tinggi)'))" 
             />
         </div>
 
@@ -145,7 +147,7 @@
                     </p>
                 </div>
 
-                <div class="flex items-center gap-4 text-xs font-semibold">
+                <div class="flex flex-wrap items-center gap-4 text-xs font-semibold">
                     <div class="flex items-center gap-1.5">
                         <span class="w-3 h-3 rounded-sm bg-forest"></span>
                         <span class="text-charcoal">Aset</span>
@@ -155,60 +157,107 @@
                         <span class="text-charcoal">Kewajiban</span>
                     </div>
                     <div class="flex items-center gap-1.5">
-                        <span class="w-3 h-3 rounded-full bg-emerald-500 border border-white"></span>
-                        <span class="text-charcoal">Kekayaan Bersih</span>
+                        <span class="inline-flex items-center justify-center px-1.5 py-0.5 rounded bg-forest/15 text-forest text-[10px] font-mono font-bold">Rp</span>
+                        <span class="text-charcoal">Kekayaan Bersih (Atas Bar)</span>
                     </div>
                 </div>
             </div>
 
             <!-- Visual Bar Chart -->
             @php
-                $maxVal = $trends['summary']['max_chart_val'] > 0 ? $trends['summary']['max_chart_val'] : 1;
+                $trendItems = $trends['trend'] ?? [];
+                $trendCount = count($trendItems);
+                $maxVal = ($trends['summary']['max_chart_val'] ?? 0) > 0 ? $trends['summary']['max_chart_val'] : 1;
+                $formatCompactRp = static function (float $value): string {
+                    $prefix = $value < 0 ? '-Rp ' : 'Rp ';
+                    $abs = abs($value);
+                    if ($abs >= 1_000_000_000) {
+                        return $prefix . rtrim(rtrim(number_format($abs / 1_000_000_000, 1, ',', '.'), '0'), ',') . ' M';
+                    }
+                    if ($abs >= 1_000_000) {
+                        return $prefix . rtrim(rtrim(number_format($abs / 1_000_000, 1, ',', '.'), '0'), ',') . ' jt';
+                    }
+                    if ($abs >= 1_000) {
+                        return $prefix . number_format($abs / 1_000, 0, ',', '.') . ' rb';
+                    }
+                    return $prefix . number_format($abs, 0, ',', '.');
+                };
             @endphp
-            <div class="overflow-x-auto pb-2">
-                <div class="min-w-[500px] grid grid-cols-{{ count($trends['trend']) }} gap-3 sm:gap-6 items-end pt-6 pb-2 border-b border-line">
-                    @foreach ($trends['trend'] as $item)
-                        @php
-                            $assetHeight = min(100, max(4, round(($item['assets'] / $maxVal) * 100)));
-                            $liabHeight = min(100, max(2, round(($item['liabilities'] / $maxVal) * 100)));
-                            $isNetPositive = $item['net_worth'] >= 0;
-                        @endphp
-                        <div class="flex flex-col items-center gap-2 group">
-                            <!-- Popover / Tooltip Nilai -->
-                            <div class="text-[10px] font-mono font-bold text-center {{ $isNetPositive ? 'text-forest' : 'text-red' }}">
-                                <span class="privacy-balance" data-raw-value="Rp {{ number_format($item['net_worth'], 0, ',', '.') }}">
-                                    {{ $isNetPositive ? '' : '-' }}Rp {{ number_format(abs($item['net_worth'] / 1000000), 1) }}M
-                                </span>
-                            </div>
-
-                            <!-- Batang Visual Vertikal -->
-                            <div class="h-44 w-full max-w-[64px] flex items-end justify-center gap-1 bg-sidebar/40 p-1.5 rounded-xl border border-line/60">
-                                <!-- Batang Aset -->
-                                <div 
-                                    class="w-1/2 bg-forest hover:bg-forest/80 rounded-t transition-all duration-300" 
-                                    style="height: {{ $assetHeight }}%"
-                                    title="Aset {{ $item['label'] }}: Rp {{ number_format($item['assets'], 0, ',', '.') }}"
-                                ></div>
-
-                                <!-- Batang Kewajiban -->
-                                <div 
-                                    class="w-1/2 bg-red hover:bg-red/80 rounded-t transition-all duration-300" 
-                                    style="height: {{ $liabHeight }}%"
-                                    title="Kewajiban {{ $item['label'] }}: Rp {{ number_format($item['liabilities'], 0, ',', '.') }}"
-                                ></div>
-                            </div>
-
-                            <!-- Label Bulan -->
-                            <div class="text-center">
-                                <span class="text-xs font-bold text-charcoal block">{{ $item['label'] }}</span>
-                                <span class="text-[10px] font-mono text-muted block">
-                                    {{ $item['debt_to_asset_ratio'] }}% D/A
-                                </span>
-                            </div>
-                        </div>
-                    @endforeach
+            @if ($trendCount === 0)
+                <div class="py-10 text-center text-xs text-muted border-b border-line">
+                    Belum ada data histori neraca pada periode ini. Tambahkan akun atau transaksi untuk mulai memantau tren kekayaan bersih.
                 </div>
-            </div>
+            @else
+                <div class="overflow-x-auto pb-2">
+                    <div
+                        class="grid gap-3 sm:gap-4 items-end pt-4 pb-3 border-b border-line"
+                        style="grid-template-columns: repeat({{ $trendCount }}, minmax(76px, 1fr));"
+                    >
+                        @foreach ($trendItems as $item)
+                            @php
+                                $assetHeight = $item['assets'] > 0
+                                    ? min(100, max(3, round(($item['assets'] / $maxVal) * 100)))
+                                    : 0;
+                                $liabHeight = $item['liabilities'] > 0
+                                    ? min(100, max(3, round(($item['liabilities'] / $maxVal) * 100)))
+                                    : 0;
+                                $isNetPositive = $item['net_worth'] >= 0;
+                                $compactNetWorth = $formatCompactRp((float) $item['net_worth']);
+                            @endphp
+                            <div class="flex flex-col items-center gap-2 min-w-0 group">
+                                <!-- Nilai Kekayaan Bersih -->
+                                <div class="text-[10px] font-mono font-bold text-center whitespace-nowrap {{ $isNetPositive ? 'text-forest' : 'text-red' }}">
+                                    <span class="privacy-balance" data-raw-value="{{ $compactNetWorth }}">
+                                        {{ $compactNetWorth }}
+                                    </span>
+                                </div>
+
+                                <!-- Batang Visual Vertikal -->
+                                <div class="h-44 w-full max-w-[68px] flex items-end justify-center gap-1.5 bg-sidebar/40 p-1.5 rounded-xl border border-line/60">
+                                    <!-- Batang Aset -->
+                                    @if ($assetHeight > 0)
+                                        <div
+                                            class="w-1/2 bg-forest hover:bg-forest/80 rounded-t transition-all duration-300"
+                                            style="height: {{ $assetHeight }}%"
+                                            title="Aset {{ $item['label'] }}: Rp {{ number_format($item['assets'], 0, ',', '.') }}"
+                                        ></div>
+                                    @else
+                                        <div
+                                            class="w-1/2 h-[2px] bg-line/70 rounded-full"
+                                            title="Aset {{ $item['label'] }}: Rp 0"
+                                        ></div>
+                                    @endif
+
+                                    <!-- Batang Kewajiban -->
+                                    @if ($liabHeight > 0)
+                                        <div
+                                            class="w-1/2 bg-red hover:bg-red/80 rounded-t transition-all duration-300"
+                                            style="height: {{ $liabHeight }}%"
+                                            title="Kewajiban {{ $item['label'] }}: Rp {{ number_format($item['liabilities'], 0, ',', '.') }}"
+                                        ></div>
+                                    @else
+                                        <div
+                                            class="w-1/2 h-[2px] bg-line/70 rounded-full"
+                                            title="Kewajiban {{ $item['label'] }}: Rp 0"
+                                        ></div>
+                                    @endif
+                                </div>
+
+                                <!-- Label Bulan -->
+                                <div class="text-center">
+                                    <span class="text-xs font-bold text-charcoal block whitespace-nowrap">{{ $item['label'] }}</span>
+                                    <span
+                                        class="text-[10px] font-mono block whitespace-nowrap {{ $item['debt_to_asset_ratio'] === null ? 'text-red font-semibold' : 'text-muted' }}"
+                                        @if ($item['debt_to_asset_ratio'] === null) title="Belum ada aset untuk menghitung rasio D/A" @endif
+                                    >
+                                        {{ $item['debt_to_asset_ratio'] !== null ? $item['debt_to_asset_ratio'] . '% D/A' : 'N/A D/A' }}
+                                    </span>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
 
             <!-- Ringkasan Deleveraging & Akumulasi Aset -->
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 text-xs">
@@ -282,8 +331,14 @@
                                     {{ $row['delta'] >= 0 ? '+' : '' }}<span class="privacy-balance" data-raw-value="Rp {{ number_format($row['delta'], 0, ',', '.') }}">Rp {{ number_format($row['delta'], 0, ',', '.') }}</span>
                                     <span class="text-[10px] text-muted">({{ $row['delta_percentage'] }}%)</span>
                                 </td>
-                                <td class="py-3.5 px-4 text-right font-sans font-bold {{ $row['debt_to_asset_ratio'] <= 20 ? 'text-forest' : ($row['debt_to_asset_ratio'] <= 40 ? 'text-charcoal' : 'text-red') }}">
-                                    {{ $row['debt_to_asset_ratio'] }}%
+                                @php
+                                    $rowDaRatio = $row['debt_to_asset_ratio'];
+                                    $rowDaClass = $rowDaRatio === null
+                                        ? 'text-red'
+                                        : ($rowDaRatio <= 20 ? 'text-forest' : ($rowDaRatio <= 40 ? 'text-charcoal' : 'text-red'));
+                                @endphp
+                                <td class="py-3.5 px-4 text-right font-sans font-bold {{ $rowDaClass }}">
+                                    {{ $rowDaRatio !== null ? $rowDaRatio . '%' : 'N/A' }}
                                 </td>
                             </tr>
                         @endforeach

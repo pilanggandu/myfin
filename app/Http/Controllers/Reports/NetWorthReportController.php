@@ -118,7 +118,7 @@ class NetWorthReportController extends Controller
                     (int) round($row['net_worth']),
                     (int) round($row['delta']),
                     $row['delta_percentage'].'%',
-                    $row['debt_to_asset_ratio'].'%',
+                    $row['debt_to_asset_ratio'] !== null ? $row['debt_to_asset_ratio'].'%' : 'N/A',
                 ]);
             }
 
