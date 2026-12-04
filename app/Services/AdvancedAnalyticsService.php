@@ -333,13 +333,18 @@ class AdvancedAnalyticsService
 
         $creditAccounts = $space->creditAccounts()->active()->with('ledgerAccount')->get();
         $creditLiabilities = 0;
+        $revolvingLiabilities = 0;
         foreach ($creditAccounts as $ca) {
-            $creditLiabilities += (int) round($ca->currentLiability());
+            $liab = (int) round($ca->currentLiability());
+            $creditLiabilities += $liab;
+            if (! $ca->isLoan()) {
+                $revolvingLiabilities += $liab;
+            }
         }
         $totalCreditLimit = (int) round($space->totalCreditLimit());
 
         $netWorth = $grossAssets - $creditLiabilities;
-        $creditUtilization = $totalCreditLimit > 0 ? round(($creditLiabilities / $totalCreditLimit) * 100, 1) : null;
+        $creditUtilization = $totalCreditLimit > 0 ? round(($revolvingLiabilities / $totalCreditLimit) * 100, 1) : null;
         $debtToAssetRatio = $grossAssets > 0 ? round(($creditLiabilities / $grossAssets) * 100, 1) : null;
 
         return [

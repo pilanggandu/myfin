@@ -9,6 +9,7 @@ use App\Models\CreditDebitNote;
 use App\Models\CreditFacility;
 use App\Models\CreditPayment;
 use App\Models\FinancialTransaction;
+use App\Models\InstallmentPlan;
 use App\Models\Space;
 use App\Models\User;
 use App\Services\CreditService;
@@ -436,5 +437,99 @@ class CreditAccuracyAuditTest extends TestCase
         $this->assertEquals(1802000, $plan->fresh()->total_amount);
         $this->assertEquals(1802000, $card->fresh()->currentLiability());
         $this->assertEquals(10000000, $this->bankAccount->fresh()->currentBalance());
+    }
+
+    public function test_loan_account_requires_no_limit_allows_installments_and_does_not_inflate_revolving_limit_or_utilization(): void
+    {
+        // Kartu kredit (from setUp) punya limit 5jt -> belanja 1jt (utilisasi kartu 20%)
+        $this->creditService->recordCreditPurchase($this->space, $this->user, [
+            'credit_account_id' => $this->creditCard->id,
+            'category_id' => $this->expenseCategory->id,
+            'name' => 'Belanja Kartu Kredit',
+            'total_amount' => 1000000,
+            'tenor' => 2,
+            'start_date' => '2026-11-01',
+        ]);
+
+        // 1. Buat akun Pinjaman (loan) via HTTP TANPA field credit_limit
+        $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->post(route('credit.accounts.store'), [
+                'name' => 'KTA Mandiri',
+                'type' => 'loan',
+                'due_day' => 10,
+            ])
+            ->assertRedirect(route('credit.index', ['tab' => 'accounts']))
+            ->assertSessionHasNoErrors();
+
+        $loanAccount = CreditAccount::where('name', 'KTA Mandiri')->firstOrFail();
+        $this->assertTrue($loanAccount->isLoan());
+        $this->assertEquals(0, $loanAccount->credit_limit);
+        $this->assertEquals(0, $loanAccount->effectiveLimit());
+        $this->assertEquals(0, $loanAccount->availableLimit());
+        $this->assertNull($loanAccount->ledgerAccount->availableLimit());
+
+        // 2. Catat cicilan pinjaman Rp 12.000.000 via HTTP meskipun credit_limit = 0
+        $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->post(route('credit.purchases.store'), [
+                'credit_account_id' => $loanAccount->id,
+                'category_id' => $this->expenseCategory->id,
+                'name' => 'Pencairan KTA',
+                'total_amount' => '12.000.000',
+                'tenor' => 4,
+                'start_date' => '2026-11-01',
+            ])
+            ->assertRedirect();
+
+        $loanPlan = InstallmentPlan::where('credit_account_id', $loanAccount->id)->firstOrFail();
+        $inst1 = $loanPlan->installments()->where('installment_number', 1)->firstOrFail();
+
+        // Bayar 1 cicilan 3jt -> sisa hutang 9jt, progres lunas 25%, limit tersedia tetap 0 (bukan 3jt!)
+        $this->creditService->payInstallment($this->space, $this->user, $inst1, [
+            'source_account_id' => $this->bankAccount->id,
+            'payment_date' => '2026-12-01',
+        ]);
+
+        $loanAccount->refresh();
+        $this->assertEquals(9000000, $loanAccount->currentLiability());
+        $this->assertEquals(0, $loanAccount->availableLimit());
+        $loanSummary = $loanAccount->loanProgressSummary();
+        $this->assertEquals(12000000, $loanSummary['total_borrowed']);
+        $this->assertEquals(3000000, $loanSummary['paid_principal']);
+        $this->assertEquals(25.0, $loanSummary['progress_percentage']);
+
+        // 3. Metrik Space & NetWorth: Total Limit = 5jt, Limit Tersedia = 4jt, Utilisasi Kartu = 20% (bukan 200%!), Total Kewajiban = 10jt
+        $this->assertEquals(5000000, $this->space->totalCreditLimit());
+        $this->assertEquals(4000000, $this->space->totalAvailableLimit());
+        $this->assertEquals(1000000, $this->space->revolvingCreditLiabilities());
+        $this->assertEquals(9000000, $this->space->loanLiabilities());
+        $this->assertEquals(10000000, $this->space->creditLiabilities());
+
+        $balanceSheet = $this->netWorthService->getCurrentBalanceSheet($this->space);
+        $this->assertEquals(5000000, $balanceSheet['total_credit_limit']);
+        $this->assertEquals(20.0, $balanceSheet['credit_utilization']);
+        $this->assertEquals(10000000, $balanceSheet['total_liabilities']);
+
+        // 4. Halaman /credit & /credit/purchases/create & statement merender label pinjaman tanpa limit palsu
+        $creditIndex = $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->get(route('credit.index'));
+        $creditIndex->assertOk();
+        $creditIndex->assertSee('25% Lunas', false);
+        $creditIndex->assertSee('Termasuk pinjaman Rp 9.000.000', false);
+        $this->assertEquals(20.0, $creditIndex->viewData('totalUtilizationRate'));
+
+        $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->get(route('credit.accounts.statement', $loanAccount))
+            ->assertOk()
+            ->assertSee('Pinjaman tanpa limit', false);
+
+        $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->get(route('credit.purchases.create'))
+            ->assertOk()
+            ->assertSee('Pinjaman • Sisa Hutang', false);
     }
 }

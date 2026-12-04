@@ -647,16 +647,16 @@ class RecurringService
                     ]);
                 }
 
-                $currentLiability = (int) $creditAccount->currentLiability();
-                if ($currentLiability <= 0) {
+                $totalPayable = $creditAccount->totalPayableLiability();
+                if ($creditAccount->currentLiability() <= 0) {
                     throw ValidationException::withMessages([
                         'amount' => 'Kewajiban kartu kredit ini sudah lunas (tidak ada sisa hutang). Anda dapat melewati jadwal periode ini tanpa mencatat transaksi kas.',
                     ]);
                 }
 
-                if ($amount > $currentLiability) {
+                if ($amount > $totalPayable + 0.001) {
                     throw ValidationException::withMessages([
-                        'amount' => 'Nominal pembayaran (Rp '.number_format($amount, 0, ',', '.').') melebihi sisa kewajiban aktif kartu (Rp '.number_format($currentLiability, 0, ',', '.').'). Sebagian cicilan mungkin telah dibayar terpisah.',
+                        'amount' => 'Nominal pembayaran (Rp '.number_format($amount, 0, ',', '.').') melebihi sisa kewajiban aktif kartu ('.$creditAccount->formatted_payable_liability.'). Sebagian cicilan mungkin telah dibayar terpisah.',
                     ]);
                 }
 

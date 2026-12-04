@@ -442,11 +442,19 @@
                                     <div class="p-2.5 rounded-xl bg-sidebar/50 border border-line text-xs flex items-center justify-between">
                                         <div>
                                             <span class="font-bold text-charcoal block">{{ $card['name'] }}</span>
-                                            <span class="text-[10px] text-muted">Limit: Rp {{ number_format($card['credit_limit'], 0, ',', '.') }}</span>
+                                            @if (($card['type'] ?? '') === 'loan')
+                                                <span class="text-[10px] text-muted">Pinjaman (Tanpa Limit)</span>
+                                            @else
+                                                <span class="text-[10px] text-muted">Limit: Rp {{ number_format($card['credit_limit'], 0, ',', '.') }}</span>
+                                            @endif
                                         </div>
                                         <div class="text-right font-mono">
                                             <span class="font-bold text-red block privacy-balance" data-raw-value="Rp {{ number_format($card['liability'], 0, ',', '.') }}">Rp {{ number_format($card['liability'], 0, ',', '.') }}</span>
-                                            <span class="text-[10px] text-muted font-sans">Utilisasi: {{ $card['utilization'] }}%</span>
+                                            @if (($card['type'] ?? '') !== 'loan')
+                                                <span class="text-[10px] text-muted font-sans">Utilisasi: {{ $card['utilization'] }}%</span>
+                                            @else
+                                                <span class="text-[10px] text-muted font-sans">Kewajiban Pokok</span>
+                                            @endif
                                         </div>
                                     </div>
                                 @endforeach

@@ -80,9 +80,13 @@ class CreditAccountController extends Controller
         $completedPlans = $completedPlansQuery->orderBy('start_date', 'desc')->get();
 
         $totalCreditLimit = $space->totalCreditLimit();
+        $revolvingLiability = $space->revolvingCreditLiabilities();
+        $loanLiability = $space->loanLiabilities();
         $totalLiability = $space->creditLiabilities();
         $totalAvailableLimit = $space->totalAvailableLimit();
-        $totalUtilizationRate = $totalCreditLimit > 0 ? round(($totalLiability / $totalCreditLimit) * 100, 1) : 0.0;
+        $revolvingAccountsCount = $creditAccounts->whereNull('archived_at')->filter(fn (CreditAccount $c): bool => ! $c->isLoan())->count();
+        $loanAccountsCount = $creditAccounts->whereNull('archived_at')->filter(fn (CreditAccount $c): bool => $c->isLoan())->count();
+        $totalUtilizationRate = $totalCreditLimit > 0 ? round(($revolvingLiability / $totalCreditLimit) * 100, 1) : 0.0;
         $utilizationStatus = $totalUtilizationRate <= 30.0 ? 'safe' : ($totalUtilizationRate <= 70.0 ? 'moderate' : 'high');
 
         $categories = $space->categories()->expense()->active()->orderBy('name')->get();
@@ -141,8 +145,12 @@ class CreditAccountController extends Controller
             'activePlans',
             'completedPlans',
             'totalCreditLimit',
+            'revolvingLiability',
+            'loanLiability',
             'totalLiability',
             'totalAvailableLimit',
+            'revolvingAccountsCount',
+            'loanAccountsCount',
             'totalUtilizationRate',
             'utilizationStatus',
             'categories',

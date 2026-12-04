@@ -99,6 +99,7 @@ class NetWorthAnalysisService
         // Kewajiban: Kartu Kredit & Paylater
         $creditAccounts = $space->creditAccounts()->active()->with(['ledgerAccount', 'creditFacility'])->get();
         $creditCardDebt = 0.0;
+        $revolvingCreditDebt = 0.0;
         $totalCreditLimit = (float) $space->totalCreditLimit();
         $creditCardComposition = [];
 
@@ -106,6 +107,9 @@ class NetWorthAnalysisService
             $liab = round((float) $ca->currentLiability(), 2);
             $limit = round((float) $ca->effectiveLimit(), 2);
             $creditCardDebt += $liab;
+            if (! $ca->isLoan()) {
+                $revolvingCreditDebt += $liab;
+            }
 
             $creditCardComposition[] = [
                 'id' => $ca->id,
@@ -183,7 +187,7 @@ class NetWorthAnalysisService
         $netWorth = round($grossAssets - $totalLiabilities, 2);
 
         $creditUtilization = $totalCreditLimit > 0
-            ? round(($creditCardDebt / $totalCreditLimit) * 100, 1)
+            ? round(($revolvingCreditDebt / $totalCreditLimit) * 100, 1)
             : null;
 
         $debtToAssetRatio = $grossAssets > 0

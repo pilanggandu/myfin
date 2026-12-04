@@ -117,7 +117,10 @@ class CreditService
     public function createCreditAccount(Space $space, array $data): CreditAccount
     {
         return DB::transaction(function () use ($space, $data) {
-            $creditFacilityId = ! empty($data['credit_facility_id']) ? (int) $data['credit_facility_id'] : null;
+            $accountType = (string) ($data['type'] ?? 'credit_card');
+            $isLoan = $accountType === 'loan';
+
+            $creditFacilityId = (! $isLoan && ! empty($data['credit_facility_id'])) ? (int) $data['credit_facility_id'] : null;
             if ($creditFacilityId) {
                 $facilityExists = CreditFacility::where('space_id', $space->id)->where('id', $creditFacilityId)->exists();
                 if (! $facilityExists) {
@@ -127,14 +130,14 @@ class CreditService
                 }
             }
 
-            $subLimit = isset($data['sub_limit']) && $data['sub_limit'] !== '' && $data['sub_limit'] !== null
+            $subLimit = (! $isLoan && isset($data['sub_limit']) && $data['sub_limit'] !== '' && $data['sub_limit'] !== null)
                 ? (float) $data['sub_limit']
                 : null;
 
             $ledgerAccount = Account::create([
                 'space_id' => $space->id,
                 'name' => $data['name'].' (Kewajiban)',
-                'type' => $data['type'] ?? 'credit_card',
+                'type' => $accountType,
                 'opening_balance' => 0,
                 'opened_on' => now()->toDateString(),
                 'is_default' => false,
@@ -145,18 +148,19 @@ class CreditService
                 : 'none';
             $lateRate = $lateType === 'none' ? 0.0 : max(0.0, round((float) ($data['late_interest_rate'] ?? 0), 5));
             $lateGrace = $lateType === 'none' ? 0 : max(0, (int) ($data['late_grace_days'] ?? 0));
-            $tempLimit = max(0.0, round((float) ($data['temporary_limit'] ?? 0), 2));
-            $tempExpiresAt = ($tempLimit > 0 && ! empty($data['temporary_limit_expires_at']))
+            $tempLimit = $isLoan ? 0.0 : max(0.0, round((float) ($data['temporary_limit'] ?? 0), 2));
+            $tempExpiresAt = (! $isLoan && $tempLimit > 0 && ! empty($data['temporary_limit_expires_at']))
                 ? Carbon::parse($data['temporary_limit_expires_at'])->toDateString()
                 : null;
+            $creditLimit = $isLoan ? 0.0 : (float) ($data['credit_limit'] ?? 0);
 
             $creditAccount = CreditAccount::create([
                 'space_id' => $space->id,
                 'account_id' => $ledgerAccount->id,
                 'credit_facility_id' => $creditFacilityId,
                 'name' => $data['name'],
-                'type' => $data['type'] ?? 'credit_card',
-                'credit_limit' => (float) ($data['credit_limit'] ?? 0),
+                'type' => $accountType,
+                'credit_limit' => $creditLimit,
                 'sub_limit' => $subLimit,
                 'temporary_limit' => $tempLimit,
                 'temporary_limit_expires_at' => $tempExpiresAt,
@@ -167,10 +171,14 @@ class CreditService
                 'late_grace_days' => $lateGrace,
             ]);
 
+            $limitSummary = $isLoan
+                ? 'pinjaman tanpa limit'
+                : 'limit '.$this->activityLog->formatCurrency($creditAccount->effectiveLimit());
+
             $this->activityLog->log(
                 module: 'credit',
                 action: 'created',
-                description: "Menambahkan akun kredit \"{$creditAccount->name}\" (limit ".$this->activityLog->formatCurrency($creditAccount->effectiveLimit()).')',
+                description: "Menambahkan akun kredit \"{$creditAccount->name}\" ({$limitSummary})",
                 space: $space,
                 subject: $creditAccount,
                 subjectLabel: $creditAccount->name,
@@ -191,9 +199,14 @@ class CreditService
     public function updateCreditAccount(CreditAccount $creditAccount, array $data): CreditAccount
     {
         return DB::transaction(function () use ($creditAccount, $data) {
-            $creditFacilityId = array_key_exists('credit_facility_id', $data)
-                ? (! empty($data['credit_facility_id']) ? (int) $data['credit_facility_id'] : null)
-                : $creditAccount->credit_facility_id;
+            $nextType = (string) ($data['type'] ?? $creditAccount->type);
+            $isLoan = $nextType === 'loan';
+
+            $creditFacilityId = $isLoan
+                ? null
+                : (array_key_exists('credit_facility_id', $data)
+                    ? (! empty($data['credit_facility_id']) ? (int) $data['credit_facility_id'] : null)
+                    : $creditAccount->credit_facility_id);
 
             if ($creditFacilityId) {
                 $facilityExists = CreditFacility::where('space_id', $creditAccount->space_id)->where('id', $creditFacilityId)->exists();
@@ -204,9 +217,11 @@ class CreditService
                 }
             }
 
-            $subLimit = array_key_exists('sub_limit', $data)
-                ? (isset($data['sub_limit']) && $data['sub_limit'] !== '' && $data['sub_limit'] !== null ? (float) $data['sub_limit'] : null)
-                : $creditAccount->sub_limit;
+            $subLimit = $isLoan
+                ? null
+                : (array_key_exists('sub_limit', $data)
+                    ? (isset($data['sub_limit']) && $data['sub_limit'] !== '' && $data['sub_limit'] !== null ? (float) $data['sub_limit'] : null)
+                    : $creditAccount->sub_limit);
 
             $before = [
                 'name' => $creditAccount->name,
@@ -232,20 +247,23 @@ class CreditService
             $lateGrace = $lateType === 'none'
                 ? 0
                 : (array_key_exists('late_grace_days', $data) ? max(0, (int) ($data['late_grace_days'] ?? 0)) : (int) ($creditAccount->late_grace_days ?? 0));
-            $tempLimit = array_key_exists('temporary_limit', $data)
-                ? max(0.0, round((float) ($data['temporary_limit'] ?? 0), 2))
-                : (float) ($creditAccount->temporary_limit ?? 0);
-            $tempExpiresAt = $tempLimit > 0
+            $tempLimit = $isLoan
+                ? 0.0
+                : (array_key_exists('temporary_limit', $data)
+                    ? max(0.0, round((float) ($data['temporary_limit'] ?? 0), 2))
+                    : (float) ($creditAccount->temporary_limit ?? 0));
+            $tempExpiresAt = (! $isLoan && $tempLimit > 0)
                 ? (array_key_exists('temporary_limit_expires_at', $data)
                     ? (! empty($data['temporary_limit_expires_at']) ? Carbon::parse($data['temporary_limit_expires_at'])->toDateString() : null)
                     : $creditAccount->temporary_limit_expires_at?->toDateString())
                 : null;
+            $creditLimit = $isLoan ? 0.0 : (float) ($data['credit_limit'] ?? 0);
 
             $creditAccount->update([
                 'name' => $data['name'],
-                'type' => $data['type'] ?? $creditAccount->type,
+                'type' => $nextType,
                 'credit_facility_id' => $creditFacilityId,
-                'credit_limit' => (float) ($data['credit_limit'] ?? 0),
+                'credit_limit' => $creditLimit,
                 'sub_limit' => $subLimit,
                 'temporary_limit' => $tempLimit,
                 'temporary_limit_expires_at' => $tempExpiresAt,
@@ -343,12 +361,15 @@ class CreditService
             if ($lockedCreditAccount->credit_facility_id) {
                 CreditFacility::where('id', $lockedCreditAccount->credit_facility_id)->lockForUpdate()->first();
             }
-            $available = $lockedCreditAccount->availableLimit();
 
-            if ($totalAmount > $available) {
-                throw ValidationException::withMessages([
-                    'total_amount' => 'Nominal pembelian melebihi sisa limit kredit yang tersedia ('.$lockedCreditAccount->formatted_available_limit.').',
-                ]);
+            if (! $lockedCreditAccount->isLoan()) {
+                $available = $lockedCreditAccount->availableLimit();
+
+                if ($totalAmount > $available) {
+                    throw ValidationException::withMessages([
+                        'total_amount' => 'Nominal pembelian melebihi sisa limit kredit yang tersedia ('.$lockedCreditAccount->formatted_available_limit.').',
+                    ]);
+                }
             }
 
             $transaction = FinancialTransaction::create([

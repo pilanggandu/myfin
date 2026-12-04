@@ -118,7 +118,7 @@
                 <span class="privacy-balance" data-raw-value="Rp {{ number_format($totalCreditLimit, $decLim, ',', '.') }}">Rp {{ number_format($totalCreditLimit, $decLim, ',', '.') }}</span>
             </div>
             <div class="mt-2 text-xs text-muted">
-                Dari {{ $creditAccounts->whereNull('archived_at')->count() }} akun aktif
+                Dari {{ $revolvingAccountsCount }} kartu &amp; paylater aktif
             </div>
         </div>
 
@@ -134,6 +134,10 @@
             </div>
             <div class="mt-2 text-xs text-muted">
                 {{ $activePlans->count() }} rencana cicilan berjalan
+                @if ($loanLiability > 0)
+                    @php $decLoanLiab = fmod((float) $loanLiability, 1.0) == 0.0 ? 0 : 2; @endphp
+                    <span class="block text-[11px] text-muted mt-0.5">(Termasuk pinjaman Rp {{ number_format($loanLiability, $decLoanLiab, ',', '.') }})</span>
+                @endif
             </div>
         </div>
 
@@ -348,10 +352,12 @@
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 @foreach ($creditAccounts as $account)
                     @php
+                        $isLoanAccount = $account->isLoan();
                         $liability = $account->currentLiability();
                         $limit = $account->effectiveLimit();
                         $available = $account->availableLimit();
                         $usagePercent = $limit > 0 ? min(100, round(($liability / $limit) * 100)) : 0;
+                        $loanSummary = $isLoanAccount ? $account->loanProgressSummary() : null;
                     @endphp
                     <div class="panel-card p-5 flex flex-col justify-between {{ $account->isArchived() ? 'opacity-60 bg-cream/40' : '' }}">
                         <div>
@@ -364,7 +370,7 @@
                                         @endif
                                     </div>
                                     <span class="text-[11px] text-muted capitalize">
-                                        {{ str_replace('_', ' ', $account->type) }}
+                                        {{ $isLoanAccount ? 'Pinjaman / Cicilan Tunai' : str_replace('_', ' ', $account->type) }}
                                     </span>
                                     @if ($account->isSharedFacility())
                                         <div class="mt-1">
@@ -378,9 +384,15 @@
                                     @endif
                                 </div>
                                 <div class="flex items-center gap-1.5 flex-shrink-0">
-                                    <span class="text-xs px-2 py-0.5 rounded font-bold {{ $usagePercent > 80 ? 'bg-red/10 text-red' : 'bg-forest/10 text-forest' }}">
-                                        {{ $usagePercent }}% Terpakai
-                                    </span>
+                                    @if ($isLoanAccount && $loanSummary)
+                                        <span class="text-xs px-2 py-0.5 rounded font-bold bg-forest/10 text-forest">
+                                            {{ $loanSummary['progress_percentage'] }}% Lunas
+                                        </span>
+                                    @else
+                                        <span class="text-xs px-2 py-0.5 rounded font-bold {{ $usagePercent > 80 ? 'bg-red/10 text-red' : 'bg-forest/10 text-forest' }}">
+                                            {{ $usagePercent }}% Terpakai
+                                        </span>
+                                    @endif
                                     <button 
                                         type="button" 
                                         onclick="toggleCardPrivacy(this)" 
@@ -392,49 +404,72 @@
                                 </div>
                             </div>
 
-                            <!-- Progress Bar Limit -->
+                            <!-- Progress Bar Limit / Pelunasan -->
                             <div class="w-full bg-cream rounded-full h-2 mb-4 overflow-hidden border border-line/40">
-                                <div class="h-full rounded-full transition-all duration-300 {{ $usagePercent > 80 ? 'bg-red' : 'bg-forest' }}" style="width: {{ $usagePercent }}%"></div>
+                                @if ($isLoanAccount && $loanSummary)
+                                    <div class="h-full rounded-full transition-all duration-300 bg-forest" style="width: {{ min(100, $loanSummary['progress_percentage']) }}%"></div>
+                                @else
+                                    <div class="h-full rounded-full transition-all duration-300 {{ $usagePercent > 80 ? 'bg-red' : 'bg-forest' }}" style="width: {{ $usagePercent }}%"></div>
+                                @endif
                             </div>
 
                             <!-- Detail Angka -->
                             <div class="space-y-2 text-xs border-t border-line/60 pt-3">
-                                <div class="flex justify-between items-center">
-                                    <span class="text-muted">{{ $account->isSharedFacility() ? ($account->sub_limit ? 'Sub-limit Kartu:' : 'Plafon Bersama:') : 'Batas Limit:' }}</span>
-                                    <span class="font-semibold text-charcoal privacy-balance" data-raw-value="{{ $account->formatted_limit }}">{{ $account->formatted_limit }}</span>
-                                </div>
-                                @if ($account->hasActiveTemporaryLimit())
-                                    <div class="flex justify-between items-center text-[11px] text-muted -mt-1 pl-2">
-                                        <span>• Limit Permanen:</span>
-                                        <span class="privacy-balance" data-raw-value="{{ $account->formatted_permanent_limit }}">{{ $account->formatted_permanent_limit }}</span>
+                                @if ($isLoanAccount && $loanSummary)
+                                    @php
+                                        $decBorrowed = fmod($loanSummary['total_borrowed'], 1.0) == 0.0 ? 0 : 2;
+                                        $decPaid = fmod($loanSummary['paid_principal'], 1.0) == 0.0 ? 0 : 2;
+                                    @endphp
+                                    <div class="flex justify-between items-center">
+                                        <span class="text-muted">Total Pokok Pinjaman:</span>
+                                        <span class="font-semibold text-charcoal privacy-balance" data-raw-value="Rp {{ number_format($loanSummary['total_borrowed'], $decBorrowed, ',', '.') }}">Rp {{ number_format($loanSummary['total_borrowed'], $decBorrowed, ',', '.') }}</span>
                                     </div>
-                                    <div class="flex justify-between items-center text-[11px] text-emerald-700 dark:text-emerald-400 -mt-1 pl-2">
-                                        <span>• Temp. Limit{{ $account->temporary_limit_expires_at ? ' (s.d. '.$account->temporary_limit_expires_at->format('d M Y').')' : '' }}:</span>
-                                        <span class="font-semibold privacy-balance" data-raw-value="+{{ $account->formatted_temporary_limit }}">+{{ $account->formatted_temporary_limit }}</span>
+                                    <div class="flex justify-between items-center">
+                                        <span class="text-muted">Pokok Sudah Dibayar:</span>
+                                        <span class="font-semibold text-forest privacy-balance" data-raw-value="Rp {{ number_format($loanSummary['paid_principal'], $decPaid, ',', '.') }}">Rp {{ number_format($loanSummary['paid_principal'], $decPaid, ',', '.') }}</span>
                                     </div>
-                                @elseif ($account->isTemporaryLimitExpired())
-                                    <div class="flex justify-between items-center text-[10px] text-muted -mt-1 pl-2">
-                                        <span>• Temp. limit berakhir {{ $account->temporary_limit_expires_at?->format('d M Y') }}</span>
+                                    <div class="flex justify-between items-center">
+                                        <span class="text-muted">Sisa Kewajiban:</span>
+                                        <span class="font-bold text-amber-600 dark:text-amber-400 privacy-balance" data-raw-value="{{ $account->formatted_liability }}">{{ $account->formatted_liability }}</span>
+                                    </div>
+                                @else
+                                    <div class="flex justify-between items-center">
+                                        <span class="text-muted">{{ $account->isSharedFacility() ? ($account->sub_limit ? 'Sub-limit Kartu:' : 'Plafon Bersama:') : 'Batas Limit:' }}</span>
+                                        <span class="font-semibold text-charcoal privacy-balance" data-raw-value="{{ $account->formatted_limit }}">{{ $account->formatted_limit }}</span>
+                                    </div>
+                                    @if ($account->hasActiveTemporaryLimit())
+                                        <div class="flex justify-between items-center text-[11px] text-muted -mt-1 pl-2">
+                                            <span>• Limit Permanen:</span>
+                                            <span class="privacy-balance" data-raw-value="{{ $account->formatted_permanent_limit }}">{{ $account->formatted_permanent_limit }}</span>
+                                        </div>
+                                        <div class="flex justify-between items-center text-[11px] text-emerald-700 dark:text-emerald-400 -mt-1 pl-2">
+                                            <span>• Temp. Limit{{ $account->temporary_limit_expires_at ? ' (s.d. '.$account->temporary_limit_expires_at->format('d M Y').')' : '' }}:</span>
+                                            <span class="font-semibold privacy-balance" data-raw-value="+{{ $account->formatted_temporary_limit }}">+{{ $account->formatted_temporary_limit }}</span>
+                                        </div>
+                                    @elseif ($account->isTemporaryLimitExpired())
+                                        <div class="flex justify-between items-center text-[10px] text-muted -mt-1 pl-2">
+                                            <span>• Temp. limit berakhir {{ $account->temporary_limit_expires_at?->format('d M Y') }}</span>
+                                        </div>
+                                    @endif
+                                    <div class="flex justify-between items-center">
+                                        <span class="text-muted">Limit Terpakai:</span>
+                                        <span class="font-semibold text-amber-600 dark:text-amber-400 privacy-balance" data-raw-value="{{ $account->formatted_liability }}">{{ $account->formatted_liability }}</span>
+                                    </div>
+                                    @if ($account->nonInstallmentLiability() > 0)
+                                        <div class="flex justify-between items-center text-[11px] text-muted -mt-1 pl-2">
+                                            <span>• Pokok Cicilan:</span>
+                                            <span class="privacy-balance" data-raw-value="Rp {{ number_format($account->installmentPrincipalLiability(), fmod($account->installmentPrincipalLiability(), 1.0) == 0.0 ? 0 : 2, ',', '.') }}">Rp {{ number_format($account->installmentPrincipalLiability(), fmod($account->installmentPrincipalLiability(), 1.0) == 0.0 ? 0 : 2, ',', '.') }}</span>
+                                        </div>
+                                        <div class="flex justify-between items-center text-[11px] text-muted -mt-1 pl-2">
+                                            <span>• Transaksi Non-Cicilan / Biaya:</span>
+                                            <span class="privacy-balance" data-raw-value="Rp {{ number_format($account->nonInstallmentLiability(), fmod($account->nonInstallmentLiability(), 1.0) == 0.0 ? 0 : 2, ',', '.') }}">Rp {{ number_format($account->nonInstallmentLiability(), fmod($account->nonInstallmentLiability(), 1.0) == 0.0 ? 0 : 2, ',', '.') }}</span>
+                                        </div>
+                                    @endif
+                                    <div class="flex justify-between items-center">
+                                        <span class="text-muted">Limit Tersedia:</span>
+                                        <span class="font-bold text-forest privacy-balance" data-raw-value="{{ $account->formatted_available_limit }}">{{ $account->formatted_available_limit }}</span>
                                     </div>
                                 @endif
-                                <div class="flex justify-between items-center">
-                                    <span class="text-muted">Limit Terpakai:</span>
-                                    <span class="font-semibold text-amber-600 dark:text-amber-400 privacy-balance" data-raw-value="{{ $account->formatted_liability }}">{{ $account->formatted_liability }}</span>
-                                </div>
-                                @if ($account->nonInstallmentLiability() > 0)
-                                    <div class="flex justify-between items-center text-[11px] text-muted -mt-1 pl-2">
-                                        <span>• Pokok Cicilan:</span>
-                                        <span class="privacy-balance" data-raw-value="Rp {{ number_format($account->installmentPrincipalLiability(), fmod($account->installmentPrincipalLiability(), 1.0) == 0.0 ? 0 : 2, ',', '.') }}">Rp {{ number_format($account->installmentPrincipalLiability(), fmod($account->installmentPrincipalLiability(), 1.0) == 0.0 ? 0 : 2, ',', '.') }}</span>
-                                    </div>
-                                    <div class="flex justify-between items-center text-[11px] text-muted -mt-1 pl-2">
-                                        <span>• Transaksi Non-Cicilan / Biaya:</span>
-                                        <span class="privacy-balance" data-raw-value="Rp {{ number_format($account->nonInstallmentLiability(), fmod($account->nonInstallmentLiability(), 1.0) == 0.0 ? 0 : 2, ',', '.') }}">Rp {{ number_format($account->nonInstallmentLiability(), fmod($account->nonInstallmentLiability(), 1.0) == 0.0 ? 0 : 2, ',', '.') }}</span>
-                                    </div>
-                                @endif
-                                <div class="flex justify-between items-center">
-                                    <span class="text-muted">Limit Tersedia:</span>
-                                    <span class="font-bold text-forest privacy-balance" data-raw-value="{{ $account->formatted_available_limit }}">{{ $account->formatted_available_limit }}</span>
-                                </div>
                                 @if ($account->installmentInterestAndFeeLiability() > 0)
                                     <div class="flex justify-between items-center text-[11px] text-muted border-t border-dashed border-line/40 pt-1.5 mt-1">
                                         <span title="Total sisa cicilan termasuk bunga sampai lunas (tidak memotong limit kartu)">Sisa Cicilan (+ Bunga):</span>
@@ -558,9 +593,9 @@
                                     <a 
                                         href="{{ route('credit.purchases.create', ['credit_account_id' => $account->id]) }}" 
                                         class="w-full min-h-[40px] sm:min-h-[36px] px-3 py-1.5 {{ $liability > 0 ? 'border border-line bg-panel text-charcoal hover:bg-cream' : 'bg-forest text-white hover:bg-forest-hover' }} rounded-lg text-xs font-bold transition inline-flex items-center justify-center gap-1.5 shadow-xs focus:outline-none focus:ring-2 focus:ring-forest/50"
-                                        title="Catat belanja transaksi menggunakan kartu ini"
+                                        title="{{ $isLoanAccount ? 'Catat pencairan atau cicilan pinjaman baru' : 'Catat belanja transaksi menggunakan kartu ini' }}"
                                     >
-                                        <span>+ Belanja</span>
+                                        <span>{{ $isLoanAccount ? '+ Catat Cicilan' : '+ Belanja' }}</span>
                                     </a>
                                 </div>
                             @endif
@@ -834,6 +869,7 @@
                         name="type" 
                         id="credit_account_type" 
                         required 
+                        onchange="toggleCreditAccountTypeFields(this.value)"
                         class="w-full px-3 py-2 text-xs border border-line rounded-lg bg-panel text-charcoal focus:outline-none focus:ring-1 focus:ring-forest cursor-pointer"
                     >
                         <option value="credit_card">Kartu Kredit (Credit Card)</option>
@@ -842,8 +878,12 @@
                     </select>
                 </div>
 
+                <div id="loanNoLimitNotice" class="hidden p-3 rounded-xl border border-line bg-cream/40 text-xs text-muted">
+                    Akun pinjaman tidak menggunakan plafon limit belanja berulang. Anda dapat langsung mencatat rincian pinjaman dan jadwal angsurannya tanpa perlu mengisi batas limit.
+                </div>
+
                 <!-- Model Plafon Limit: Mandiri vs Fasilitas Gabungan -->
-                <div class="p-3 rounded-xl border border-line bg-cream/30 space-y-2.5">
+                <div id="creditLimitConfigSection" class="p-3 rounded-xl border border-line bg-cream/30 space-y-2.5">
                     <label class="block text-xs font-bold text-charcoal">Tipe Plafon Limit</label>
                     <div class="grid grid-cols-2 gap-2 text-xs">
                         <label class="flex items-center gap-2 p-2.5 rounded-lg border border-line bg-panel cursor-pointer hover:border-forest transition">
@@ -1418,7 +1458,28 @@
             document.getElementById('payBillModal').classList.add('hidden');
         }
 
+        function toggleCreditAccountTypeFields(type) {
+            const isLoan = type === 'loan';
+            const limitSection = document.getElementById('creditLimitConfigSection');
+            const loanNotice = document.getElementById('loanNoLimitNotice');
+            const limitInput = document.getElementById('credit_account_limit');
+            const facilitySelect = document.getElementById('credit_account_facility_id');
+
+            if (isLoan) {
+                limitSection?.classList.add('hidden');
+                loanNotice?.classList.remove('hidden');
+                limitInput?.removeAttribute('required');
+                facilitySelect?.removeAttribute('required');
+            } else {
+                limitSection?.classList.remove('hidden');
+                loanNotice?.classList.add('hidden');
+                const mode = document.getElementById('limit_mode_facility')?.checked ? 'facility' : 'standalone';
+                toggleLimitMode(mode);
+            }
+        }
+
         function toggleLimitMode(mode) {
+            const type = document.getElementById('credit_account_type')?.value || 'credit_card';
             const standaloneBox = document.getElementById('standalone_limit_container');
             const facilityBox = document.getElementById('facility_limit_container');
             const limitInput = document.getElementById('credit_account_limit');
@@ -1428,11 +1489,15 @@
                 standaloneBox.classList.add('hidden');
                 facilityBox.classList.remove('hidden');
                 limitInput.removeAttribute('required');
-                facilitySelect.setAttribute('required', 'required');
+                if (type !== 'loan') {
+                    facilitySelect.setAttribute('required', 'required');
+                }
             } else {
                 facilityBox.classList.add('hidden');
                 standaloneBox.classList.remove('hidden');
-                limitInput.setAttribute('required', 'required');
+                if (type !== 'loan') {
+                    limitInput.setAttribute('required', 'required');
+                }
                 facilitySelect.removeAttribute('required');
                 facilitySelect.value = '';
                 document.getElementById('credit_account_sub_limit').value = '';
@@ -1447,6 +1512,7 @@
             document.getElementById('credit_account_type').value = 'credit_card';
             document.getElementById('limit_mode_standalone').checked = true;
             toggleLimitMode('standalone');
+            toggleCreditAccountTypeFields('credit_card');
             document.getElementById('credit_account_limit').value = '';
             document.getElementById('credit_account_facility_id').value = '';
             document.getElementById('credit_account_sub_limit').value = '';
@@ -1490,6 +1556,7 @@
             document.getElementById('credit_account_temporary_limit_expires_at').value = account.temporary_limit_expires_at
                 ? String(account.temporary_limit_expires_at).substring(0, 10)
                 : '';
+            toggleCreditAccountTypeFields(account.type);
             document.getElementById('credit_account_billing_cycle').value = account.billing_cycle_day || '';
             document.getElementById('credit_account_due_day').value = account.due_day || '';
             document.getElementById('credit_account_late_interest_type').value = account.late_interest_type || 'none';

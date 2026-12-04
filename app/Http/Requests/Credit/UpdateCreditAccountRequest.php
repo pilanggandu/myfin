@@ -4,6 +4,7 @@ namespace App\Http\Requests\Credit;
 
 use App\Http\Requests\Concerns\NormalizesMonetaryInputs;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdateCreditAccountRequest extends FormRequest
 {
@@ -47,11 +48,18 @@ class UpdateCreditAccountRequest extends FormRequest
 
     public function rules(): array
     {
+        $type = (string) $this->input('type', 'credit_card');
+
         return [
             'name' => ['required', 'string', 'max:255'],
             'type' => ['required', 'in:credit_card,paylater,loan'],
             'credit_facility_id' => ['nullable', 'integer'],
-            'credit_limit' => ['nullable', 'numeric', 'min:0', 'required_without:credit_facility_id'],
+            'credit_limit' => [
+                'nullable',
+                'numeric',
+                'min:0',
+                Rule::requiredIf(fn (): bool => $type !== 'loan' && empty($this->input('credit_facility_id'))),
+            ],
             'sub_limit' => ['nullable', 'numeric', 'min:0'],
             'temporary_limit' => ['nullable', 'numeric', 'min:0'],
             'temporary_limit_expires_at' => ['nullable', 'date'],

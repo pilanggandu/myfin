@@ -219,7 +219,7 @@ class Account extends Model
 
     public function availableLimit(): ?float
     {
-        if ($this->isLiability() && $this->creditAccount) {
+        if ($this->isCreditSpendAccount() && $this->creditAccount) {
             return $this->creditAccount->availableLimit();
         }
 

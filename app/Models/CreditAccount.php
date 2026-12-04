@@ -60,7 +60,17 @@ class CreditAccount extends Model
 
     public function isSharedFacility(): bool
     {
-        return $this->credit_facility_id !== null;
+        return ! $this->isLoan() && $this->credit_facility_id !== null;
+    }
+
+    public function isLoan(): bool
+    {
+        return $this->type === 'loan';
+    }
+
+    public function isRevolving(): bool
+    {
+        return in_array($this->type, ['credit_card', 'paylater'], true);
     }
 
     public function hasActiveTemporaryLimit(?Carbon $asOf = null): bool
@@ -94,6 +104,10 @@ class CreditAccount extends Model
 
     public function permanentLimit(): float
     {
+        if ($this->isLoan()) {
+            return 0.0;
+        }
+
         if ($this->isSharedFacility() && $this->creditFacility) {
             if ($this->sub_limit !== null && $this->sub_limit > 0) {
                 return (float) $this->sub_limit;
@@ -107,6 +121,10 @@ class CreditAccount extends Model
 
     public function effectiveLimit(): float
     {
+        if ($this->isLoan()) {
+            return 0.0;
+        }
+
         if ($this->isSharedFacility() && $this->creditFacility) {
             if ($this->sub_limit !== null && $this->sub_limit > 0) {
                 return round((float) $this->sub_limit + $this->activeTemporaryLimit(), 2);
@@ -248,6 +266,10 @@ class CreditAccount extends Model
 
     public function availableLimit(): float
     {
+        if ($this->isLoan()) {
+            return 0.0;
+        }
+
         if ($this->isSharedFacility() && $this->creditFacility) {
             $facilityAvailable = $this->creditFacility->availableLimit();
             if ($this->sub_limit !== null && $this->sub_limit > 0) {
@@ -268,6 +290,35 @@ class CreditAccount extends Model
         return max(0.0, round($available, 2));
     }
 
+    /**
+     * Ringkasan pokok pinjaman (total pokok, sudah dibayar, dan persentase pelunasan).
+     *
+     * @return array{total_borrowed: float, paid_principal: float, remaining_principal: float, progress_percentage: float}
+     */
+    public function loanProgressSummary(): array
+    {
+        $installments = Installment::query()
+            ->active()
+            ->whereHas('installmentPlan', fn ($q) => $q->where('credit_account_id', $this->id))
+            ->get(['principal_amount', 'status']);
+
+        $planBorrowed = round((float) $installments->sum('principal_amount'), 2);
+        $paidPrincipal = round((float) $installments->where('status', 'paid')->sum('principal_amount'), 2);
+        $remainingPrincipal = $this->currentLiability();
+        $totalBorrowed = max($planBorrowed, $remainingPrincipal);
+
+        $progressPct = $totalBorrowed > 0
+            ? min(100.0, round(($paidPrincipal / $totalBorrowed) * 100, 1))
+            : ($remainingPrincipal <= 0 ? 100.0 : 0.0);
+
+        return [
+            'total_borrowed' => $totalBorrowed,
+            'paid_principal' => $paidPrincipal,
+            'remaining_principal' => $remainingPrincipal,
+            'progress_percentage' => $progressPct,
+        ];
+    }
+
     public function totalPayableLiability(): float
     {
         return round($this->currentLiability() + $this->installmentInterestAndFeeLiability(), 2);
@@ -275,6 +326,10 @@ class CreditAccount extends Model
 
     public function utilizationRate(): float
     {
+        if ($this->isLoan()) {
+            return 0.0;
+        }
+
         if ($this->isSharedFacility() && $this->creditFacility) {
             if ($this->sub_limit !== null && $this->sub_limit > 0) {
                 $subCap = (float) $this->sub_limit + $this->activeTemporaryLimit();

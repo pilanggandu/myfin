@@ -70,8 +70,10 @@
                                             @foreach ($accounts as $acc)
                                                 <option 
                                                     value="{{ $acc->id }}" 
+                                                    data-is-loan="0"
                                                     data-available="{{ $acc->availableLimit() }}"
                                                     data-limit="{{ $acc->effectiveLimit() }}"
+                                                    data-liability="{{ $acc->currentLiability() }}"
                                                     data-facility="{{ $facilityName }}"
                                                     data-sub-limit="{{ $acc->sub_limit ?? '' }}"
                                                     data-billing-day="{{ $acc->billing_cycle_day ?? '' }}"
@@ -89,15 +91,21 @@
                                         @foreach ($accounts as $acc)
                                             <option 
                                                 value="{{ $acc->id }}" 
+                                                data-is-loan="{{ $acc->isLoan() ? '1' : '0' }}"
                                                 data-available="{{ $acc->availableLimit() }}"
                                                 data-limit="{{ $acc->effectiveLimit() }}"
+                                                data-liability="{{ $acc->currentLiability() }}"
                                                 data-facility=""
                                                 data-sub-limit=""
                                                 data-billing-day="{{ $acc->billing_cycle_day ?? '' }}"
                                                 data-due-day="{{ $acc->due_day ?? '' }}"
                                                 {{ (old('credit_account_id', request('credit_account_id')) == $acc->id) ? 'selected' : '' }}
                                             >
-                                                {{ $acc->name }} (Sisa Limit: {{ $acc->formatted_available_limit }})
+                                                @if ($acc->isLoan())
+                                                    {{ $acc->name }} (Pinjaman • Sisa Hutang: {{ $acc->formatted_liability }})
+                                                @else
+                                                    {{ $acc->name }} (Sisa Limit: {{ $acc->formatted_available_limit }})
+                                                @endif
                                             </option>
                                         @endforeach
                                         @if ($groupedFacilities->count() > 1)
@@ -526,18 +534,22 @@
                 return;
             }
 
-            const available = parseInt(selected.getAttribute('data-available') || '0', 10);
+            const isLoan = selected.getAttribute('data-is-loan') === '1';
+            const available = parseFloat(selected.getAttribute('data-available') || '0');
+            const liability = parseFloat(selected.getAttribute('data-liability') || '0');
             const facility = selected.getAttribute('data-facility');
             const subLimit = selected.getAttribute('data-sub-limit');
             const billingDay = selected.getAttribute('data-billing-day');
             const dueDay = selected.getAttribute('data-due-day');
 
-            let hintText = 'Sisa limit tersedia: Rp ' + available.toLocaleString('id-ID');
-            if (facility) {
+            let hintText = isLoan
+                ? 'Akun pinjaman tanpa batas limit • Sisa kewajiban: Rp ' + liability.toLocaleString('id-ID')
+                : 'Sisa limit tersedia: Rp ' + available.toLocaleString('id-ID');
+            if (!isLoan && facility) {
                 hintText += ' (Limit Bersama: ' + facility + ')';
             }
-            if (subLimit && parseInt(subLimit, 10) > 0) {
-                hintText += ' • Sub-limit kartu: Rp ' + parseInt(subLimit, 10).toLocaleString('id-ID');
+            if (!isLoan && subLimit && parseFloat(subLimit) > 0) {
+                hintText += ' • Sub-limit kartu: Rp ' + parseFloat(subLimit).toLocaleString('id-ID');
             }
             if (billingDay || dueDay) {
                 hintText += ' • Siklus: Cetak tgl ' + (billingDay || '-') + ', Jatuh tempo tgl ' + (dueDay || '-');
@@ -555,14 +567,14 @@
             const warning = document.getElementById('amountLimitWarning');
             const btn = document.getElementById('btnSubmitPurchase');
 
-            if (!selected || !selected.value) {
+            if (!selected || !selected.value || selected.getAttribute('data-is-loan') === '1') {
                 warning.classList.add('hidden');
                 btn.disabled = false;
                 return;
             }
 
-            const available = parseInt(selected.getAttribute('data-available') || '0', 10);
-            const total = parseInt(document.getElementById('total_amount').value || '0', 10);
+            const available = parseFloat(selected.getAttribute('data-available') || '0');
+            const total = parseFloat(document.getElementById('total_amount').value || '0');
 
             if (total > available) {
                 warning.classList.remove('hidden');
