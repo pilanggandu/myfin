@@ -98,20 +98,54 @@ html, body {
 }
 
 #amountDisplay,
+#amountDisplay:hover,
+#amountDisplay:active,
 #amountDisplay:focus,
 #amountDisplay:focus-visible,
 #openingBalanceDisplay,
+#openingBalanceDisplay:hover,
+#openingBalanceDisplay:active,
 #openingBalanceDisplay:focus,
 #openingBalanceDisplay:focus-visible,
 #quickModalAmountDisplay,
+#quickModalAmountDisplay:hover,
+#quickModalAmountDisplay:active,
 #quickModalAmountDisplay:focus,
 #quickModalAmountDisplay:focus-visible,
 .borderless-amount-input,
+.borderless-amount-input:hover,
+.borderless-amount-input:active,
 .borderless-amount-input:focus,
-.borderless-amount-input:focus-visible {
-  outline: none !important;
+.borderless-amount-input:focus-visible,
+.nominal-input-row,
+.nominal-input-row:hover,
+.nominal-input-row:focus,
+.nominal-input-row:focus-visible,
+.nominal-input-row:focus-within {
+  outline: 0 !important;
+  outline-style: none !important;
+  outline-width: 0 !important;
+  outline-color: transparent !important;
+  outline-offset: 0 !important;
   box-shadow: none !important;
-  border: none !important;
+  -webkit-box-shadow: none !important;
+  border: 0 !important;
+  border-color: transparent !important;
+  --tw-ring-shadow: 0 0 #0000 !important;
+}
+
+.nominal-hero-box,
+.nominal-hero-box:hover,
+.nominal-hero-box:focus,
+.nominal-hero-box:focus-visible,
+.nominal-hero-box:focus-within {
+  outline: 0 !important;
+  outline-style: none !important;
+  outline-width: 0 !important;
+  outline-color: transparent !important;
+  box-shadow: none !important;
+  -webkit-box-shadow: none !important;
+  border-color: var(--color-line) !important;
 }
 
 div:has(> .borderless-amount-input:focus-visible),
@@ -913,12 +947,12 @@ input[type="datetime-local"].field-input::-webkit-calendar-picker-indicator:hove
   }
 }
 
-:where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+:where(button, a, input, select, textarea, summary, [tabindex]):not(.borderless-amount-input):not(#amountDisplay):not(#openingBalanceDisplay):not(#quickModalAmountDisplay):focus-visible {
   outline: 2px solid var(--color-forest);
   outline-offset: 2px;
 }
 
-.dark :where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+.dark :where(button, a, input, select, textarea, summary, [tabindex]):not(.borderless-amount-input):not(#amountDisplay):not(#openingBalanceDisplay):not(#quickModalAmountDisplay):focus-visible {
   outline-color: #60A5FA;
 }
 

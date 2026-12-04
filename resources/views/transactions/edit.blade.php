@@ -81,8 +81,8 @@
                         </span>
                     </div>
 
-                    <div class="p-4 sm:p-5 rounded-xl bg-sidebar/70 border border-line">
-                        <div class="flex items-baseline justify-between gap-3">
+                    <div class="p-4 sm:p-5 rounded-xl bg-sidebar/70 border border-line nominal-hero-box" style="outline: none !important; box-shadow: none !important;">
+                        <div class="flex items-baseline justify-between gap-3 nominal-input-row" style="outline: none !important; border: 0 !important; box-shadow: none !important;">
                             <span class="font-serif text-2xl sm:text-3xl text-muted font-normal select-none flex-shrink-0">Rp</span>
                             <input 
                                 type="hidden" 
