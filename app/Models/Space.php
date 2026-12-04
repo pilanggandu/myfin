@@ -307,7 +307,8 @@ class Space extends Model
         $standaloneLimit = (float) $this->creditAccounts()
             ->whereNull('archived_at')
             ->whereNull('credit_facility_id')
-            ->sum('credit_limit');
+            ->get()
+            ->sum(fn (CreditAccount $account): float => $account->effectiveLimit());
 
         $facilitiesLimit = (float) $this->creditFacilities()->sum('total_limit');
 

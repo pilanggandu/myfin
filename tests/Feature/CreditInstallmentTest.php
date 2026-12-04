@@ -1204,4 +1204,151 @@ class CreditInstallmentTest extends TestCase
 
         $response->assertSessionHasErrors('due_date');
     }
+
+    public function test_temporary_limit_adds_to_available_limit_and_expires_automatically(): void
+    {
+        $futureExpiry = now()->addDays(14)->toDateString();
+
+        $updateResponse = $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->put(route('credit.accounts.update', $this->creditCard), [
+                'name' => 'PayLater GoPay',
+                'type' => 'paylater',
+                'credit_limit' => 6090000,
+                'temporary_limit' => 250000,
+                'temporary_limit_expires_at' => $futureExpiry,
+            ]);
+
+        $updateResponse->assertRedirect();
+
+        $this->creditCard->refresh();
+        $this->assertTrue($this->creditCard->hasActiveTemporaryLimit());
+        $this->assertEquals(6090000.0, $this->creditCard->permanentLimit());
+        $this->assertEquals(250000.0, $this->creditCard->activeTemporaryLimit());
+        $this->assertEquals(6340000.0, $this->creditCard->effectiveLimit());
+        $this->assertEquals(6340000.0, $this->creditCard->availableLimit());
+        $this->assertEquals(6340000.0, $this->space->fresh()->totalCreditLimit());
+
+        $this->creditService->recordCreditPurchase($this->space, $this->user, [
+            'credit_account_id' => $this->creditCard->id,
+            'category_id' => $this->category->id,
+            'name' => 'Belanja PayLater',
+            'total_amount' => 70478,
+            'tenor' => 1,
+            'start_date' => now()->toDateString(),
+        ]);
+
+        $this->creditCard->refresh();
+        $this->assertEquals(70478.0, $this->creditCard->currentLiability());
+        $this->assertEquals(6269522.0, $this->creditCard->availableLimit());
+
+        $indexResponse = $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->get(route('credit.index'));
+        $indexResponse->assertOk();
+        $indexResponse->assertSee('Limit Permanen:');
+        $indexResponse->assertSee('Temp. Limit');
+        $indexResponse->assertSee('Rp 6.269.522');
+
+        // Setelah melewati tanggal kedaluwarsa, temporary limit otomatis tidak dihitung lagi
+        $this->creditCard->update([
+            'temporary_limit_expires_at' => now()->subDay()->toDateString(),
+        ]);
+        $this->creditCard->refresh();
+
+        $this->assertFalse($this->creditCard->hasActiveTemporaryLimit());
+        $this->assertTrue($this->creditCard->isTemporaryLimitExpired());
+        $this->assertEquals(6090000.0, $this->creditCard->effectiveLimit());
+        $this->assertEquals(6019522.0, $this->creditCard->availableLimit());
+        $this->assertEquals(6090000.0, $this->space->fresh()->totalCreditLimit());
+    }
+
+    public function test_user_can_update_pending_installment_principal_interest_and_fee_and_sync_credit_limit(): void
+    {
+        $this->creditCard->update(['credit_limit' => 6090000]);
+
+        $plan = $this->creditService->recordCreditPurchase($this->space, $this->user, [
+            'credit_account_id' => $this->creditCard->id,
+            'category_id' => $this->category->id,
+            'name' => 'Belanja GoPay Later',
+            'total_amount' => 87420,
+            'tenor' => 1,
+            'interest_rate' => 10.7778,
+            'start_date' => now()->toDateString(),
+        ]);
+
+        $inst1 = $plan->installments()->firstOrFail();
+
+        $this->assertEquals(87420.0, $this->creditCard->fresh()->currentLiability());
+        $this->assertEquals(6002580.0, $this->creditCard->fresh()->availableLimit());
+
+        $showResponse = $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->get(route('credit.plans.show', $plan));
+        $showResponse->assertOk();
+        $showResponse->assertSee('Ubah Nominal');
+        $showResponse->assertSee('id="editInstallmentAmountsModal"', false);
+
+        // Turunkan pokok cicilan dari 87.420 menjadi 70.478 serta sesuaikan bunga & admin
+        $updateResponse = $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->put(route('credit.installments.updateAmounts', $inst1), [
+                'principal_amount' => '70.478',
+                'interest_amount' => '12.000',
+                'fee_amount' => '1.500',
+                'notes' => 'Disamakan dengan GoPay Later',
+            ]);
+
+        $updateResponse->assertRedirect(route('credit.plans.show', $plan));
+        $updateResponse->assertSessionHas('status', 'Rincian pokok & bunga cicilan ke-1 berhasil diperbarui.');
+
+        $inst1->refresh();
+        $plan->refresh();
+        $this->creditCard->refresh();
+
+        $this->assertEquals(70478.0, (float) $inst1->principal_amount);
+        $this->assertEquals(12000.0, (float) $inst1->interest_amount);
+        $this->assertEquals(1500.0, (float) $inst1->fee_amount);
+        $this->assertEquals(83978.0, (float) $inst1->total_amount);
+        $this->assertEquals(70478.0, (float) $plan->total_amount);
+
+        // Pastikan ledger kewajiban tetap sinkron tanpa menciptakan selisih non-cicilan
+        $this->assertEquals(70478.0, $this->creditCard->currentLiability());
+        $this->assertEquals(0.0, $this->creditCard->nonInstallmentLiability());
+        $this->assertEquals(6019522.0, $this->creditCard->availableLimit());
+
+        $this->assertDatabaseHas('activity_logs', [
+            'space_id' => $this->space->id,
+            'module' => 'credit',
+            'action' => 'updated',
+            'subject_label' => 'Belanja GoPay Later',
+        ]);
+    }
+
+    public function test_cannot_update_amounts_for_paid_installment(): void
+    {
+        $plan = $this->creditService->recordCreditPurchase($this->space, $this->user, [
+            'credit_account_id' => $this->creditCard->id,
+            'category_id' => $this->category->id,
+            'name' => 'Cicilan Sudah Lunas',
+            'total_amount' => 400000,
+            'tenor' => 2,
+            'start_date' => '2026-11-01',
+            'first_due_date' => '2026-12-05',
+        ]);
+
+        $inst1 = $plan->installments()->where('installment_number', 1)->firstOrFail();
+        $this->creditService->markInstallmentPaidWithoutCash($this->space, $this->user, $inst1);
+
+        $response = $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->put(route('credit.installments.updateAmounts', $inst1), [
+                'principal_amount' => 150000,
+                'interest_amount' => 5000,
+                'fee_amount' => 0,
+            ]);
+
+        $response->assertSessionHasErrors('principal_amount');
+        $this->assertEquals(200000.0, (float) $inst1->fresh()->principal_amount);
+    }
 }

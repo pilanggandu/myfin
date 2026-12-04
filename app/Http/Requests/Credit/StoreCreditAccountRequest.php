@@ -16,6 +16,12 @@ class StoreCreditAccountRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        if ($this->has('temporary_limit')) {
+            $this->merge([
+                'temporary_limit' => $this->normalizeMonetaryInput($this->input('temporary_limit')) ?? 0,
+            ]);
+        }
+
         if ($this->has('late_interest_rate')) {
             $this->merge([
                 'late_interest_rate' => $this->normalizeRateInput($this->input('late_interest_rate'), 5),
@@ -31,6 +37,8 @@ class StoreCreditAccountRequest extends FormRequest
             'credit_facility_id' => ['nullable', 'integer'],
             'credit_limit' => ['nullable', 'numeric', 'min:0', 'required_without:credit_facility_id'],
             'sub_limit' => ['nullable', 'numeric', 'min:0'],
+            'temporary_limit' => ['nullable', 'numeric', 'min:0'],
+            'temporary_limit_expires_at' => ['nullable', 'date'],
             'billing_cycle_day' => ['nullable', 'integer', 'between:1,31'],
             'due_day' => ['nullable', 'integer', 'between:1,31'],
             'late_interest_type' => ['nullable', 'string', 'in:none,daily,monthly,fixed_once'],

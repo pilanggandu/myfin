@@ -400,6 +400,20 @@
                                     <span class="text-muted">{{ $account->isSharedFacility() ? ($account->sub_limit ? 'Sub-limit Kartu:' : 'Plafon Bersama:') : 'Batas Limit:' }}</span>
                                     <span class="font-semibold text-charcoal privacy-balance" data-raw-value="{{ $account->formatted_limit }}">{{ $account->formatted_limit }}</span>
                                 </div>
+                                @if ($account->hasActiveTemporaryLimit())
+                                    <div class="flex justify-between items-center text-[11px] text-muted -mt-1 pl-2">
+                                        <span>• Limit Permanen:</span>
+                                        <span class="privacy-balance" data-raw-value="{{ $account->formatted_permanent_limit }}">{{ $account->formatted_permanent_limit }}</span>
+                                    </div>
+                                    <div class="flex justify-between items-center text-[11px] text-emerald-700 dark:text-emerald-400 -mt-1 pl-2">
+                                        <span>• Temp. Limit{{ $account->temporary_limit_expires_at ? ' (s.d. '.$account->temporary_limit_expires_at->format('d M Y').')' : '' }}:</span>
+                                        <span class="font-semibold privacy-balance" data-raw-value="+{{ $account->formatted_temporary_limit }}">+{{ $account->formatted_temporary_limit }}</span>
+                                    </div>
+                                @elseif ($account->isTemporaryLimitExpired())
+                                    <div class="flex justify-between items-center text-[10px] text-muted -mt-1 pl-2">
+                                        <span>• Temp. limit berakhir {{ $account->temporary_limit_expires_at?->format('d M Y') }}</span>
+                                    </div>
+                                @endif
                                 <div class="flex justify-between items-center">
                                     <span class="text-muted">Limit Terpakai:</span>
                                     <span class="font-semibold text-amber-600 dark:text-amber-400 privacy-balance" data-raw-value="{{ $account->formatted_liability }}">{{ $account->formatted_liability }}</span>
@@ -900,6 +914,40 @@
                             <span class="text-[10px] text-muted">Bisa diisi jika ini kartu pendamping yang memiliki plafon maksimal terpisah.</span>
                         </div>
                     </div>
+
+                    <!-- Temporary Limit Opsional -->
+                    <div class="pt-2.5 border-t border-line/60 space-y-2">
+                        <div class="text-xs font-semibold text-charcoal">Temporary Limit / Limit Sementara <span class="text-muted font-normal">(Opsional)</span></div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="credit_account_temporary_limit" class="block text-[11px] font-semibold text-charcoal mb-1">
+                                    Nominal Tambahan Limit (Rp)
+                                </label>
+                                <input 
+                                    type="number" 
+                                    name="temporary_limit" 
+                                    id="credit_account_temporary_limit" 
+                                    min="0"
+                                    step="any"
+                                    placeholder="0"
+                                    class="w-full px-3 py-2 text-xs border border-line rounded-lg bg-panel text-charcoal focus:outline-none focus:ring-1 focus:ring-forest font-mono"
+                                    onfocus="this.select()"
+                                >
+                            </div>
+                            <div>
+                                <label for="credit_account_temporary_limit_expires_at" class="block text-[11px] font-semibold text-charcoal mb-1">
+                                    Berlaku Hingga Tanggal
+                                </label>
+                                <input 
+                                    type="date" 
+                                    name="temporary_limit_expires_at" 
+                                    id="credit_account_temporary_limit_expires_at" 
+                                    class="w-full px-3 py-2 text-xs border border-line rounded-lg bg-panel text-charcoal focus:outline-none focus:ring-1 focus:ring-forest cursor-pointer"
+                                >
+                            </div>
+                        </div>
+                        <span class="text-[10px] text-muted block">Limit sementara otomatis ditambahkan ke Batas Limit selama belum melewati tanggal berakhir.</span>
+                    </div>
                 </div>
 
                 <div class="p-3.5 rounded-xl border border-line bg-cream/30 space-y-2.5">
@@ -1396,6 +1444,8 @@
             document.getElementById('credit_account_limit').value = '';
             document.getElementById('credit_account_facility_id').value = '';
             document.getElementById('credit_account_sub_limit').value = '';
+            document.getElementById('credit_account_temporary_limit').value = '';
+            document.getElementById('credit_account_temporary_limit_expires_at').value = '';
             document.getElementById('credit_account_billing_cycle').value = '';
             document.getElementById('credit_account_due_day').value = '';
             document.getElementById('credit_account_late_interest_type').value = 'none';
@@ -1428,6 +1478,12 @@
                 document.getElementById('credit_account_sub_limit').value = '';
             }
 
+            document.getElementById('credit_account_temporary_limit').value = Number(account.temporary_limit || 0) > 0
+                ? account.temporary_limit
+                : '';
+            document.getElementById('credit_account_temporary_limit_expires_at').value = account.temporary_limit_expires_at
+                ? String(account.temporary_limit_expires_at).substring(0, 10)
+                : '';
             document.getElementById('credit_account_billing_cycle').value = account.billing_cycle_day || '';
             document.getElementById('credit_account_due_day').value = account.due_day || '';
             document.getElementById('credit_account_late_interest_type').value = account.late_interest_type || 'none';

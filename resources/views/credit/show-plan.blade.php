@@ -309,6 +309,9 @@
                             <button type="button" onclick="openMarkPaidModal({{ json_encode($inst) }})" class="min-h-[44px] px-3 py-2 border border-line text-muted hover:text-charcoal bg-panel rounded-lg text-xs font-semibold hover:bg-cream transition cursor-pointer inline-flex items-center justify-center">
                                 Tanpa Kas
                             </button>
+                            <button type="button" onclick="openEditInstallmentAmountsModal({{ json_encode($inst) }})" class="min-h-[44px] px-3 py-2 border border-line text-muted hover:text-forest bg-panel rounded-lg text-xs font-semibold hover:bg-cream transition cursor-pointer inline-flex items-center justify-center">
+                                Ubah Nominal
+                            </button>
                             <button type="button" onclick="openNoteModal({{ json_encode($inst) }})" class="min-h-[44px] px-3 py-2 border border-line text-muted hover:text-charcoal bg-panel rounded-lg text-xs font-semibold hover:bg-cream transition cursor-pointer inline-flex items-center justify-center">
                                 ± Nota
                             </button>
@@ -473,6 +476,14 @@
                                             title="Tandai cicilan ini lunas di masa lampau tanpa memotong kas/bank"
                                         >
                                             <span>Tanpa Kas</span>
+                                        </button>
+                                        <button 
+                                            type="button" 
+                                            onclick="openEditInstallmentAmountsModal({{ json_encode($inst) }})" 
+                                            class="min-h-[44px] lg:min-h-[36px] inline-flex items-center justify-center px-2.5 py-1.5 border border-line text-muted hover:text-forest bg-panel rounded-lg text-xs font-semibold hover:bg-cream transition cursor-pointer shadow-xs whitespace-nowrap"
+                                            title="Ubah rincian pokok, bunga, dan biaya admin cicilan ini"
+                                        >
+                                            <span>Ubah Nominal</span>
                                         </button>
                                         <button 
                                             type="button" 
@@ -1216,6 +1227,108 @@
         </div>
     </div>
 
+    <!-- Modal Edit Nominal Pokok, Bunga & Admin Satu Cicilan -->
+    <div id="editInstallmentAmountsModal" onclick="if (event.target === this) closeEditInstallmentAmountsModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60 backdrop-blur-xs">
+        <div class="panel-card bg-panel w-full max-w-md rounded-2xl border border-line shadow-2xl p-4 sm:p-6 relative my-3 sm:my-0 max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto">
+            <div class="flex items-center justify-between gap-2 pb-3 border-b border-line mb-4">
+                <div class="min-w-0">
+                    <h3 id="editInstAmountsTitle" class="font-serif text-lg text-charcoal font-medium">Ubah Nominal Cicilan</h3>
+                    <p class="text-xs text-muted truncate">{{ $plan->name }}</p>
+                </div>
+                <button type="button" onclick="closeEditInstallmentAmountsModal()" class="w-11 h-11 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-muted hover:text-charcoal hover:bg-cream cursor-pointer shrink-0" aria-label="Tutup modal">✕</button>
+            </div>
+
+            <form id="editInstallmentAmountsForm" method="POST" action="" class="space-y-4">
+                @csrf
+                @method('PUT')
+
+                <div>
+                    <label for="edit_inst_principal" class="block text-xs font-semibold text-charcoal mb-1">
+                        Nominal Pokok Cicilan (Rp) <span class="text-red">*</span>
+                    </label>
+                    <input 
+                        type="number" 
+                        name="principal_amount" 
+                        id="edit_inst_principal" 
+                        required 
+                        min="0"
+                        step="any"
+                        oninput="recalculateEditInstallmentTotal()"
+                        onfocus="this.select()"
+                        class="w-full px-3 py-2 text-xs border border-line rounded-lg bg-panel text-charcoal font-mono font-bold focus:outline-none focus:ring-1 focus:ring-forest"
+                    >
+                    <span class="text-[10px] text-muted block mt-0.5">Mengubah pokok otomatis menyinkronkan Limit Terpakai & Limit Tersedia kartu.</span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="edit_inst_interest" class="block text-xs font-semibold text-charcoal mb-1">
+                            Bunga Cicilan (Rp) <span class="text-red">*</span>
+                        </label>
+                        <input 
+                            type="number" 
+                            name="interest_amount" 
+                            id="edit_inst_interest" 
+                            required 
+                            min="0"
+                            step="any"
+                            oninput="recalculateEditInstallmentTotal()"
+                            onfocus="this.select()"
+                            class="w-full px-3 py-2 text-xs border border-line rounded-lg bg-panel text-charcoal font-mono focus:outline-none focus:ring-1 focus:ring-forest"
+                        >
+                    </div>
+                    <div>
+                        <label for="edit_inst_fee" class="block text-xs font-semibold text-charcoal mb-1">
+                            Biaya Admin (Rp)
+                        </label>
+                        <input 
+                            type="number" 
+                            name="fee_amount" 
+                            id="edit_inst_fee" 
+                            min="0"
+                            step="any"
+                            oninput="recalculateEditInstallmentTotal()"
+                            onfocus="this.select()"
+                            class="w-full px-3 py-2 text-xs border border-line rounded-lg bg-panel text-charcoal font-mono focus:outline-none focus:ring-1 focus:ring-forest"
+                        >
+                    </div>
+                </div>
+
+                <div class="p-3 rounded-xl border border-line bg-cream/30 flex items-center justify-between text-xs">
+                    <span class="text-muted font-medium">Total Tagihan Cicilan Baru:</span>
+                    <span id="edit_inst_total_preview" class="font-mono font-bold text-sm text-forest">Rp 0</span>
+                </div>
+
+                <div>
+                    <label for="edit_inst_notes" class="block text-xs font-semibold text-charcoal mb-1">
+                        Catatan Penyesuaian (Opsional)
+                    </label>
+                    <input 
+                        type="text" 
+                        name="notes" 
+                        id="edit_inst_notes" 
+                        maxlength="255"
+                        placeholder="Contoh: Disamakan dengan rincian GoPay Later"
+                        class="w-full px-3 py-2 text-xs border border-line rounded-lg bg-panel text-charcoal focus:outline-none focus:ring-1 focus:ring-forest"
+                    >
+                </div>
+
+                <div class="pt-3 border-t border-line flex flex-col-reverse sm:flex-row items-center justify-end gap-2">
+                    <button type="button" onclick="closeEditInstallmentAmountsModal()" class="w-full sm:w-auto min-h-[44px] px-4 py-2 border border-line rounded-lg text-xs font-semibold text-muted hover:text-charcoal hover:bg-cream transition cursor-pointer">
+                        Batal
+                    </button>
+                    <button 
+                        type="submit" 
+                        id="btnSaveInstallmentAmounts"
+                        class="w-full sm:w-auto min-h-[44px] px-5 py-2 border border-forest/30 bg-forest text-white rounded-lg text-xs font-bold hover:bg-forest-hover transition cursor-pointer flex items-center justify-center gap-2 shadow-xs"
+                    >
+                        <span>Simpan Perubahan Nominal</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     @include('partials._late-interest-js')
     @php
         $planPendingJson = $plan->pendingInstallments
@@ -1583,6 +1696,37 @@
             document.getElementById('editSingleDueDateModal').classList.add('hidden');
         }
 
+        function openEditInstallmentAmountsModal(installment) {
+            document.getElementById('editInstAmountsTitle').textContent = 'Ubah Nominal Cicilan #' + installment.installment_number;
+            document.getElementById('editInstallmentAmountsForm').action = "/credit/installments/" + installment.id + "/amounts";
+            document.getElementById('edit_inst_principal').value = Number(installment.principal_amount || 0);
+            document.getElementById('edit_inst_interest').value = Number(installment.interest_amount || 0);
+            document.getElementById('edit_inst_fee').value = Number(installment.fee_amount || 0);
+            document.getElementById('edit_inst_notes').value = '';
+            recalculateEditInstallmentTotal();
+            document.getElementById('editInstallmentAmountsModal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('edit_inst_principal').focus(), 50);
+        }
+
+        function closeEditInstallmentAmountsModal() {
+            document.getElementById('editInstallmentAmountsModal').classList.add('hidden');
+        }
+
+        function recalculateEditInstallmentTotal() {
+            const p = Number(document.getElementById('edit_inst_principal')?.value || 0);
+            const i = Number(document.getElementById('edit_inst_interest')?.value || 0);
+            const f = Number(document.getElementById('edit_inst_fee')?.value || 0);
+            const total = Math.max(0, p + i + f);
+            const preview = document.getElementById('edit_inst_total_preview');
+            if (preview) {
+                const hasDecimals = Math.abs(total % 1) > 0.001;
+                preview.textContent = 'Rp ' + total.toLocaleString('id-ID', {
+                    minimumFractionDigits: hasDecimals ? 2 : 0,
+                    maximumFractionDigits: 2,
+                });
+            }
+        }
+
         document.addEventListener('keydown', function(e) {
             if (e.key === 'Escape') {
                 if (!document.getElementById('paymentModal').classList.contains('hidden')) {
@@ -1602,6 +1746,9 @@
                 }
                 if (!document.getElementById('editSingleDueDateModal').classList.contains('hidden')) {
                     closeEditSingleDueDateModal();
+                }
+                if (!document.getElementById('editInstallmentAmountsModal').classList.contains('hidden')) {
+                    closeEditInstallmentAmountsModal();
                 }
             }
         });

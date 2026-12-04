@@ -227,6 +227,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/credit/plans/{plan}', [InstallmentController::class, 'show'])->name('credit.plans.show');
     Route::put('/credit/plans/{plan}/dates', [InstallmentController::class, 'updateDates'])->name('credit.plans.updateDates');
     Route::put('/credit/installments/{installment}/due-date', [InstallmentController::class, 'updateDueDate'])->name('credit.installments.updateDueDate');
+    Route::put('/credit/installments/{installment}/amounts', [InstallmentController::class, 'updateAmounts'])->name('credit.installments.updateAmounts');
     Route::post('/credit/installments/{installment}/pay', [InstallmentController::class, 'pay'])->name('credit.installments.pay');
     Route::post('/credit/installments/{installment}/mark-paid', [InstallmentController::class, 'markPaidWithoutCash'])->name('credit.installments.markPaidWithoutCash');
     Route::post('/credit/installments/{installment}/reset-to-pending', [InstallmentController::class, 'resetToPending'])->name('credit.installments.resetToPending');

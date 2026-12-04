@@ -145,6 +145,10 @@ class CreditService
                 : 'none';
             $lateRate = $lateType === 'none' ? 0.0 : max(0.0, round((float) ($data['late_interest_rate'] ?? 0), 5));
             $lateGrace = $lateType === 'none' ? 0 : max(0, (int) ($data['late_grace_days'] ?? 0));
+            $tempLimit = max(0.0, round((float) ($data['temporary_limit'] ?? 0), 2));
+            $tempExpiresAt = ($tempLimit > 0 && ! empty($data['temporary_limit_expires_at']))
+                ? Carbon::parse($data['temporary_limit_expires_at'])->toDateString()
+                : null;
 
             $creditAccount = CreditAccount::create([
                 'space_id' => $space->id,
@@ -154,6 +158,8 @@ class CreditService
                 'type' => $data['type'] ?? 'credit_card',
                 'credit_limit' => (float) ($data['credit_limit'] ?? 0),
                 'sub_limit' => $subLimit,
+                'temporary_limit' => $tempLimit,
+                'temporary_limit_expires_at' => $tempExpiresAt,
                 'billing_cycle_day' => ! empty($data['billing_cycle_day']) ? (int) $data['billing_cycle_day'] : null,
                 'due_day' => ! empty($data['due_day']) ? (int) $data['due_day'] : null,
                 'late_interest_type' => $lateType,
@@ -173,6 +179,8 @@ class CreditService
                     'credit_limit' => $creditAccount->credit_limit,
                     'credit_facility_id' => $creditAccount->credit_facility_id,
                     'sub_limit' => $creditAccount->sub_limit,
+                    'temporary_limit' => $creditAccount->temporary_limit,
+                    'temporary_limit_expires_at' => $creditAccount->temporary_limit_expires_at?->toDateString(),
                 ],
             );
 
@@ -206,6 +214,8 @@ class CreditService
                 'credit_limit' => $creditAccount->credit_limit,
                 'credit_facility_id' => $creditAccount->credit_facility_id,
                 'sub_limit' => $creditAccount->sub_limit,
+                'temporary_limit' => (float) ($creditAccount->temporary_limit ?? 0),
+                'temporary_limit_expires_at' => $creditAccount->temporary_limit_expires_at?->toDateString(),
                 'billing_cycle_day' => $creditAccount->billing_cycle_day,
                 'due_day' => $creditAccount->due_day,
                 'late_interest_type' => $creditAccount->late_interest_type ?? 'none',
@@ -222,6 +232,14 @@ class CreditService
             $lateGrace = $lateType === 'none'
                 ? 0
                 : (array_key_exists('late_grace_days', $data) ? max(0, (int) ($data['late_grace_days'] ?? 0)) : (int) ($creditAccount->late_grace_days ?? 0));
+            $tempLimit = array_key_exists('temporary_limit', $data)
+                ? max(0.0, round((float) ($data['temporary_limit'] ?? 0), 2))
+                : (float) ($creditAccount->temporary_limit ?? 0);
+            $tempExpiresAt = $tempLimit > 0
+                ? (array_key_exists('temporary_limit_expires_at', $data)
+                    ? (! empty($data['temporary_limit_expires_at']) ? Carbon::parse($data['temporary_limit_expires_at'])->toDateString() : null)
+                    : $creditAccount->temporary_limit_expires_at?->toDateString())
+                : null;
 
             $creditAccount->update([
                 'name' => $data['name'],
@@ -229,6 +247,8 @@ class CreditService
                 'credit_facility_id' => $creditFacilityId,
                 'credit_limit' => (float) ($data['credit_limit'] ?? 0),
                 'sub_limit' => $subLimit,
+                'temporary_limit' => $tempLimit,
+                'temporary_limit_expires_at' => $tempExpiresAt,
                 'billing_cycle_day' => ! empty($data['billing_cycle_day']) ? (int) $data['billing_cycle_day'] : null,
                 'due_day' => ! empty($data['due_day']) ? (int) $data['due_day'] : null,
                 'late_interest_type' => $lateType,
@@ -249,6 +269,8 @@ class CreditService
                 'credit_limit' => $creditAccount->credit_limit,
                 'credit_facility_id' => $creditAccount->credit_facility_id,
                 'sub_limit' => $creditAccount->sub_limit,
+                'temporary_limit' => (float) ($creditAccount->temporary_limit ?? 0),
+                'temporary_limit_expires_at' => $creditAccount->temporary_limit_expires_at?->toDateString(),
                 'billing_cycle_day' => $creditAccount->billing_cycle_day,
                 'due_day' => $creditAccount->due_day,
                 'late_interest_type' => $creditAccount->late_interest_type,
@@ -260,6 +282,8 @@ class CreditService
                 'credit_limit' => 'Limit Kredit',
                 'credit_facility_id' => 'Fasilitas Limit Gabungan',
                 'sub_limit' => 'Sub-limit',
+                'temporary_limit' => 'Limit Sementara',
+                'temporary_limit_expires_at' => 'Kedaluwarsa Limit Sementara',
                 'billing_cycle_day' => 'Tanggal Cetak Tagihan',
                 'due_day' => 'Tanggal Jatuh Tempo',
                 'late_interest_type' => 'Tipe Bunga Keterlambatan',
@@ -1601,6 +1625,100 @@ class CreditService
                     'installment_number' => $locked->installment_number,
                     'old_due_date' => $oldDueDate,
                     'new_due_date' => $parsedNewDueDate,
+                ],
+            );
+
+            return $locked;
+        });
+    }
+
+    /**
+     * Perbarui rincian pokok, bunga, dan biaya admin pada satu cicilan pending dan sinkronkan saldo kewajiban kartu.
+     */
+    public function updateInstallmentAmounts(Space $space, User $actor, Installment $installment, array $data): Installment
+    {
+        if ($installment->space_id !== $space->id) {
+            throw ValidationException::withMessages([
+                'installment' => 'Cicilan bukan milik ruang aktif.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($space, $actor, $installment, $data) {
+            $locked = Installment::where('id', $installment->id)->lockForUpdate()->firstOrFail();
+            $lockedPlan = InstallmentPlan::where('id', $locked->installment_plan_id)->lockForUpdate()->firstOrFail();
+
+            if (! $locked->isPending() || ! $lockedPlan->isActive()) {
+                throw ValidationException::withMessages([
+                    'principal_amount' => 'Hanya cicilan yang belum lunas (pending) pada rencana aktif yang nominalnya dapat diubah.',
+                ]);
+            }
+
+            $oldPrincipal = round((float) $locked->principal_amount, 2);
+            $oldInterest = round((float) $locked->interest_amount, 2);
+            $oldFee = round((float) $locked->fee_amount, 2);
+
+            $newPrincipal = round(max(0.0, (float) ($data['principal_amount'] ?? $oldPrincipal)), 2);
+            $newInterest = round(max(0.0, (float) ($data['interest_amount'] ?? $oldInterest)), 2);
+            $newFee = round(max(0.0, (float) ($data['fee_amount'] ?? $oldFee)), 2);
+            $newTotal = round($newPrincipal + $newInterest + $newFee, 2);
+            $principalDelta = round($newPrincipal - $oldPrincipal, 2);
+
+            $locked->update([
+                'principal_amount' => $newPrincipal,
+                'interest_amount' => $newInterest,
+                'fee_amount' => $newFee,
+                'total_amount' => $newTotal,
+            ]);
+
+            $planUpdates = [
+                'total_amount' => round((float) $lockedPlan->installments()->sum('principal_amount'), 2),
+            ];
+            if (Schema::hasColumn('installment_plans', 'admin_fee')) {
+                $planUpdates['admin_fee'] = round((float) $lockedPlan->installments()->sum('fee_amount'), 2);
+            }
+            $lockedPlan->update($planUpdates);
+
+            $creditAccount = $lockedPlan->creditAccount;
+            if (abs($principalDelta) >= 0.01 && $creditAccount && $creditAccount->account_id) {
+                Account::where('id', $creditAccount->account_id)->lockForUpdate()->first();
+                $notes = ! empty($data['notes']) ? ' ('.$data['notes'].')' : '';
+
+                $adjTx = FinancialTransaction::create([
+                    'space_id' => $space->id,
+                    'type' => 'adjustment',
+                    'transaction_date' => now()->toDateString(),
+                    'transaction_time' => now()->format('H:i:s'),
+                    'description' => 'Penyesuaian Pokok Cicilan #'.$locked->installment_number.' - '.$lockedPlan->name.$notes,
+                    'category_id' => null,
+                    'member_id' => $lockedPlan->member_id,
+                    'status' => 'posted',
+                    'created_by' => $actor->id,
+                    'version' => 1,
+                ]);
+
+                $adjTx->entries()->create([
+                    'account_id' => $creditAccount->account_id,
+                    'amount_signed' => -$principalDelta,
+                ]);
+            }
+
+            $this->activityLog->log(
+                module: 'credit',
+                action: 'updated',
+                description: "Menyesuaikan rincian cicilan ke-{$locked->installment_number} \"{$lockedPlan->name}\" (Pokok: ".$this->activityLog->formatCurrency($newPrincipal).', Bunga: '.$this->activityLog->formatCurrency($newInterest).')',
+                space: $space,
+                actor: $actor,
+                subject: $lockedPlan,
+                subjectLabel: $lockedPlan->name,
+                properties: [
+                    'installment_number' => $locked->installment_number,
+                    'old_principal' => $oldPrincipal,
+                    'new_principal' => $newPrincipal,
+                    'old_interest' => $oldInterest,
+                    'new_interest' => $newInterest,
+                    'old_fee' => $oldFee,
+                    'new_fee' => $newFee,
+                    'notes' => $data['notes'] ?? null,
                 ],
             );
 

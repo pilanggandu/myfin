@@ -23,6 +23,8 @@ class CreditAccount extends Model
         'type',
         'credit_limit',
         'sub_limit',
+        'temporary_limit',
+        'temporary_limit_expires_at',
         'billing_cycle_day',
         'due_day',
         'late_interest_type',
@@ -36,6 +38,8 @@ class CreditAccount extends Model
         return [
             'credit_limit' => 'float',
             'sub_limit' => 'float',
+            'temporary_limit' => 'float',
+            'temporary_limit_expires_at' => 'date',
             'billing_cycle_day' => 'integer',
             'due_day' => 'integer',
             'late_interest_rate' => 'float',
@@ -59,7 +63,36 @@ class CreditAccount extends Model
         return $this->credit_facility_id !== null;
     }
 
-    public function effectiveLimit(): float
+    public function hasActiveTemporaryLimit(?Carbon $asOf = null): bool
+    {
+        if ((float) ($this->temporary_limit ?? 0) <= 0) {
+            return false;
+        }
+
+        if ($this->temporary_limit_expires_at === null) {
+            return true;
+        }
+
+        $today = ($asOf ?? $this->space?->now() ?? now())->copy()->startOfDay();
+
+        return ! $this->temporary_limit_expires_at->copy()->startOfDay()->lt($today);
+    }
+
+    public function activeTemporaryLimit(?Carbon $asOf = null): float
+    {
+        return $this->hasActiveTemporaryLimit($asOf) ? round((float) $this->temporary_limit, 2) : 0.0;
+    }
+
+    public function isTemporaryLimitExpired(?Carbon $asOf = null): bool
+    {
+        if ((float) ($this->temporary_limit ?? 0) <= 0 || $this->temporary_limit_expires_at === null) {
+            return false;
+        }
+
+        return ! $this->hasActiveTemporaryLimit($asOf);
+    }
+
+    public function permanentLimit(): float
     {
         if ($this->isSharedFacility() && $this->creditFacility) {
             if ($this->sub_limit !== null && $this->sub_limit > 0) {
@@ -70,6 +103,19 @@ class CreditAccount extends Model
         }
 
         return (float) $this->credit_limit;
+    }
+
+    public function effectiveLimit(): float
+    {
+        if ($this->isSharedFacility() && $this->creditFacility) {
+            if ($this->sub_limit !== null && $this->sub_limit > 0) {
+                return round((float) $this->sub_limit + $this->activeTemporaryLimit(), 2);
+            }
+
+            return (float) $this->creditFacility->total_limit;
+        }
+
+        return round((float) $this->credit_limit + $this->activeTemporaryLimit(), 2);
     }
 
     public function ledgerAccount(): BelongsTo
@@ -205,7 +251,7 @@ class CreditAccount extends Model
         if ($this->isSharedFacility() && $this->creditFacility) {
             $facilityAvailable = $this->creditFacility->availableLimit();
             if ($this->sub_limit !== null && $this->sub_limit > 0) {
-                $subAvailable = max(0.0, (float) $this->sub_limit - $this->currentLiability());
+                $subAvailable = max(0.0, ((float) $this->sub_limit + $this->activeTemporaryLimit()) - $this->currentLiability());
 
                 return min($subAvailable, $facilityAvailable);
             }
@@ -213,7 +259,7 @@ class CreditAccount extends Model
             return $facilityAvailable;
         }
 
-        $available = (float) $this->credit_limit - $this->currentLiability();
+        $available = $this->effectiveLimit() - $this->currentLiability();
 
         return max(0.0, round($available, 2));
     }
@@ -222,17 +268,20 @@ class CreditAccount extends Model
     {
         if ($this->isSharedFacility() && $this->creditFacility) {
             if ($this->sub_limit !== null && $this->sub_limit > 0) {
-                return round(($this->currentLiability() / $this->sub_limit) * 100, 1);
+                $subCap = (float) $this->sub_limit + $this->activeTemporaryLimit();
+
+                return $subCap > 0 ? round(($this->currentLiability() / $subCap) * 100, 1) : 0.0;
             }
 
             return $this->creditFacility->utilizationRate();
         }
 
-        if ($this->credit_limit <= 0) {
+        $limit = $this->effectiveLimit();
+        if ($limit <= 0) {
             return 0.0;
         }
 
-        return round(($this->currentLiability() / $this->credit_limit) * 100, 1);
+        return round(($this->currentLiability() / $limit) * 100, 1);
     }
 
     public function utilizationStatus(): string
@@ -259,6 +308,26 @@ class CreditAccount extends Model
         $decimals = fmod($limit, 1.0) == 0.0 ? 0 : 2;
 
         return 'Rp '.number_format($limit, $decimals, ',', '.');
+    }
+
+    public function getFormattedPermanentLimitAttribute(): string
+    {
+        $limit = $this->permanentLimit();
+        $decimals = fmod($limit, 1.0) == 0.0 ? 0 : 2;
+
+        return 'Rp '.number_format($limit, $decimals, ',', '.');
+    }
+
+    public function getFormattedTemporaryLimitAttribute(): ?string
+    {
+        $temp = $this->activeTemporaryLimit();
+        if ($temp <= 0) {
+            return null;
+        }
+
+        $decimals = fmod($temp, 1.0) == 0.0 ? 0 : 2;
+
+        return 'Rp '.number_format($temp, $decimals, ',', '.');
     }
 
     public function getFormattedSubLimitAttribute(): ?string

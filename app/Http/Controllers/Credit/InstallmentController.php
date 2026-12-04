@@ -7,6 +7,7 @@ use App\Http\Requests\Credit\PayInstallmentRequest;
 use App\Http\Requests\Credit\PayoffPlanRequest;
 use App\Http\Requests\Credit\StoreCreditDebitNoteRequest;
 use App\Http\Requests\Credit\StoreCreditPurchaseRequest;
+use App\Http\Requests\Credit\UpdateInstallmentAmountsRequest;
 use App\Http\Requests\Credit\UpdateInstallmentDueDateRequest;
 use App\Http\Requests\Credit\UpdateInstallmentPlanDatesRequest;
 use App\Models\Installment;
@@ -91,6 +92,17 @@ class InstallmentController extends Controller
 
         return redirect()->route('credit.plans.show', $installment->installmentPlan)
             ->with('status', 'Tanggal jatuh tempo cicilan ke-'.$installment->installment_number.' berhasil diperbarui.');
+    }
+
+    public function updateAmounts(UpdateInstallmentAmountsRequest $request, Installment $installment): RedirectResponse
+    {
+        Gate::authorize('update', $installment->installmentPlan);
+        $space = app('currentSpace');
+
+        $this->creditService->updateInstallmentAmounts($space, auth()->user(), $installment, $request->validated());
+
+        return redirect()->route('credit.plans.show', $installment->installmentPlan)
+            ->with('status', 'Rincian pokok & bunga cicilan ke-'.$installment->installment_number.' berhasil diperbarui.');
     }
 
     public function pay(PayInstallmentRequest $request, Installment $installment): RedirectResponse
