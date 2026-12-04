@@ -358,7 +358,7 @@
                                         </button>
                                     </form>
                                 @else
-                                    <form method="POST" action="{{ route('accounts.archive', $account) }}" onsubmit="return confirm('Arsipkan rekening ini? Rekening arsip tidak dapat digunakan untuk transaksi baru, namun saldo dan riwayat tetap tersimpan.')">
+                                    <form method="POST" action="{{ route('accounts.archive', $account) }}" data-confirm-title="Arsipkan Rekening" data-confirm-message="Arsipkan rekening ini? Rekening arsip tidak dapat digunakan untuk transaksi baru, namun saldo dan riwayat tetap tersimpan." data-confirm-ok="Ya, Arsipkan">
                                         @csrf
                                         <button type="submit" class="min-h-[44px] px-4 py-2.5 rounded-lg text-xs font-bold text-charcoal/80 hover:text-red border border-line bg-panel hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer inline-flex items-center justify-center focus:ring-2 focus:ring-forest">
                                             Arsipkan
@@ -589,7 +589,7 @@
                                                     </button>
                                                 </form>
                                             @else
-                                                <form method="POST" action="{{ route('accounts.archive', $account) }}" class="inline" onsubmit="return confirm('Arsipkan rekening ini?')">
+                                                <form method="POST" action="{{ route('accounts.archive', $account) }}" class="inline" data-confirm-title="Arsipkan Rekening" data-confirm-message="Arsipkan rekening ini? Rekening arsip tidak dapat digunakan untuk transaksi baru, namun saldo dan riwayat tetap tersimpan." data-confirm-ok="Ya, Arsipkan">
                                                     @csrf
                                                     <button
                                                         type="submit"

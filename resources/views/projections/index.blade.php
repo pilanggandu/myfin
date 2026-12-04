@@ -693,7 +693,7 @@
                                                     Ubah
                                                 </button>
 
-                                                <form method="POST" action="{{ route('planned-incomes.cancel', $plan) }}" class="inline" onsubmit="return confirm('Batalkan rencana pemasukan ini?')">
+                                                <form method="POST" action="{{ route('planned-incomes.cancel', $plan) }}" class="inline" data-confirm-title="Batalkan Rencana Pemasukan" data-confirm-message="Batalkan rencana pemasukan ini?" data-confirm-ok="Ya, Batalkan">
                                                     @csrf
                                                     <button type="submit" class="btn-arus-secondary text-[11px] h-8 px-2 py-1 text-muted" title="Batalkan Rencana">
                                                         Batal
@@ -708,7 +708,7 @@
                                                 </form>
                                             @endif
 
-                                            <form method="POST" action="{{ route('planned-incomes.destroy', $plan) }}" class="inline" onsubmit="return confirm('Hapus permanen rencana pemasukan ini?')">
+                                            <form method="POST" action="{{ route('planned-incomes.destroy', $plan) }}" class="inline" data-confirm-title="Hapus Rencana Pemasukan" data-confirm-message="Hapus permanen rencana pemasukan ini?" data-confirm-ok="Ya, Hapus">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="btn-arus-secondary text-[11px] h-8 px-2 py-1 text-red-600 hover:text-red-700" title="Hapus Permanen">
@@ -1104,8 +1104,7 @@
         </div>
     </div>
 
-    <!-- Script Chart.js & Interaksi Modal -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Script Chart.js (Vite Bundle) & Interaksi Modal -->
     <script>
         // Inisialisasi Grafik Chart.js
         let cashflowChartInstance = null;

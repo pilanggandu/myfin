@@ -232,6 +232,107 @@ function initModalA11y() {
     });
 }
 
+function initConfirmDialogs() {
+    const modal = document.getElementById('arusConfirmModal');
+    const titleEl = document.getElementById('arusConfirmTitle');
+    const msgEl = document.getElementById('arusConfirmMessage');
+    const badgeEl = document.getElementById('arusConfirmIconBadge');
+    const submitBtn = document.getElementById('arusConfirmSubmitBtn');
+
+    if (!modal || !titleEl || !msgEl || !submitBtn) {
+        return;
+    }
+
+    let pendingAction = null;
+
+    function closeConfirmDialog() {
+        pendingAction = null;
+        modal.classList.add('hidden');
+    }
+
+    function openConfirmDialog({ title, message, confirmLabel, tone, onConfirm }) {
+        titleEl.textContent = title || 'Konfirmasi Tindakan';
+        msgEl.textContent = message || '';
+        submitBtn.textContent = confirmLabel || 'Ya, Lanjutkan';
+
+        const isPrimary = tone === 'primary';
+        submitBtn.className = (isPrimary ? 'btn-arus-primary' : 'btn-arus-danger-solid') +
+            ' min-h-[44px] sm:min-h-[38px] w-full sm:w-auto justify-center px-5 text-xs font-bold cursor-pointer';
+        if (badgeEl) {
+            badgeEl.className = isPrimary
+                ? 'w-8 h-8 rounded-lg bg-forest-light text-forest flex items-center justify-center shrink-0'
+                : 'w-8 h-8 rounded-lg bg-rose-500/15 text-red flex items-center justify-center shrink-0';
+        }
+
+        pendingAction = typeof onConfirm === 'function' ? onConfirm : null;
+        modal.classList.remove('hidden');
+    }
+
+    window.openArusConfirmModal = openConfirmDialog;
+    window.closeArusConfirmModal = closeConfirmDialog;
+
+    submitBtn.addEventListener('click', () => {
+        const action = pendingAction;
+        closeConfirmDialog();
+        if (action) {
+            action();
+        }
+    });
+
+    document.addEventListener('submit', (e) => {
+        const form = e.target;
+        if (!(form instanceof HTMLFormElement)) {
+            return;
+        }
+        const message = form.getAttribute('data-confirm-message');
+        if (!message) {
+            return;
+        }
+        if (form.dataset.arusConfirmed === 'true') {
+            delete form.dataset.arusConfirmed;
+            return;
+        }
+
+        e.preventDefault();
+        openConfirmDialog({
+            title: form.getAttribute('data-confirm-title') || 'Konfirmasi Tindakan',
+            message,
+            confirmLabel: form.getAttribute('data-confirm-ok') || 'Ya, Lanjutkan',
+            tone: form.getAttribute('data-confirm-tone') || 'danger',
+            onConfirm: () => {
+                form.dataset.arusConfirmed = 'true';
+                HTMLFormElement.prototype.submit.call(form);
+            },
+        });
+    });
+
+    document.addEventListener('click', (e) => {
+        const trigger = e.target instanceof Element
+            ? e.target.closest('[data-confirm-target][data-confirm-message]')
+            : null;
+        if (!trigger) {
+            return;
+        }
+
+        e.preventDefault();
+        const targetId = trigger.getAttribute('data-confirm-target');
+        const targetForm = targetId ? document.getElementById(targetId) : null;
+        if (!(targetForm instanceof HTMLFormElement)) {
+            return;
+        }
+
+        openConfirmDialog({
+            title: trigger.getAttribute('data-confirm-title') || 'Konfirmasi Tindakan',
+            message: trigger.getAttribute('data-confirm-message'),
+            confirmLabel: trigger.getAttribute('data-confirm-ok') || 'Ya, Lanjutkan',
+            tone: trigger.getAttribute('data-confirm-tone') || 'danger',
+            onConfirm: () => {
+                HTMLFormElement.prototype.submit.call(targetForm);
+            },
+        });
+    });
+}
+
 document.addEventListener('DOMContentLoaded', function() {
     const saved = localStorage.getItem('arus-theme') || 'system';
     applyTheme(saved);
@@ -241,4 +342,5 @@ document.addEventListener('DOMContentLoaded', function() {
     initSearchablePickers();
     initAdvancedSearch();
     initModalA11y();
+    initConfirmDialogs();
 });

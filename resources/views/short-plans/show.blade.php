@@ -71,7 +71,9 @@
             <form
                 method="POST"
                 action="{{ route('short-plans.destroy', $shortPlan) }}"
-                onsubmit="return confirm('Hapus rencana ini beserta seluruh rincian itemnya?')"
+                data-confirm-title="Hapus Short Plan"
+                data-confirm-message="Hapus rencana ini beserta seluruh rincian itemnya?"
+                data-confirm-ok="Ya, Hapus Rencana"
             >
                 @csrf
                 @method('DELETE')

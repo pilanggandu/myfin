@@ -90,7 +90,7 @@
                             </a>
 
                             @if (! $space->isPersonal())
-                                <form method="POST" action="{{ route('spaces.destroy', $space) }}" class="w-full" onsubmit="return confirm('Apakah Anda yakin ingin menghapus ruang bersama ini? Semua data di dalamnya akan dihapus.')">
+                                <form method="POST" action="{{ route('spaces.destroy', $space) }}" class="w-full" data-confirm-title="Hapus Ruang Bersama" data-confirm-message="Apakah Anda yakin ingin menghapus ruang bersama ini? Semua data di dalamnya akan dihapus." data-confirm-ok="Ya, Hapus Ruang">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="w-full min-h-[44px] px-4 py-2.5 rounded-lg text-xs font-bold text-red hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-rose-200 dark:border-rose-900 transition cursor-pointer inline-flex items-center justify-center">
@@ -186,7 +186,7 @@
                                         </a>
 
                                         @if (! $space->isPersonal())
-                                            <form method="POST" action="{{ route('spaces.destroy', $space) }}" class="inline" onsubmit="return confirm('Apakah Anda yakin ingin menghapus ruang bersama ini? Semua data di dalamnya akan dihapus.')">
+                                            <form method="POST" action="{{ route('spaces.destroy', $space) }}" class="inline" data-confirm-title="Hapus Ruang Bersama" data-confirm-message="Apakah Anda yakin ingin menghapus ruang bersama ini? Semua data di dalamnya akan dihapus." data-confirm-ok="Ya, Hapus Ruang">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button 

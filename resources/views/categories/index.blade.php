@@ -60,7 +60,7 @@
                                     </button>
                                 </form>
                             @else
-                                <form method="POST" action="{{ route('categories.archive', $category) }}" class="inline" onsubmit="return confirm('Arsipkan kategori ini? Kategori arsip tidak dapat digunakan untuk transaksi baru.')">
+                                <form method="POST" action="{{ route('categories.archive', $category) }}" class="inline" data-confirm-title="Arsipkan Kategori" data-confirm-message="Arsipkan kategori ini? Kategori arsip tidak dapat digunakan untuk transaksi baru." data-confirm-ok="Ya, Arsipkan">
                                     @csrf
                                     <button 
                                         type="submit" 
@@ -151,7 +151,7 @@
                                     </button>
                                 </form>
                             @else
-                                <form method="POST" action="{{ route('categories.archive', $category) }}" class="inline" onsubmit="return confirm('Arsipkan kategori ini? Kategori arsip tidak dapat digunakan untuk transaksi baru.')">
+                                <form method="POST" action="{{ route('categories.archive', $category) }}" class="inline" data-confirm-title="Arsipkan Kategori" data-confirm-message="Arsipkan kategori ini? Kategori arsip tidak dapat digunakan untuk transaksi baru." data-confirm-ok="Ya, Arsipkan">
                                     @csrf
                                     <button 
                                         type="submit" 

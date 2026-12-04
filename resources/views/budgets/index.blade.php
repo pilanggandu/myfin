@@ -202,7 +202,7 @@
                                 </svg>
                             </button>
 
-                            <form method="POST" action="{{ route('budgets.destroy', $budget) }}" class="inline" onsubmit="return confirm('Hapus anggaran kategori ini?')">
+                            <form method="POST" action="{{ route('budgets.destroy', $budget) }}" class="inline" data-confirm-title="Hapus Anggaran" data-confirm-message="Hapus anggaran kategori ini?" data-confirm-ok="Ya, Hapus">
                                 @csrf
                                 @method('DELETE')
                                 <button 
@@ -317,7 +317,7 @@
                                             </svg>
                                         </button>
 
-                                        <form method="POST" action="{{ route('budgets.destroy', $budget) }}" class="inline" onsubmit="return confirm('Hapus anggaran kategori ini?')">
+                                        <form method="POST" action="{{ route('budgets.destroy', $budget) }}" class="inline" data-confirm-title="Hapus Anggaran" data-confirm-message="Hapus anggaran kategori ini?" data-confirm-ok="Ya, Hapus">
                                             @csrf
                                             @method('DELETE')
                                             <button 

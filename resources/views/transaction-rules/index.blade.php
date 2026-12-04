@@ -261,7 +261,7 @@
                             </form>
 
                             <!-- Terapkan ke Transaksi Lama -->
-                            <form method="POST" action="{{ route('transaction-rules.apply-existing', $rule) }}" class="inline" onsubmit="return confirm('Terapkan aturan ini ke semua transaksi lama di ruang ini yang belum berkategori?');">
+                            <form method="POST" action="{{ route('transaction-rules.apply-existing', $rule) }}" class="inline" data-confirm-title="Terapkan Aturan Otomatis" data-confirm-message="Terapkan aturan ini ke semua transaksi lama di ruang ini yang belum berkategori?" data-confirm-ok="Ya, Terapkan" data-confirm-tone="primary">
                                 @csrf
                                 <input type="hidden" name="only_uncategorized" value="1">
                                 <button 
@@ -289,7 +289,7 @@
                             </button>
 
                             <!-- Hapus -->
-                            <form method="POST" action="{{ route('transaction-rules.destroy', $rule) }}" class="inline" onsubmit="return confirm('Hapus aturan transaksi \'{{ $rule->name }}\'?');">
+                            <form method="POST" action="{{ route('transaction-rules.destroy', $rule) }}" class="inline" data-confirm-title="Hapus Aturan Transaksi" data-confirm-message='Hapus aturan transaksi "{{ $rule->name }}"?' data-confirm-ok="Ya, Hapus">
                                 @csrf
                                 @method('DELETE')
                                 <button 

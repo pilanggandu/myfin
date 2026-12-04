@@ -1333,8 +1333,7 @@
             </div>
         </div>
 
-        <!-- Script Chart.js Loaded Only on Analytics Tab -->
-        <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+        <!-- Script Chart.js (Vite Bundle) Loaded Only on Analytics Tab -->
         <script>
             let reportCharts = { cat: null, trend: null };
 

@@ -124,7 +124,7 @@
                     <div class="flex items-center gap-2 shrink-0">
                         @if ($user->google_id)
                             @if ($user->has_password)
-                                <form method="POST" action="{{ route('profile.google.unlink') }}" onsubmit="return confirm('Apakah Anda yakin ingin memutuskan tautan akun Google ini?');">
+                                <form method="POST" action="{{ route('profile.google.unlink') }}" data-confirm-title="Putuskan Tautan Google" data-confirm-message="Apakah Anda yakin ingin memutuskan tautan akun Google ini?" data-confirm-ok="Ya, Putuskan">
                                     @csrf
                                     <button type="submit" class="min-h-[44px] sm:min-h-[36px] w-full sm:w-auto inline-flex items-center justify-center px-3.5 py-2 rounded-xl text-xs font-semibold border border-line bg-panel hover:bg-cream dark:hover:bg-line/40 text-charcoal transition cursor-pointer">
                                         Putuskan Tautan

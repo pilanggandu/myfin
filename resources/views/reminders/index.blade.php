@@ -206,7 +206,7 @@
                                     {{ $rem->is_active ? '⏸' : '▶' }}
                                 </button>
                             </form>
-                            <form method="POST" action="{{ route('reminders.destroy', $rem) }}" class="inline" onsubmit="return confirm('Hapus pengingat ini?')">
+                            <form method="POST" action="{{ route('reminders.destroy', $rem) }}" class="inline" data-confirm-title="Hapus Pengingat" data-confirm-message="Hapus pengingat ini?" data-confirm-ok="Ya, Hapus">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" class="w-11 h-11 rounded-lg border border-line bg-panel text-muted hover:text-red transition inline-flex items-center justify-center cursor-pointer" title="Hapus Pengingat" aria-label="Hapus Pengingat">
@@ -342,7 +342,7 @@
                                         </form>
 
                                         <!-- Hapus -->
-                                        <form method="POST" action="{{ route('reminders.destroy', $rem) }}" class="inline" onsubmit="return confirm('Hapus pengingat ini?')">
+                                        <form method="POST" action="{{ route('reminders.destroy', $rem) }}" class="inline" data-confirm-title="Hapus Pengingat" data-confirm-message="Hapus pengingat ini?" data-confirm-ok="Ya, Hapus">
                                             @csrf
                                             @method('DELETE')
                                             <button 

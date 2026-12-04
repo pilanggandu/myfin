@@ -222,7 +222,10 @@
                 <div class="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 pt-2">
                     <button 
                         type="button" 
-                        onclick="if(confirm('Apakah Anda yakin ingin menghapus target ini beserta seluruh riwayat setorannya? Tindakan ini tidak dapat dibatalkan.')) { document.getElementById('deleteGoalForm').submit(); }" 
+                        data-confirm-target="deleteGoalForm"
+                        data-confirm-title="Hapus Target Tabungan"
+                        data-confirm-message="Apakah Anda yakin ingin menghapus target ini beserta seluruh riwayat setorannya? Tindakan ini tidak dapat dibatalkan."
+                        data-confirm-ok="Ya, Hapus Target"
                         class="text-xs text-red hover:underline font-semibold min-h-[44px] sm:min-h-0 px-2 -mx-2 sm:mx-0 inline-flex items-center justify-center sm:justify-start cursor-pointer"
                     >
                         Hapus Target Ini

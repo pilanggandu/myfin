@@ -479,7 +479,7 @@
                                 <span>Muat</span>
                             </button>
 
-                            <form method="POST" action="{{ route('simulations.destroy', $sim) }}" class="inline" onsubmit="return confirm('Hapus skenario simulasi ini?')">
+                            <form method="POST" action="{{ route('simulations.destroy', $sim) }}" class="inline" data-confirm-title="Hapus Skenario Simulasi" data-confirm-message="Hapus skenario simulasi ini?" data-confirm-ok="Ya, Hapus">
                                 @csrf
                                 @method('DELETE')
                                 <button 

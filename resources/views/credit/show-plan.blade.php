@@ -54,7 +54,7 @@
             @endif
 
             @if ($plan->isActive() && $plan->paidInstallments->isEmpty())
-                <form method="POST" action="{{ route('credit.plans.void', $plan) }}" onsubmit="return confirm('Apakah Anda yakin ingin membatalkan rencana cicilan dan mem-void transaksi pembelian ini? Tindakan tidak dapat diurungkan.')">
+                <form method="POST" action="{{ route('credit.plans.void', $plan) }}" data-confirm-title="Batalkan Rencana Cicilan" data-confirm-message="Apakah Anda yakin ingin membatalkan rencana cicilan dan mem-void transaksi pembelian ini? Tindakan tidak dapat diurungkan." data-confirm-ok="Ya, Batalkan">
                     @csrf
                     <button 
                         type="submit" 
@@ -199,7 +199,7 @@
                         </span>
                     </div>
                 </div>
-                <form method="POST" action="{{ route('credit.plans.markOverduePaidWithoutCash', $plan) }}" onsubmit="return confirm('Tandai seluruh {{ $overduePending->count() }} cicilan lampau sebagai lunas tanpa memotong saldo kas/bank?')">
+                <form method="POST" action="{{ route('credit.plans.markOverduePaidWithoutCash', $plan) }}" data-confirm-title="Tandai Cicilan Lampau Lunas" data-confirm-message="Tandai seluruh {{ $overduePending->count() }} cicilan lampau sebagai lunas tanpa memotong saldo kas/bank?" data-confirm-ok="Ya, Tandai Lunas" data-confirm-tone="primary">
                     @csrf
                     <button type="submit" class="btn-arus-primary min-h-[44px] sm:min-h-[40px] px-4 py-2 font-bold text-xs whitespace-nowrap shadow-xs cursor-pointer">
                         <span>Tandai {{ $overduePending->count() }} Cicilan Lampau Lunas Sekaligus</span>
@@ -320,7 +320,7 @@
                         </div>
                     @elseif ($inst->isPaidWithoutCash() && $plan->isActive())
                         <div class="pt-1 border-t border-line/60 flex justify-end">
-                            <form method="POST" action="{{ route('credit.installments.resetToPending', $inst) }}" onsubmit="return confirm('Kembalikan status cicilan #{{ $inst->installment_number }} menjadi menunggu pembayaran?')">
+                            <form method="POST" action="{{ route('credit.installments.resetToPending', $inst) }}" data-confirm-title="Reset Status Cicilan" data-confirm-message="Kembalikan status cicilan #{{ $inst->installment_number }} menjadi menunggu pembayaran?" data-confirm-ok="Ya, Reset Status">
                                 @csrf
                                 <button type="submit" class="min-h-[40px] px-2 text-[11px] text-muted hover:text-red underline cursor-pointer">
                                     Reset ke Pending
@@ -496,7 +496,7 @@
                                         <div class="inline-flex items-center gap-2">
                                             <span class="text-xs text-muted font-mono">Tuntas</span>
                                             @if ($inst->isPaidWithoutCash() && $plan->isActive())
-                                                <form method="POST" action="{{ route('credit.installments.resetToPending', $inst) }}" onsubmit="return confirm('Kembalikan status cicilan #{{ $inst->installment_number }} menjadi menunggu pembayaran?')">
+                                                <form method="POST" action="{{ route('credit.installments.resetToPending', $inst) }}" data-confirm-title="Reset Status Cicilan" data-confirm-message="Kembalikan status cicilan #{{ $inst->installment_number }} menjadi menunggu pembayaran?" data-confirm-ok="Ya, Reset Status">
                                                     @csrf
                                                     <button type="submit" class="min-h-[44px] lg:min-h-0 px-2 lg:px-0 inline-flex items-center text-[10px] text-muted hover:text-red underline cursor-pointer" title="Batalkan status lunas pra-pencatatan">
                                                         Reset

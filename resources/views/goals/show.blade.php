@@ -67,7 +67,7 @@
             </a>
 
             <!-- Delete Form -->
-            <form method="POST" action="{{ route('goals.destroy', $goal) }}" onsubmit="return confirm('Apakah Anda yakin ingin menghapus target tabungan ini? Riwayat setoran juga akan dihapus.')">
+            <form method="POST" action="{{ route('goals.destroy', $goal) }}" data-confirm-title="Hapus Target Tabungan" data-confirm-message="Apakah Anda yakin ingin menghapus target tabungan ini? Riwayat setoran juga akan dihapus." data-confirm-ok="Ya, Hapus Target">
                 @csrf
                 @method('DELETE')
                 <button type="submit" class="min-h-[44px] sm:min-h-[36px] px-3 rounded-lg border border-red/30 text-red hover:bg-red/10 text-xs font-bold transition cursor-pointer">

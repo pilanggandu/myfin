@@ -287,7 +287,7 @@
                                             >
                                                 ✏️
                                             </button>
-                                            <form method="POST" action="{{ route('credit.facilities.destroy', $fac) }}" onsubmit="return confirm('Hapus fasilitas limit bersama ini? Kartu anggotanya akan tetap ada dan dikembalikan ke limit mandiri.')" class="inline">
+                                            <form method="POST" action="{{ route('credit.facilities.destroy', $fac) }}" data-confirm-title="Hapus Fasilitas Kredit" data-confirm-message="Hapus fasilitas limit bersama ini? Kartu anggotanya akan tetap ada dan dikembalikan ke limit mandiri." data-confirm-ok="Ya, Hapus" class="inline">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="w-6 h-6 rounded border border-line bg-panel text-muted hover:text-red transition inline-flex items-center justify-center cursor-pointer text-xs" title="Hapus Fasilitas">
@@ -600,7 +600,7 @@
                                         </button>
                                     </form>
                                 @else
-                                    <form method="POST" action="{{ route('credit.accounts.destroy', $account) }}" onsubmit="return confirm('Arsipkan akun kredit ini? Data historis tetap tersimpan.')">
+                                    <form method="POST" action="{{ route('credit.accounts.destroy', $account) }}" data-confirm-title="Arsipkan Akun Kredit" data-confirm-message="Arsipkan akun kredit ini? Data historis tetap tersimpan." data-confirm-ok="Ya, Arsipkan">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="text-red hover:text-red/80 font-semibold py-1 min-h-[36px] inline-flex items-center cursor-pointer transition focus:outline-none focus:underline">

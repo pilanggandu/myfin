@@ -197,7 +197,7 @@
                     </button>
                 </form>
             @else
-                <form method="POST" action="{{ route('accounts.archive', $account) }}" class="inline" onsubmit="return confirm('Arsipkan rekening ini? Rekening arsip tidak dapat digunakan untuk transaksi baru, namun saldo dan riwayat tetap tersimpan.')">
+                <form method="POST" action="{{ route('accounts.archive', $account) }}" class="inline" data-confirm-title="Arsipkan Rekening" data-confirm-message="Arsipkan rekening ini? Rekening arsip tidak dapat digunakan untuk transaksi baru, namun saldo dan riwayat tetap tersimpan." data-confirm-ok="Ya, Arsipkan">
                     @csrf
                     <button
                         type="submit"

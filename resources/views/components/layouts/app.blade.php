@@ -816,6 +816,7 @@
 
     <x-quick-transaction-modal />
     <x-advanced-search-modal />
+    <x-confirm-modal />
 
     @stack('scripts')
 </body>

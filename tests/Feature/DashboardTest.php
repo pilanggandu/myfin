@@ -445,4 +445,30 @@ class DashboardTest extends TestCase
             $categoriesResponse->getContent()
         );
     }
+
+    public function test_confirm_dialog_is_mounted_and_views_omit_native_confirm_and_chart_cdn(): void
+    {
+        $accountsResponse = $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->get(route('accounts.index'));
+
+        $accountsResponse->assertOk();
+        $accountsResponse->assertSee('id="arusConfirmModal"', false);
+        $accountsResponse->assertSee('data-confirm-message=', false);
+        $accountsResponse->assertDontSee('onsubmit="return confirm(', false);
+
+        $reportsResponse = $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->get(route('reports.index'));
+
+        $reportsResponse->assertOk();
+        $reportsResponse->assertDontSee('cdn.jsdelivr.net/npm/chart.js', false);
+
+        $projectionsResponse = $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->get(route('projections.index'));
+
+        $projectionsResponse->assertOk();
+        $projectionsResponse->assertDontSee('cdn.jsdelivr.net/npm/chart.js', false);
+    }
 }

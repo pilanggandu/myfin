@@ -1028,7 +1028,6 @@
     </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
     function toggleAdvancedPeriodInputs(mode) {
         const monthBox = document.getElementById('advMonthInputs');

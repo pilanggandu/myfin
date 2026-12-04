@@ -267,7 +267,7 @@
                                         @csrf
                                         <button type="submit" class="w-11 h-11 rounded-lg border border-line bg-panel text-muted hover:text-charcoal transition inline-flex items-center justify-center cursor-pointer text-sm" title="{{ $curr->is_active ? 'Nonaktifkan Mata Uang' : 'Aktifkan Mata Uang' }}" aria-label="Ubah status aktif">{{ $curr->is_active ? '⏸' : '▶' }}</button>
                                     </form>
-                                    <form method="POST" action="{{ route('currencies.destroy', $curr) }}" class="inline" onsubmit="return confirm('Hapus mata uang {{ $curr->code }} dari master?')">
+                                    <form method="POST" action="{{ route('currencies.destroy', $curr) }}" class="inline" data-confirm-title="Hapus Mata Uang" data-confirm-message="Hapus mata uang {{ $curr->code }} dari master?" data-confirm-ok="Ya, Hapus">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="w-11 h-11 rounded-lg border border-line bg-panel text-muted hover:text-red transition inline-flex items-center justify-center cursor-pointer" title="Hapus Mata Uang" aria-label="Hapus Mata Uang">
@@ -401,7 +401,7 @@
                                             </form>
 
                                             <!-- Hapus -->
-                                            <form method="POST" action="{{ route('currencies.destroy', $curr) }}" class="inline" onsubmit="return confirm('Hapus mata uang {{ $curr->code }} dari master?')">
+                                            <form method="POST" action="{{ route('currencies.destroy', $curr) }}" class="inline" data-confirm-title="Hapus Mata Uang" data-confirm-message="Hapus mata uang {{ $curr->code }} dari master?" data-confirm-ok="Ya, Hapus">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button 

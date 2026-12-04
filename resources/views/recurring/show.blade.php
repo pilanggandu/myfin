@@ -54,7 +54,7 @@
                             <span>✅</span>
                             <span>Kewajiban Lunas</span>
                         </span>
-                        <form method="POST" action="{{ route('recurring.skip', $recurring) }}" class="inline" onsubmit="return confirm('Tandai selesai / lewati periode ini karena seluruh kewajiban kartu kredit sudah lunas?')">
+                        <form method="POST" action="{{ route('recurring.skip', $recurring) }}" class="inline" data-confirm-title="Tandai Periode Selesai" data-confirm-message="Tandai selesai / lewati periode ini karena seluruh kewajiban kartu kredit sudah lunas?" data-confirm-ok="Ya, Tandai Selesai" data-confirm-tone="primary">
                             @csrf
                             <input type="hidden" name="due_date" value="{{ $recurring->next_due_date->toDateString() }}">
                             <input type="hidden" name="notes" value="Semua kewajiban kartu kredit telah lunas">
@@ -74,7 +74,7 @@
                             <span>{{ $recurring->isCreditPayment() ? 'Bayar Tagihan Periode Ini' : 'Konfirmasi Catat Periode Ini' }}</span>
                         </button>
 
-                        <form method="POST" action="{{ route('recurring.skip', $recurring) }}" class="inline" onsubmit="return confirm('Lewati periode jatuh tempo {{ $recurring->next_due_date->format('d/m/Y') }} tanpa mencatat transaksi keuangan?')">
+                        <form method="POST" action="{{ route('recurring.skip', $recurring) }}" class="inline" data-confirm-title="Lewati Periode Tagihan" data-confirm-message="Lewati periode jatuh tempo {{ $recurring->next_due_date->format('d/m/Y') }} tanpa mencatat transaksi keuangan?" data-confirm-ok="Ya, Lewati">
                             @csrf
                             <input type="hidden" name="due_date" value="{{ $recurring->next_due_date->toDateString() }}">
                             <button type="submit" class="btn-arus-secondary min-h-[44px] sm:min-h-[38px] text-xs font-bold px-3 py-2 text-muted hover:text-charcoal cursor-pointer" title="Lewati periode ini">
@@ -88,7 +88,7 @@
                     Ubah
                 </a>
 
-                <form method="POST" action="{{ route('recurring.destroy', $recurring) }}" class="inline" onsubmit="return confirm('{{ $recurring->isArchived() ? 'Pulihkan jadwal ini?' : 'Arsipkan jadwal ini?' }}')">
+                <form method="POST" action="{{ route('recurring.destroy', $recurring) }}" class="inline" data-confirm-title="{{ $recurring->isArchived() ? 'Pulihkan Jadwal' : 'Arsipkan Jadwal' }}" data-confirm-message="{{ $recurring->isArchived() ? 'Pulihkan jadwal ini?' : 'Arsipkan jadwal ini?' }}" data-confirm-ok="{{ $recurring->isArchived() ? 'Ya, Pulihkan' : 'Ya, Arsipkan' }}" data-confirm-tone="{{ $recurring->isArchived() ? 'primary' : 'danger' }}">
                     @csrf
                     @method('DELETE')
                     <button type="submit" class="btn-arus-secondary min-h-[44px] sm:min-h-[38px] text-xs font-bold px-3 py-2 text-rose-600 hover:bg-rose-500/10 border-rose-500/30 cursor-pointer">
@@ -138,7 +138,7 @@
                     Akun kartu kredit <strong>{{ $recurring->creditAccount->name }}</strong> saat ini tidak memiliki sisa hutang atau tagihan yang perlu dibayar. Jika Anda telah membayar cicilan secara terpisah, Anda dapat menandai selesai periode ini agar jadwal tidak lagi menagih.
                 </p>
                 <div class="pt-1 flex items-center gap-2 flex-wrap">
-                    <form method="POST" action="{{ route('recurring.skip', $recurring) }}" class="inline" onsubmit="return confirm('Tandai selesai / lewati periode ini?')">
+                    <form method="POST" action="{{ route('recurring.skip', $recurring) }}" class="inline" data-confirm-title="Tandai Periode Selesai" data-confirm-message="Tandai selesai / lewati periode ini?" data-confirm-ok="Ya, Tandai Selesai" data-confirm-tone="primary">
                         @csrf
                         <input type="hidden" name="due_date" value="{{ $recurring->next_due_date->toDateString() }}">
                         <input type="hidden" name="notes" value="Semua kewajiban kartu kredit telah lunas">
@@ -390,7 +390,7 @@
                                     </a>
                                 @endif
                                 @if ($occ->isPending() && $recurring->isActive())
-                                    <form method="POST" action="{{ route('recurring.skip', $recurring) }}" class="inline ml-auto" onsubmit="return confirm('Lewati periode {{ $occ->due_date->format('d/m/Y') }} tanpa mencatat transaksi?')">
+                                    <form method="POST" action="{{ route('recurring.skip', $recurring) }}" class="inline ml-auto" data-confirm-title="Lewati Periode Tagihan" data-confirm-message="Lewati periode {{ $occ->due_date->format('d/m/Y') }} tanpa mencatat transaksi?" data-confirm-ok="Ya, Lewati">
                                         @csrf
                                         <input type="hidden" name="due_date" value="{{ $occ->due_date->toDateString() }}">
                                         <button type="submit" class="min-h-[44px] px-3 py-1.5 rounded-lg border border-line text-xs font-semibold text-muted hover:text-charcoal hover:bg-cream transition cursor-pointer">
@@ -486,7 +486,7 @@
                                 </td>
                                 <td class="py-3.5 px-4 text-right whitespace-nowrap">
                                     @if ($occ->isPending() && $recurring->isActive())
-                                        <form method="POST" action="{{ route('recurring.skip', $recurring) }}" class="inline" onsubmit="return confirm('Lewati periode {{ $occ->due_date->format('d/m/Y') }} tanpa mencatat transaksi?')">
+                                        <form method="POST" action="{{ route('recurring.skip', $recurring) }}" class="inline" data-confirm-title="Lewati Periode Tagihan" data-confirm-message="Lewati periode {{ $occ->due_date->format('d/m/Y') }} tanpa mencatat transaksi?" data-confirm-ok="Ya, Lewati">
                                             @csrf
                                             <input type="hidden" name="due_date" value="{{ $occ->due_date->toDateString() }}">
                                             <button type="submit" class="px-2 py-1 rounded border border-line text-[11px] font-semibold text-muted hover:text-charcoal hover:bg-cream transition cursor-pointer">

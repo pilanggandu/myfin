@@ -238,7 +238,7 @@
                                     <path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125" />
                                 </svg>
                             </a>
-                            <form method="POST" action="{{ route('recurring.destroy', $item) }}" class="inline" onsubmit="return confirm('{{ $item->isArchived() ? 'Pulihkan jadwal ini?' : 'Arsipkan jadwal ini?' }}')">
+                            <form method="POST" action="{{ route('recurring.destroy', $item) }}" class="inline" data-confirm-title="{{ $item->isArchived() ? 'Pulihkan Jadwal' : 'Arsipkan Jadwal' }}" data-confirm-message="{{ $item->isArchived() ? 'Pulihkan jadwal ini?' : 'Arsipkan jadwal ini?' }}" data-confirm-ok="{{ $item->isArchived() ? 'Ya, Pulihkan' : 'Ya, Arsipkan' }}" data-confirm-tone="{{ $item->isArchived() ? 'primary' : 'danger' }}">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" class="w-11 h-11 rounded-lg border border-line bg-panel text-muted hover:text-rose-600 transition inline-flex items-center justify-center cursor-pointer" title="{{ $item->isArchived() ? 'Pulihkan Jadwal' : 'Arsipkan Jadwal' }}" aria-label="{{ $item->isArchived() ? 'Pulihkan Jadwal' : 'Arsipkan Jadwal' }}">
@@ -444,7 +444,7 @@
                                             </svg>
                                         </a>
 
-                                        <form method="POST" action="{{ route('recurring.destroy', $item) }}" class="inline" onsubmit="return confirm('{{ $item->isArchived() ? 'Pulihkan jadwal ini?' : 'Arsipkan jadwal ini?' }}')">
+                                        <form method="POST" action="{{ route('recurring.destroy', $item) }}" class="inline" data-confirm-title="{{ $item->isArchived() ? 'Pulihkan Jadwal' : 'Arsipkan Jadwal' }}" data-confirm-message="{{ $item->isArchived() ? 'Pulihkan jadwal ini?' : 'Arsipkan jadwal ini?' }}" data-confirm-ok="{{ $item->isArchived() ? 'Ya, Pulihkan' : 'Ya, Arsipkan' }}" data-confirm-tone="{{ $item->isArchived() ? 'primary' : 'danger' }}">
                                             @csrf
                                             @method('DELETE')
                                             <button 
