@@ -801,7 +801,7 @@
     @endif
 
     <!-- Modal Tambah / Edit Akun Kredit -->
-    <div id="creditAccountModal" onclick="if (event.target === this) closeCreditAccountModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60 backdrop-blur-xs">
+    <div id="creditAccountModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" onclick="if (event.target === this) closeCreditAccountModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60 backdrop-blur-xs">
         <div class="panel-card bg-panel w-full max-w-md rounded-2xl border border-line shadow-2xl p-4 sm:p-6 relative my-3 sm:my-0 max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto">
             <div class="flex items-center justify-between gap-2 pb-3 border-b border-line mb-4">
                 <h3 id="modalTitle" class="font-serif text-lg text-charcoal font-medium">Tambah Akun Kredit</h3>
@@ -1021,7 +1021,7 @@
     </div>
 
     <!-- Modal Fasilitas Limit Gabungan -->
-    <div id="creditFacilityModal" onclick="if (event.target === this) closeCreditFacilityModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60 backdrop-blur-xs">
+    <div id="creditFacilityModal" role="dialog" aria-modal="true" aria-labelledby="facilityModalTitle" onclick="if (event.target === this) closeCreditFacilityModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60 backdrop-blur-xs">
         <div class="panel-card bg-panel w-full max-w-md rounded-2xl border border-line shadow-2xl p-4 sm:p-6 relative my-3 sm:my-0 max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto">
             <div class="flex items-center justify-between gap-2 pb-3 border-b border-line mb-4">
                 <h3 id="facilityModalTitle" class="font-serif text-lg text-charcoal font-medium">Fasilitas Limit Gabungan</h3>
@@ -1093,7 +1093,7 @@
     </div>
 
     <!-- Modal Bayar Tagihan Kartu Kredit -->
-    <div id="payBillModal" onclick="if (event.target === this) closePayBillModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60 backdrop-blur-xs">
+    <div id="payBillModal" role="dialog" aria-modal="true" aria-labelledby="payBillModalTitle" onclick="if (event.target === this) closePayBillModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60 backdrop-blur-xs">
         <div class="panel-card bg-panel w-full max-w-md rounded-2xl border border-line shadow-2xl p-4 sm:p-6 relative my-3 sm:my-0 max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto">
             <div class="flex items-center justify-between gap-2 pb-3 border-b border-line mb-4">
                 <div class="min-w-0">

@@ -26,11 +26,14 @@
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet">
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-full flex flex-col bg-ivory text-charcoal antialiased">
+    <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2.5 focus:rounded-lg focus:bg-forest focus:text-white focus:text-xs focus:font-bold focus:shadow-lg">
+        Langsung ke konten utama
+    </a>
     <div id="sidebarBackdrop" class="fixed inset-0 bg-charcoal/40 backdrop-blur-xs z-40 hidden lg:hidden" onclick="toggleSidebar()"></div>
 
     <div class="flex flex-1 min-h-screen">
@@ -269,10 +272,10 @@
                         <span id="currentThemeIcon" class="text-sm">💻</span>
                         <span class="text-xs font-semibold text-charcoal truncate" id="currentThemeLabel">Sistem</span>
                     </div>
-                    <div class="inline-flex rounded-md p-0.5 bg-cream/70 border border-line text-[11px] shrink-0">
-                        <button type="button" onclick="setArusTheme('light')" class="min-w-[36px] min-h-[36px] lg:min-w-0 lg:min-h-0 px-2 py-1 lg:py-0.5 rounded cursor-pointer hover:bg-white text-charcoal inline-flex items-center justify-center" data-theme-value="light" title="Mode Terang" aria-label="Mode Terang">☀️</button>
-                        <button type="button" onclick="setArusTheme('dark')" class="min-w-[36px] min-h-[36px] lg:min-w-0 lg:min-h-0 px-2 py-1 lg:py-0.5 rounded cursor-pointer hover:bg-white text-charcoal inline-flex items-center justify-center" data-theme-value="dark" title="Mode Gelap" aria-label="Mode Gelap">🌙</button>
-                        <button type="button" onclick="setArusTheme('system')" class="min-w-[36px] min-h-[36px] lg:min-w-0 lg:min-h-0 px-2 py-1 lg:py-0.5 rounded cursor-pointer hover:bg-white text-charcoal inline-flex items-center justify-center" data-theme-value="system" title="Ikuti Sistem" aria-label="Ikuti Sistem">💻</button>
+                    <div class="inline-flex rounded-md p-0.5 bg-cream/70 border border-line text-[11px] shrink-0" role="radiogroup" aria-label="Pilih tema tampilan">
+                        <button type="button" role="radio" aria-checked="false" onclick="setArusTheme('light')" class="min-w-[44px] min-h-[44px] lg:min-w-0 lg:min-h-0 px-2 py-1 lg:py-0.5 rounded cursor-pointer hover:bg-white dark:hover:bg-panel text-charcoal inline-flex items-center justify-center" data-theme-value="light" title="Mode Terang" aria-label="Mode Terang">☀️</button>
+                        <button type="button" role="radio" aria-checked="false" onclick="setArusTheme('dark')" class="min-w-[44px] min-h-[44px] lg:min-w-0 lg:min-h-0 px-2 py-1 lg:py-0.5 rounded cursor-pointer hover:bg-white dark:hover:bg-panel text-charcoal inline-flex items-center justify-center" data-theme-value="dark" title="Mode Gelap" aria-label="Mode Gelap">🌙</button>
+                        <button type="button" role="radio" aria-checked="true" onclick="setArusTheme('system')" class="min-w-[44px] min-h-[44px] lg:min-w-0 lg:min-h-0 px-2 py-1 lg:py-0.5 rounded cursor-pointer hover:bg-white dark:hover:bg-panel text-charcoal inline-flex items-center justify-center" data-theme-value="system" title="Ikuti Sistem" aria-label="Ikuti Sistem">💻</button>
                     </div>
                 </div>
 
@@ -298,7 +301,7 @@
         <div class="flex-1 flex flex-col min-w-0">
             <header class="app-topbar px-2.5 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sticky top-0 z-20">
                 <div class="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
-                    <button type="button" class="lg:hidden min-w-[44px] min-h-[44px] px-2.5 inline-flex items-center justify-center gap-1.5 rounded-lg text-charcoal hover:bg-forest-light transition-colors shrink-0 cursor-pointer" onclick="toggleSidebar()" aria-label="Buka menu navigasi">
+                    <button type="button" id="mobileSidebarToggleBtn" aria-expanded="false" aria-controls="appSidebar" class="lg:hidden min-w-[44px] min-h-[44px] px-2.5 inline-flex items-center justify-center gap-1.5 rounded-lg text-charcoal hover:bg-forest-light transition-colors shrink-0 cursor-pointer" onclick="toggleSidebar()" aria-label="Buka menu navigasi">
                         <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
                         </svg>
@@ -407,25 +410,25 @@
                 </div>
             </header>
 
-            <main class="flex-1 p-3.5 sm:p-6 lg:p-8 w-full space-y-5">
+            <main id="main-content" tabindex="-1" class="flex-1 p-3.5 sm:p-6 lg:p-8 w-full space-y-5">
                 @if (session('success') || session('status'))
                     <div class="rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 p-3.5 text-xs text-emerald-800 dark:text-emerald-300 flex items-center justify-between" role="alert">
                         <div>{{ session('success') ?? session('status') }}</div>
-                        <button type="button" onclick="this.parentElement.remove()" class="text-emerald-700 dark:text-emerald-400 font-bold ml-4 text-sm">&times;</button>
+                        <button type="button" onclick="this.parentElement.remove()" class="min-w-[44px] min-h-[44px] sm:min-w-[28px] sm:min-h-[28px] -my-2 -mr-2 sm:my-0 sm:mr-0 inline-flex items-center justify-center rounded text-emerald-700 dark:text-emerald-400 font-bold ml-4 text-sm cursor-pointer" aria-label="Tutup notifikasi">&times;</button>
                     </div>
                 @endif
 
                 @if (session('warning'))
                     <div class="rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 p-3.5 text-xs text-amber-800 dark:text-amber-300 flex items-center justify-between" role="alert">
                         <div>{{ session('warning') }}</div>
-                        <button type="button" onclick="this.parentElement.remove()" class="text-amber-700 dark:text-amber-400 font-bold ml-4 text-sm">&times;</button>
+                        <button type="button" onclick="this.parentElement.remove()" class="min-w-[44px] min-h-[44px] sm:min-w-[28px] sm:min-h-[28px] -my-2 -mr-2 sm:my-0 sm:mr-0 inline-flex items-center justify-center rounded text-amber-700 dark:text-amber-400 font-bold ml-4 text-sm cursor-pointer" aria-label="Tutup notifikasi">&times;</button>
                     </div>
                 @endif
 
                 @if (session('error'))
                     <div class="rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 p-3.5 text-xs text-rose-800 dark:text-rose-300 flex items-center justify-between" role="alert">
                         <div>{{ session('error') }}</div>
-                        <button type="button" onclick="this.parentElement.remove()" class="text-rose-700 dark:text-rose-400 font-bold ml-4 text-sm">&times;</button>
+                        <button type="button" onclick="this.parentElement.remove()" class="min-w-[44px] min-h-[44px] sm:min-w-[28px] sm:min-h-[28px] -my-2 -mr-2 sm:my-0 sm:mr-0 inline-flex items-center justify-center rounded text-rose-700 dark:text-rose-400 font-bold ml-4 text-sm cursor-pointer" aria-label="Tutup notifikasi">&times;</button>
                     </div>
                 @endif
 
@@ -442,14 +445,21 @@
         function toggleSidebar() {
             const sidebar = document.getElementById('appSidebar');
             const backdrop = document.getElementById('sidebarBackdrop');
+            const toggleBtn = document.getElementById('mobileSidebarToggleBtn');
             if (sidebar.classList.contains('-translate-x-full')) {
                 sidebar.classList.remove('-translate-x-full');
                 backdrop.classList.remove('hidden');
                 document.body.classList.add('overflow-hidden', 'lg:overflow-auto');
+                toggleBtn?.setAttribute('aria-expanded', 'true');
+                sidebar.querySelector('button, a')?.focus();
             } else {
                 sidebar.classList.add('-translate-x-full');
                 backdrop.classList.add('hidden');
                 document.body.classList.remove('overflow-hidden', 'lg:overflow-auto');
+                toggleBtn?.setAttribute('aria-expanded', 'false');
+                if (window.innerWidth < 1024) {
+                    toggleBtn?.focus();
+                }
             }
         }
 
@@ -790,10 +800,13 @@
                 }
                 const sidebar = document.getElementById('appSidebar');
                 const backdrop = document.getElementById('sidebarBackdrop');
+                const toggleBtn = document.getElementById('mobileSidebarToggleBtn');
                 if (!sidebar.classList.contains('-translate-x-full') && window.innerWidth < 1024) {
                     sidebar.classList.add('-translate-x-full');
                     backdrop.classList.add('hidden');
                     document.body.classList.remove('overflow-hidden', 'lg:overflow-auto');
+                    toggleBtn?.setAttribute('aria-expanded', 'false');
+                    toggleBtn?.focus();
                 }
             }
         });

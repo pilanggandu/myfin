@@ -4,6 +4,7 @@ namespace App\Http\Requests\Profile;
 
 use App\Models\Space;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class CleanDataRequest extends FormRequest
 {
@@ -19,9 +20,17 @@ class CleanDataRequest extends FormRequest
 
     public function rules(): array
     {
-        return [
+        $requiresPassword = ($this->user()?->has_password ?? true) !== false;
+        $space = Space::find($this->input('space_id'));
+
+        $rules = [
             'space_id' => ['required', 'integer', 'exists:spaces,id'],
-            'password' => ['required', 'string', 'current_password'],
+            'password' => $requiresPassword
+                ? ['required', 'string', 'current_password']
+                : ['nullable', 'string'],
+            'confirm_space_name' => $requiresPassword
+                ? ['nullable', 'string']
+                : ['required', 'string', $space ? Rule::in([$space->name]) : 'string'],
             'all' => ['nullable', 'boolean'],
             'transactions' => ['nullable', 'boolean'],
             'budgets' => ['nullable', 'boolean'],
@@ -39,15 +48,22 @@ class CleanDataRequest extends FormRequest
             'reset_account_balances' => ['nullable', 'boolean'],
             'reset_categories' => ['nullable', 'boolean'],
         ];
+
+        return $rules;
     }
 
     public function messages(): array
     {
+        $space = Space::find($this->input('space_id'));
+        $spaceLabel = $space?->name ?: 'ruang yang dipilih';
+
         return [
             'space_id.required' => 'Pilih ruang keuangan yang ingin dibersihkan.',
             'space_id.exists' => 'Ruang keuangan tidak ditemukan.',
             'password.required' => 'Konfirmasi kata sandi Anda diperlukan untuk melanjutkan tindakan ini.',
             'password.current_password' => 'Kata sandi yang Anda masukkan salah.',
+            'confirm_space_name.required' => "Ketik nama ruang \"{$spaceLabel}\" untuk mengonfirmasi pembersihan data.",
+            'confirm_space_name.in' => "Nama ruang tidak cocok. Ketik persis \"{$spaceLabel}\" untuk melanjutkan.",
         ];
     }
 }

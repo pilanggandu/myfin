@@ -305,11 +305,11 @@
     @endif
 
     <!-- Modal Setor Tabungan Cepat -->
-    <div id="contributeModal" class="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-black/60 hidden">
+    <div id="contributeModal" role="dialog" aria-modal="true" aria-labelledby="contributeModalTitle" class="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-black/60 hidden">
         <div class="panel-card w-full max-w-md p-4 sm:p-6 bg-panel rounded-2xl shadow-xl space-y-4 my-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto">
             <div class="flex items-center justify-between gap-2 pb-3 border-b border-line">
                 <div>
-                    <h3 class="font-bold text-base text-forest">Setor Tabungan</h3>
+                    <h3 id="contributeModalTitle" class="font-bold text-base text-forest">Setor Tabungan</h3>
                     <p class="text-xs text-muted" id="modalGoalNameSubtitle">Target Tabungan</p>
                 </div>
                 <button type="button" onclick="closeContributeModal()" class="text-muted hover:text-charcoal w-11 h-11 sm:w-8 sm:h-8 -mr-2 sm:mr-0 inline-flex items-center justify-center rounded-lg hover:bg-cream dark:hover:bg-line/40 transition cursor-pointer" aria-label="Tutup">

@@ -147,7 +147,7 @@
             <!-- Nominal Input -->
             <div class="p-3 rounded-xl bg-sidebar/50 border border-line">
                 <div class="flex items-center justify-between text-[11px] font-bold text-muted uppercase mb-1">
-                    <span>Nominal Transaksi</span>
+                    <label for="quickModalAmountDisplay" class="cursor-pointer">Nominal Transaksi</label>
                     <span id="quickModalFormattedPreview" class="text-charcoal font-mono">Rp 0</span>
                 </div>
                 <div class="flex items-baseline justify-between gap-3">

@@ -73,7 +73,7 @@
                 <!-- KARTU 1: NOMINAL UTAMA -->
                 <div class="panel-card p-5 sm:p-6 rounded-2xl border border-line bg-panel space-y-5">
                     <div class="flex items-center justify-between">
-                        <label for="amountInput" class="text-[11px] font-bold tracking-wider text-muted uppercase">
+                        <label for="amountDisplay" class="text-[11px] font-bold tracking-wider text-muted uppercase">
                             1. Nominal Transaksi Baru
                         </label>
                         <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-cream text-muted border border-line">
@@ -304,7 +304,7 @@
 
                             <div id="editSplitContainer" class="{{ $isSplitActive ? '' : 'hidden' }} space-y-3 p-4 rounded-xl border border-forest/20 bg-forest/5 dark:bg-forest/10">
                                 <div class="flex items-center justify-between">
-                                    <span class="text-xs font-bold text-forest dark:text-forest-light">Daftar Alokasi Kategori</span>
+                                    <span class="text-xs font-bold text-forest dark:text-blue-300">Daftar Alokasi Kategori</span>
                                     <span class="text-[11px] text-muted">Minimal 2 alokasi</span>
                                 </div>
 

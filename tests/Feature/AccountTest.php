@@ -763,10 +763,16 @@ class AccountTest extends TestCase
             '<x-metric-card label="Target" value="Rp 100" :dark="true" :progress="50" :toggle="true" />'
         );
 
-        $this->assertStringContainsString('stat-folder-card dark', $renderedWithProgress);
-        $this->assertStringContainsString('text-[11px] font-semibold text-emerald-100', $renderedWithProgress);
+        $this->assertStringContainsString('stat-folder-card dark dark-blue', $renderedWithProgress);
+        $this->assertStringContainsString('text-[11px] font-semibold text-blue-100', $renderedWithProgress);
         $this->assertStringContainsString('text-xs font-bold text-white font-mono', $renderedWithProgress);
         $this->assertStringNotContainsString('text-forest dark:text-blue-400', $renderedWithProgress);
+
+        $renderedGreen = Blade::render(
+            '<x-metric-card label="Target" value="Rp 100" dark="green" :progress="50" />'
+        );
+        $this->assertStringContainsString('stat-folder-card dark dark-green', $renderedGreen);
+        $this->assertStringContainsString('text-[11px] font-semibold text-emerald-100', $renderedGreen);
 
         $css = file_get_contents(resource_path('css/app.css'));
         $this->assertNotFalse($css);

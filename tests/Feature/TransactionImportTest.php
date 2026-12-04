@@ -274,4 +274,68 @@ class TransactionImportTest extends TestCase
             'description' => 'Transaksi Disimpan',
         ]);
     }
+
+    public function test_import_form_renders_accessible_vanilla_csv_tabs_without_alpine_directives(): void
+    {
+        $response = $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->get(route('transactions.import'));
+
+        $response->assertStatus(200);
+        $response->assertSee("switchCsvImportTab('text')", false);
+        $response->assertSee('role="tablist"', false);
+        $response->assertSee('role="tabpanel"', false);
+        $response->assertDontSee('x-data', false);
+        $response->assertDontSee('x-show', false);
+    }
+
+    public function test_csv_parse_accepts_pasted_csv_text_payload(): void
+    {
+        $pastedCsv = implode("\n", [
+            'Tanggal,Keterangan,Nominal,Jenis',
+            '18/11/2026,Parkir Mall Grand Indonesia,15.000,Pengeluaran',
+            '19/11/2026,Bonus Proyek Selesai,1.500.000,Pemasukan',
+        ]);
+
+        $response = $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->postJson(route('transactions.import.parse'), [
+                'account_id' => $this->bca->id,
+                'pasted_csv' => $pastedCsv,
+            ]);
+
+        $response->assertStatus(200);
+        $json = $response->json();
+
+        $this->assertEquals(2, $json['summary']['total_rows']);
+        $this->assertEquals('Parkir Mall Grand Indonesia', $json['rows'][0]['description']);
+        $this->assertEquals(15000, $json['rows'][0]['amount']);
+        $this->assertEquals('expense', $json['rows'][0]['type']);
+        $this->assertEquals('Bonus Proyek Selesai', $json['rows'][1]['description']);
+        $this->assertEquals(1500000, $json['rows'][1]['amount']);
+        $this->assertEquals('income', $json['rows'][1]['type']);
+    }
+
+    public function test_csv_parse_form_submission_renders_preview_and_requires_source(): void
+    {
+        $pastedCsv = "Tanggal,Keterangan,Nominal,Jenis\n20/11/2026,Beli Pulsa,50.000,Pengeluaran";
+
+        $previewResponse = $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->post(route('transactions.import.parse'), [
+                'account_id' => $this->bca->id,
+                'pasted_csv' => $pastedCsv,
+            ]);
+
+        $previewResponse->assertStatus(200);
+        $previewResponse->assertSee('Beli Pulsa');
+
+        $emptyResponse = $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->post(route('transactions.import.parse'), [
+                'account_id' => $this->bca->id,
+            ]);
+
+        $emptyResponse->assertSessionHasErrors('csv_file');
+    }
 }

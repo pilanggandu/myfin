@@ -456,7 +456,7 @@
                     </div>
 
                     <!-- Visual Debit / Wallet Card -->
-                    <div class="relative w-full rounded-2xl p-5 sm:p-6 text-white overflow-hidden shadow-lg transition-all duration-200" id="visualCard" style="background: linear-gradient(135deg, #162a22 0%, #0d1a14 60%, #1e3a30 100%);">
+                    <div class="relative w-full rounded-2xl p-5 sm:p-6 text-white overflow-hidden shadow-lg transition-all duration-200" id="visualCard" style="background: linear-gradient(135deg, #0B4A8B 0%, #08396D 60%, #1E3A8A 100%);">
                         <!-- Card Shimmer & Watermark -->
                         <div class="absolute -right-8 -bottom-8 w-40 h-40 rounded-full bg-white/5 pointer-events-none"></div>
                         <div class="absolute right-4 top-4 text-white/20 font-serif text-3xl select-none">ARUS</div>
@@ -575,7 +575,7 @@
             const previewCategory = document.getElementById('previewDetailCategory');
 
             if (type === 'bank') {
-                visualCard.style.background = 'linear-gradient(135deg, #162a22 0%, #0d1a14 60%, #1e3a30 100%)';
+                visualCard.style.background = 'linear-gradient(135deg, #0B4A8B 0%, #08396D 60%, #1E3A8A 100%)';
                 previewBadge.textContent = 'REKENING BANK';
                 previewBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider bg-forest/10 text-forest border border-forest/20';
                 previewCategory.textContent = 'Perbankan Konvensional / Digital';

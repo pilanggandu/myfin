@@ -1345,15 +1345,15 @@
                 }
 
                 var isDark = document.documentElement.classList.contains('dark');
-                var textColor = isDark ? '#BAC8BC' : '#4A5B52';
-                var gridColor = isDark ? 'rgba(52, 72, 61, 0.4)' : 'rgba(226, 232, 227, 0.6)';
+                var textColor = isDark ? '#94A3B8' : '#526070';
+                var gridColor = isDark ? 'rgba(38, 56, 77, 0.55)' : 'rgba(200, 215, 229, 0.65)';
 
                 @if ($categoryBreakdown->isNotEmpty())
                     var catLabels = @json($categoryBreakdown->pluck('name'));
                     var catData = @json($categoryBreakdown->pluck('amount'));
                     var catColors = [
-                        '#24483B', '#3E6B5A', '#5A8E7A', '#7BAE99', '#9CCDB8',
-                        '#BFDEC3', '#D6E8D8', '#C75C5C', '#D88A8A', '#E8BABA'
+                        '#0B4A8B', '#1D4ED8', '#2563EB', '#3B82F6', '#60A5FA',
+                        '#93C5FD', '#0284C7', '#C22B2B', '#E11D48', '#D97706'
                     ];
 
                     var ctxCat = document.getElementById('categoryChart');
@@ -1370,7 +1370,7 @@
                                     data: catData,
                                     backgroundColor: catColors.slice(0, catLabels.length),
                                     borderWidth: 1,
-                                    borderColor: isDark ? '#1C2A24' : '#FFFFFF'
+                                    borderColor: isDark ? '#172331' : '#FFFFFF'
                                 }]
                             },
                             options: {

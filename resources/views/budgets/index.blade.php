@@ -343,11 +343,11 @@
 
     <!-- Modal Tambah Anggaran -->
     @if ($availableCategories->isNotEmpty())
-        <div id="add-budget-modal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden">
+        <div id="add-budget-modal" role="dialog" aria-modal="true" aria-labelledby="addBudgetModalTitle" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden">
             <div class="panel-card bg-panel border border-line rounded-2xl max-w-md w-full p-4 sm:p-6 shadow-2xl my-3 sm:my-0 max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto">
                 <div class="flex items-start justify-between gap-3 mb-4">
                     <div>
-                        <h3 class="font-serif text-xl text-forest font-normal mb-1">Tetapkan Anggaran Baru</h3>
+                        <h3 id="addBudgetModalTitle" class="font-serif text-xl text-forest font-normal mb-1">Tetapkan Anggaran Baru</h3>
                         <p class="text-xs text-muted">
                             Periode: <strong class="text-charcoal">{{ $periodDate->translatedFormat('F Y') }}</strong>
                         </p>
@@ -406,11 +406,11 @@
     @endif
 
     <!-- Modal Edit Anggaran -->
-    <div id="edit-budget-modal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden">
+    <div id="edit-budget-modal" role="dialog" aria-modal="true" aria-labelledby="editBudgetModalTitle" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden">
         <div class="panel-card bg-panel border border-line rounded-2xl max-w-md w-full p-4 sm:p-6 shadow-2xl my-3 sm:my-0 max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto">
             <div class="flex items-start justify-between gap-3 mb-4">
                 <div>
-                    <h3 class="font-serif text-xl text-forest font-normal mb-1">Ubah Limit Anggaran</h3>
+                    <h3 id="editBudgetModalTitle" class="font-serif text-xl text-forest font-normal mb-1">Ubah Limit Anggaran</h3>
                     <p class="text-xs text-muted" id="edit-budget-category-label"></p>
                 </div>
                 <button type="button" onclick="document.getElementById('edit-budget-modal').classList.add('hidden')" class="w-11 h-11 sm:w-8 sm:h-8 rounded-lg text-muted hover:text-charcoal hover:bg-cream transition cursor-pointer inline-flex items-center justify-center shrink-0" aria-label="Tutup">
@@ -453,11 +453,11 @@
     </div>
 
     <!-- Modal Pengaturan Anggaran Bergulir (Rollover) -->
-    <div id="rollover-settings-modal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden">
+    <div id="rollover-settings-modal" role="dialog" aria-modal="true" aria-labelledby="budgetsRolloverModalTitle" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden">
         <div class="panel-card bg-panel border border-line rounded-2xl max-w-lg w-full p-4 sm:p-6 shadow-2xl my-3 sm:my-0 max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto">
             <div class="flex items-start justify-between gap-3 mb-4">
                 <div>
-                    <h3 class="font-serif text-xl text-forest font-normal mb-1">Pengaturan Anggaran Bergulir</h3>
+                    <h3 id="budgetsRolloverModalTitle" class="font-serif text-xl text-forest font-normal mb-1">Pengaturan Anggaran Bergulir</h3>
                     <p class="text-xs text-muted" id="rollover-modal-category-label">
                         Kategori: <strong class="text-charcoal" id="rollover-modal-category-name"></strong>
                     </p>

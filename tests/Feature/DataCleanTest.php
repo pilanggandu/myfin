@@ -705,4 +705,116 @@ class DataCleanTest extends TestCase
         $this->assertDatabaseHas('financial_transactions', ['id' => $txB->id]);
         $this->assertDatabaseHas('accounts', ['id' => $accountB->id]);
     }
+
+    public function test_google_sso_user_without_password_can_clean_data_using_exact_space_name(): void
+    {
+        $ssoUser = User::factory()->create([
+            'name' => 'Google SSO Owner',
+            'email' => 'sso-owner@example.com',
+            'has_password' => false,
+            'google_id' => 'google-sso-001',
+        ]);
+
+        $ssoSpace = Space::create([
+            'name' => 'Ruang Keluarga SSO',
+            'type' => 'personal',
+            'owner_id' => $ssoUser->id,
+            'timezone' => 'Asia/Jakarta',
+        ]);
+        $ssoSpace->members()->attach($ssoUser->id, ['role' => 'owner', 'status' => 'active']);
+        $ssoSpace->createDefaultCategories();
+
+        $ssoAccount = Account::create([
+            'space_id' => $ssoSpace->id,
+            'name' => 'Bank SSO',
+            'type' => 'bank',
+            'opening_balance' => 1000000,
+            'opened_on' => '2026-01-01',
+        ]);
+
+        $ssoCategory = Category::where('space_id', $ssoSpace->id)->first();
+        $txService = app(TransactionService::class);
+        $tx = $txService->recordExpense($ssoSpace, $ssoUser, [
+            'account_id' => $ssoAccount->id,
+            'category_id' => $ssoCategory->id,
+            'amount' => 75000,
+            'transaction_date' => '2026-05-15',
+            'description' => 'Transaksi SSO',
+        ]);
+
+        $profileResponse = $this->actingAs($ssoUser)
+            ->withSession(['active_space_id' => $ssoSpace->id])
+            ->get('/profile');
+
+        $profileResponse->assertStatus(200);
+        $profileResponse->assertSee('name="confirm_space_name"', false);
+        $profileResponse->assertDontSee('id="cleanPassword"', false);
+
+        $cleanResponse = $this->actingAs($ssoUser)
+            ->post('/profile/clean-data', [
+                'space_id' => $ssoSpace->id,
+                'confirm_space_name' => 'Ruang Keluarga SSO',
+                'transactions' => 1,
+            ]);
+
+        $cleanResponse->assertRedirect('/profile');
+        $cleanResponse->assertSessionHasNoErrors();
+        $this->assertDatabaseMissing('financial_transactions', ['id' => $tx->id]);
+    }
+
+    public function test_google_sso_user_fails_clean_data_when_space_name_confirmation_mismatches_or_empty(): void
+    {
+        $ssoUser = User::factory()->create([
+            'name' => 'Google SSO Owner Two',
+            'email' => 'sso-owner-2@example.com',
+            'has_password' => false,
+            'google_id' => 'google-sso-002',
+        ]);
+
+        $ssoSpace = Space::create([
+            'name' => 'Ruang Pribadi SSO',
+            'type' => 'personal',
+            'owner_id' => $ssoUser->id,
+            'timezone' => 'Asia/Jakarta',
+        ]);
+        $ssoSpace->members()->attach($ssoUser->id, ['role' => 'owner', 'status' => 'active']);
+        $ssoSpace->createDefaultCategories();
+
+        $ssoAccount = Account::create([
+            'space_id' => $ssoSpace->id,
+            'name' => 'Bank SSO 2',
+            'type' => 'bank',
+            'opening_balance' => 1000000,
+            'opened_on' => '2026-01-01',
+        ]);
+
+        $ssoCategory = Category::where('space_id', $ssoSpace->id)->first();
+        $txService = app(TransactionService::class);
+        $tx = $txService->recordExpense($ssoSpace, $ssoUser, [
+            'account_id' => $ssoAccount->id,
+            'category_id' => $ssoCategory->id,
+            'amount' => 45000,
+            'transaction_date' => '2026-05-16',
+            'description' => 'Transaksi Tetap Aman',
+        ]);
+
+        $emptyResponse = $this->actingAs($ssoUser)
+            ->post('/profile/clean-data', [
+                'space_id' => $ssoSpace->id,
+                'transactions' => 1,
+            ]);
+
+        $emptyResponse->assertSessionHasErrors('confirm_space_name');
+        $this->assertDatabaseHas('financial_transactions', ['id' => $tx->id]);
+
+        $mismatchResponse = $this->actingAs($ssoUser)
+            ->post('/profile/clean-data', [
+                'space_id' => $ssoSpace->id,
+                'confirm_space_name' => 'Salah Nama Ruang',
+                'transactions' => 1,
+            ]);
+
+        $mismatchResponse->assertSessionHasErrors('confirm_space_name');
+        $this->assertDatabaseHas('financial_transactions', ['id' => $tx->id]);
+    }
 }

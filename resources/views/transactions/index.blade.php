@@ -753,7 +753,7 @@
                                             $splitNames = $trx->splits->map(fn($s) => $s->category?->name)->filter()->values();
                                         @endphp
                                         <span class="text-line">&bull;</span>
-                                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-forest/10 text-forest dark:bg-forest/20 dark:text-forest-light border border-forest/20" title="Terbagi ke {{ $trx->splits->count() }} kategori: {{ $splitNames->implode(', ') }}">
+                                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-forest/10 text-forest dark:bg-forest/20 dark:text-blue-300 border border-forest/20" title="Terbagi ke {{ $trx->splits->count() }} kategori: {{ $splitNames->implode(', ') }}">
                                             <span>✂️ Pisah ({{ $trx->splits->count() }})</span>
                                         </span>
                                         @if ($splitNames->isNotEmpty())
@@ -975,7 +975,7 @@
                                             $splitNames = $trx->splits->map(fn($s) => $s->category?->name)->filter()->values();
                                         @endphp
                                         <div class="inline-flex flex-col gap-0.5">
-                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-bold bg-forest/10 text-forest dark:bg-forest/20 dark:text-forest-light border border-forest/20 w-fit" title="Terbagi ke {{ $trx->splits->count() }} kategori: {{ $splitNames->implode(', ') }}">
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-bold bg-forest/10 text-forest dark:bg-forest/20 dark:text-blue-300 border border-forest/20 w-fit" title="Terbagi ke {{ $trx->splits->count() }} kategori: {{ $splitNames->implode(', ') }}">
                                                 <span>✂️ Pisah ({{ $trx->splits->count() }})</span>
                                             </span>
                                             @if ($splitNames->isNotEmpty())

@@ -256,10 +256,10 @@
     </div>
 
     <!-- Modal Ubah Member -->
-    <div id="editMemberModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-black/60 flex items-start sm:items-center justify-center p-3 sm:p-4">
+    <div id="editMemberModal" role="dialog" aria-modal="true" aria-labelledby="editMemberModalTitle" class="hidden fixed inset-0 z-50 overflow-y-auto bg-black/60 flex items-start sm:items-center justify-center p-3 sm:p-4">
         <div class="panel-card w-full max-w-md p-4 sm:p-6 rounded-2xl border border-line bg-panel shadow-xl space-y-4 my-3 sm:my-0 max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto">
             <div class="flex items-center justify-between gap-2 border-b border-line pb-3">
-                <h3 class="text-sm font-bold text-charcoal">Ubah Data Member</h3>
+                <h3 id="editMemberModalTitle" class="text-sm font-bold text-charcoal">Ubah Data Member</h3>
                 <button type="button" onclick="closeEditMemberModal()" class="w-11 h-11 sm:w-8 sm:h-8 rounded-lg inline-flex items-center justify-center text-muted hover:text-charcoal hover:bg-cream font-bold text-base cursor-pointer" aria-label="Tutup modal">&times;</button>
             </div>
 

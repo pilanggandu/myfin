@@ -190,7 +190,7 @@
                         <!-- Hero Nominal Input Box -->
                         <div class="p-4 sm:p-5 rounded-xl bg-sidebar/70 border border-line">
                             <div class="flex items-center justify-between mb-2">
-                                <label for="amountInput" class="text-[11px] font-bold tracking-wider text-muted uppercase">
+                                <label for="amountDisplay" class="text-[11px] font-bold tracking-wider text-muted uppercase">
                                     2. Nominal Transaksi
                                 </label>
                                 <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-cream text-muted border border-line">
@@ -439,7 +439,7 @@
 
                             <div id="createSplitContainer" class="{{ old('is_split') ? '' : 'hidden' }} space-y-3 p-4 rounded-xl border border-forest/20 bg-forest/5 dark:bg-forest/10">
                                 <div class="flex items-center justify-between">
-                                    <span class="text-xs font-bold text-forest dark:text-forest-light">Daftar Alokasi Pemisahan</span>
+                                    <span class="text-xs font-bold text-forest dark:text-blue-300">Daftar Alokasi Pemisahan</span>
                                     <span class="text-[11px] text-muted">Minimal 2 alokasi</span>
                                 </div>
 

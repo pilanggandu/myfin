@@ -95,19 +95,19 @@
             <div class="text-xs font-bold text-charcoal mb-2">Penyesuaian Asumsi Baseline (What-If Override):</div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
                 <div>
-                    <label class="block text-[11px] font-semibold text-muted mb-1">Pemasukan Bulanan (Rp)</label>
+                    <label for="input-base-income" class="block text-[11px] font-semibold text-muted mb-1">Pemasukan Bulanan (Rp)</label>
                     <input type="number" id="input-base-income" value="{{ (int) $baseline['monthly_income'] }}" class="field-input text-xs font-mono font-bold w-full" onchange="runSimulation()">
                 </div>
                 <div>
-                    <label class="block text-[11px] font-semibold text-muted mb-1">Pengeluaran Rutin (Rp)</label>
+                    <label for="input-base-expense" class="block text-[11px] font-semibold text-muted mb-1">Pengeluaran Rutin (Rp)</label>
                     <input type="number" id="input-base-expense" value="{{ (int) $baseline['monthly_expense'] }}" class="field-input text-xs font-mono font-bold w-full" onchange="runSimulation()">
                 </div>
                 <div>
-                    <label class="block text-[11px] font-semibold text-muted mb-1">Cicilan Saat Ini (Rp)</label>
+                    <label for="input-base-debt" class="block text-[11px] font-semibold text-muted mb-1">Cicilan Saat Ini (Rp)</label>
                     <input type="number" id="input-base-debt" value="{{ (int) $baseline['monthly_debt'] }}" class="field-input text-xs font-mono font-bold w-full" onchange="runSimulation()">
                 </div>
                 <div>
-                    <label class="block text-[11px] font-semibold text-muted mb-1">Saldo Kas Likuid (Rp)</label>
+                    <label for="input-base-liquid" class="block text-[11px] font-semibold text-muted mb-1">Saldo Kas Likuid (Rp)</label>
                     <input type="number" id="input-base-liquid" value="{{ (int) $baseline['liquid_cash'] }}" class="field-input text-xs font-mono font-bold w-full" onchange="runSimulation()">
                 </div>
             </div>
@@ -158,13 +158,13 @@
                     <!-- Skenario A: Beli Kendaraan / Aset -->
                     <div id="fields-asset_purchase" class="space-y-4">
                         <div>
-                            <label class="block font-bold text-charcoal mb-1">Harga Beli Aset / Kendaraan (Rp)</label>
+                            <label for="asset-purchase_price" class="block font-bold text-charcoal mb-1">Harga Beli Aset / Kendaraan (Rp)</label>
                             <input type="number" id="asset-purchase_price" value="35000000" step="500000" min="0" class="field-input w-full font-mono font-bold" oninput="runSimulation()">
                             <span class="text-[11px] text-muted mt-0.5 block">Contoh: Rp 35.000.000 (Motor/Mobil/Laptop/Elektronik)</span>
                         </div>
 
                         <div>
-                            <label class="block font-bold text-charcoal mb-1">Metode Pembayaran</label>
+                            <span class="block font-bold text-charcoal mb-1">Metode Pembayaran</span>
                             <div class="grid grid-cols-2 gap-2">
                                 <label class="flex items-center gap-2 p-2.5 rounded-xl border border-line cursor-pointer bg-sidebar/40 has-[:checked]:border-forest has-[:checked]:bg-forest/5">
                                     <input type="radio" name="asset_payment_method" value="credit" checked onchange="toggleAssetPaymentMethod('credit')" class="text-forest focus:ring-forest/20">
@@ -179,7 +179,7 @@
 
                         <div id="asset-credit-details" class="space-y-3 p-3.5 rounded-xl bg-sidebar/30 border border-line">
                             <div>
-                                <label class="block font-bold text-charcoal mb-1">Uang Muka / DP (Rp)</label>
+                                <label for="asset-down_payment" class="block font-bold text-charcoal mb-1">Uang Muka / DP (Rp)</label>
                                 <input type="number" id="asset-down_payment" value="7000000" step="500000" min="0" class="field-input w-full font-mono font-bold" oninput="runSimulation()">
                                 <div class="flex items-center gap-1.5 mt-1.5 flex-wrap">
                                     <button type="button" onclick="setAssetDpPercent(10)" class="text-[10px] px-2 py-0.5 rounded bg-cream border border-line hover:border-forest font-bold">10%</button>
@@ -191,7 +191,7 @@
 
                             <div class="grid grid-cols-2 gap-2">
                                 <div>
-                                    <label class="block font-bold text-charcoal mb-1">Tenor (Bulan)</label>
+                                    <label for="asset-tenor_months" class="block font-bold text-charcoal mb-1">Tenor (Bulan)</label>
                                     <select id="asset-tenor_months" class="field-select w-full" onchange="runSimulation()">
                                         <option value="6">6 Bulan</option>
                                         <option value="12">12 Bulan (1 Thn)</option>
@@ -202,19 +202,19 @@
                                     </select>
                                 </div>
                                 <div>
-                                    <label class="block font-bold text-charcoal mb-1">Bunga / Margin (% p.a)</label>
+                                    <label for="asset-interest_rate" class="block font-bold text-charcoal mb-1">Bunga / Margin (% p.a)</label>
                                     <input type="number" id="asset-interest_rate" value="8.5" step="0.1" min="0" max="100" class="field-input w-full font-mono font-bold" oninput="runSimulation()">
                                 </div>
                             </div>
 
                             <div>
-                                <label class="block text-[11px] font-semibold text-muted mb-1">Atau Nominal Cicilan Pasti per Bulan (Opsional)</label>
+                                <label for="asset-manual_installment" class="block text-[11px] font-semibold text-muted mb-1">Atau Nominal Cicilan Pasti per Bulan (Opsional)</label>
                                 <input type="number" id="asset-manual_installment" placeholder="Kosongkan jika dihitung otomatis" class="field-input w-full font-mono" oninput="runSimulation()">
                             </div>
                         </div>
 
                         <div>
-                            <label class="block font-bold text-charcoal mb-1">Biaya Operasional Rutin Bulanan Baru (Opsional)</label>
+                            <label for="asset-running_cost" class="block font-bold text-charcoal mb-1">Biaya Operasional Rutin Bulanan Baru (Opsional)</label>
                             <input type="number" id="asset-running_cost" value="600000" step="50000" min="0" class="field-input w-full font-mono font-bold" oninput="runSimulation()">
                             <span class="text-[11px] text-muted mt-0.5 block">Bensin, servis, ganti oli, pajak tahunan/12, asuransi, dll.</span>
                         </div>
@@ -223,14 +223,14 @@
                     <!-- Skenario B: Cicilan / Pinjaman Baru -->
                     <div id="fields-loan_installment" class="space-y-4 hidden">
                         <div>
-                            <label class="block font-bold text-charcoal mb-1">Plafon Pokok Pinjaman (Rp)</label>
+                            <label for="loan-amount" class="block font-bold text-charcoal mb-1">Plafon Pokok Pinjaman (Rp)</label>
                             <input type="number" id="loan-amount" value="20000000" step="500000" min="0" class="field-input w-full font-mono font-bold" oninput="runSimulation()">
                             <span class="text-[11px] text-muted mt-0.5 block">KTA, Paylater, Pinjaman Bank, atau Pinjaman Karyawan</span>
                         </div>
 
                         <div class="grid grid-cols-2 gap-2">
                             <div>
-                                <label class="block font-bold text-charcoal mb-1">Tenor (Bulan)</label>
+                                <label for="loan-tenor_months" class="block font-bold text-charcoal mb-1">Tenor (Bulan)</label>
                                 <select id="loan-tenor_months" class="field-select w-full" onchange="runSimulation()">
                                     <option value="3">3 Bulan</option>
                                     <option value="6">6 Bulan</option>
@@ -241,19 +241,19 @@
                                 </select>
                             </div>
                             <div>
-                                <label class="block font-bold text-charcoal mb-1">Bunga (% Flat p.a)</label>
+                                <label for="loan-interest_rate" class="block font-bold text-charcoal mb-1">Bunga (% Flat p.a)</label>
                                 <input type="number" id="loan-interest_rate" value="9.0" step="0.1" min="0" max="100" class="field-input w-full font-mono font-bold" oninput="runSimulation()">
                             </div>
                         </div>
 
                         <div>
-                            <label class="block text-[11px] font-semibold text-muted mb-1">Atau Cicilan Pasti per Bulan (Opsional)</label>
+                            <label for="loan-manual_installment" class="block text-[11px] font-semibold text-muted mb-1">Atau Cicilan Pasti per Bulan (Opsional)</label>
                             <input type="number" id="loan-manual_installment" placeholder="Kosongkan jika dihitung otomatis" class="field-input w-full font-mono" oninput="runSimulation()">
                         </div>
 
                         <div class="grid grid-cols-2 gap-2 p-3 rounded-xl bg-sidebar/30 border border-line">
                             <div>
-                                <label class="block font-bold text-charcoal mb-1">Biaya Admin / Provisi</label>
+                                <label for="loan-admin_fee" class="block font-bold text-charcoal mb-1">Biaya Admin / Provisi</label>
                                 <input type="number" id="loan-admin_fee" value="500000" step="50000" min="0" class="field-input w-full font-mono" oninput="runSimulation()">
                             </div>
                             <div class="flex items-center pt-5">
@@ -268,24 +268,24 @@
                     <!-- Skenario C: Target Tabungan -->
                     <div id="fields-saving_target" class="space-y-4 hidden">
                         <div>
-                            <label class="block font-bold text-charcoal mb-1">Target Nominal yang Ingin Dicapai (Rp)</label>
+                            <label for="saving-target_amount" class="block font-bold text-charcoal mb-1">Target Nominal yang Ingin Dicapai (Rp)</label>
                             <input type="number" id="saving-target_amount" value="50000000" step="1000000" min="0" class="field-input w-full font-mono font-bold" oninput="runSimulation()">
                             <span class="text-[11px] text-muted mt-0.5 block">Contoh: Dana Darurat, Dana Pendidikan, Liburan, DP Rumah</span>
                         </div>
 
                         <div class="grid grid-cols-2 gap-2">
                             <div>
-                                <label class="block font-bold text-charcoal mb-1">Jangka Waktu (Bulan)</label>
+                                <label for="saving-target_months" class="block font-bold text-charcoal mb-1">Jangka Waktu (Bulan)</label>
                                 <input type="number" id="saving-target_months" value="24" min="1" max="240" class="field-input w-full font-mono font-bold" oninput="runSimulation()">
                             </div>
                             <div>
-                                <label class="block font-bold text-charcoal mb-1">Imbal Hasil Investasi (% p.a)</label>
+                                <label for="saving-return_rate" class="block font-bold text-charcoal mb-1">Imbal Hasil Investasi (% p.a)</label>
                                 <input type="number" id="saving-return_rate" value="5.0" step="0.5" min="0" max="50" class="field-input w-full font-mono font-bold" oninput="runSimulation()">
                             </div>
                         </div>
 
                         <div>
-                            <label class="block text-[11px] font-semibold text-muted mb-1">Atau Setoran Tetap per Bulan (Rp - Opsional)</label>
+                            <label for="saving-manual_deposit" class="block text-[11px] font-semibold text-muted mb-1">Atau Setoran Tetap per Bulan (Rp - Opsional)</label>
                             <input type="number" id="saving-manual_deposit" placeholder="Kosongkan agar dihitung otomatis dari target" class="field-input w-full font-mono" oninput="runSimulation()">
                         </div>
                     </div>
@@ -501,15 +501,15 @@
     </div>
 
     <!-- Modal Simpan Skenario -->
-    <div id="save-simulation-modal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden">
-        <div class="panel-card bg-panel border border-line rounded-2xl max-w-md w-full p-4 sm:p-6 shadow-2xl my-3 sm:my-0">
+    <div id="save-simulation-modal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden" role="dialog" aria-modal="true" aria-labelledby="saveSimulationModalTitle" onclick="if (event.target === this) this.classList.add('hidden')">
+        <div class="panel-card bg-panel border border-line rounded-2xl max-w-md w-full p-4 sm:p-6 shadow-2xl my-3 sm:my-0" onclick="event.stopPropagation()">
             <div class="flex items-start justify-between gap-3 mb-4">
                 <div>
-                    <h3 class="font-serif text-xl text-forest font-normal mb-1">Simpan Skenario Keputusan</h3>
+                    <h3 id="saveSimulationModalTitle" class="font-serif text-xl text-forest font-normal mb-1">Simpan Skenario Keputusan</h3>
                     <p class="text-xs text-muted">Beri judul agar mudah diingat dan dibandingkan nantinya.</p>
                 </div>
-                <button type="button" onclick="document.getElementById('save-simulation-modal').classList.add('hidden')" class="w-8 h-8 rounded-lg text-muted hover:text-charcoal transition cursor-pointer inline-flex items-center justify-center">
-                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <button type="button" onclick="document.getElementById('save-simulation-modal').classList.add('hidden')" class="min-w-[44px] min-h-[44px] sm:min-w-[32px] sm:min-h-[32px] rounded-lg text-muted hover:text-charcoal transition cursor-pointer inline-flex items-center justify-center" aria-label="Tutup modal simpan skenario">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
                     </svg>
                 </button>
@@ -525,12 +525,12 @@
                 <div id="save-hidden-parameters"></div>
 
                 <div>
-                    <label class="block font-bold text-charcoal mb-1.5 uppercase tracking-wider">Judul Skenario</label>
+                    <label for="save-title" class="block font-bold text-charcoal mb-1.5 uppercase tracking-wider">Judul Skenario</label>
                     <input type="text" name="title" id="save-title" placeholder="Contoh: Beli Motor NMAX Kredit 3 Tahun" required class="field-input w-full text-xs">
                 </div>
 
                 <div>
-                    <label class="block font-bold text-charcoal mb-1.5 uppercase tracking-wider">Catatan Tambahan (Opsional)</label>
+                    <label for="save-description" class="block font-bold text-charcoal mb-1.5 uppercase tracking-wider">Catatan Tambahan (Opsional)</label>
                     <textarea name="description" id="save-description" rows="3" placeholder="Contoh: Perbandingan DP 20% vs DP 30% dari tabungan gaji ke-13" class="field-input w-full text-xs"></textarea>
                 </div>
 

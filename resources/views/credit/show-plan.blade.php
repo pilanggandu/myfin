@@ -201,8 +201,7 @@
                 </div>
                 <form method="POST" action="{{ route('credit.plans.markOverduePaidWithoutCash', $plan) }}" onsubmit="return confirm('Tandai seluruh {{ $overduePending->count() }} cicilan lampau sebagai lunas tanpa memotong saldo kas/bank?')">
                     @csrf
-                    <button type="submit" class="min-h-[40px] px-4 py-2 bg-charcoal text-white hover:bg-charcoal/90 rounded-lg font-bold text-xs whitespace-nowrap shadow-xs cursor-pointer flex items-center gap-1.5">
-                        <span>⚡</span>
+                    <button type="submit" class="btn-arus-primary min-h-[44px] sm:min-h-[40px] px-4 py-2 font-bold text-xs whitespace-nowrap shadow-xs cursor-pointer">
                         <span>Tandai {{ $overduePending->count() }} Cicilan Lampau Lunas Sekaligus</span>
                     </button>
                 </form>
@@ -608,7 +607,7 @@
     @endif
 
     <!-- Modal Pembayaran Cicilan -->
-    <div id="paymentModal" onclick="if (event.target === this) closePaymentModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60 backdrop-blur-xs">
+    <div id="paymentModal" role="dialog" aria-modal="true" aria-labelledby="paymentModalTitle" onclick="if (event.target === this) closePaymentModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60 backdrop-blur-xs">
         <div class="panel-card bg-panel w-full max-w-md rounded-2xl border border-line shadow-2xl p-4 sm:p-6 relative my-3 sm:my-0 max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto">
             <div class="flex items-center justify-between gap-2 pb-3 border-b border-line mb-4">
                 <div class="min-w-0">
@@ -756,7 +755,7 @@
     </div>
 
     <!-- Modal Tandai Lunas Tanpa Potong Kas -->
-    <div id="markPaidModal" onclick="if (event.target === this) closeMarkPaidModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60 backdrop-blur-xs">
+    <div id="markPaidModal" role="dialog" aria-modal="true" aria-labelledby="markPaidModalTitle" onclick="if (event.target === this) closeMarkPaidModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60 backdrop-blur-xs">
         <div class="panel-card bg-panel w-full max-w-md rounded-2xl border border-line shadow-2xl p-4 sm:p-6 relative my-3 sm:my-0 max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto">
             <div class="flex items-center justify-between gap-2 pb-3 border-b border-line mb-4">
                 <div class="min-w-0">
@@ -807,11 +806,11 @@
     </div>
 
     <!-- Modal Pelunasan Dipercepat Sekaligus -->
-    <div id="payoffModal" onclick="if (event.target === this) closePayoffModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60 backdrop-blur-xs">
+    <div id="payoffModal" role="dialog" aria-modal="true" aria-labelledby="payoffModalTitle" onclick="if (event.target === this) closePayoffModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60 backdrop-blur-xs">
         <div class="panel-card bg-panel w-full max-w-md rounded-2xl border border-line shadow-2xl p-4 sm:p-6 relative my-3 sm:my-0 max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto">
             <div class="flex items-center justify-between gap-2 pb-3 border-b border-line mb-4">
                 <div class="min-w-0">
-                    <h3 class="font-serif text-lg text-charcoal font-medium">⚡ Pelunasan Sekaligus</h3>
+                    <h3 id="payoffModalTitle" class="font-serif text-lg text-charcoal font-medium">⚡ Pelunasan Sekaligus</h3>
                     <p class="text-xs text-muted truncate">{{ $plan->name }} ({{ $plan->pendingInstallments->count() }} cicilan tersisa)</p>
                 </div>
                 <button type="button" onclick="closePayoffModal()" class="w-11 h-11 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-muted hover:text-charcoal hover:bg-cream cursor-pointer shrink-0" aria-label="Tutup modal">✕</button>
@@ -925,7 +924,7 @@
     </div>
 
     <!-- Modal Catat Nota Kredit / Debit -->
-    <div id="noteModal" onclick="if (event.target === this) closeNoteModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60 backdrop-blur-xs">
+    <div id="noteModal" role="dialog" aria-modal="true" aria-labelledby="noteModalTitle" onclick="if (event.target === this) closeNoteModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60 backdrop-blur-xs">
         <div class="panel-card bg-panel w-full max-w-lg rounded-2xl border border-line shadow-2xl p-4 sm:p-6 relative my-3 sm:my-0 max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto">
             <div class="flex items-center justify-between gap-2 pb-3 border-b border-line mb-4">
                 <div class="min-w-0">
@@ -1046,11 +1045,11 @@
     </div>
 
     <!-- Modal Edit Tanggal Rencana & Jadwal Cicilan -->
-    <div id="editDatesModal" onclick="if (event.target === this) closeEditDatesModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60 backdrop-blur-xs">
+    <div id="editDatesModal" role="dialog" aria-modal="true" aria-labelledby="editDatesModalTitle" onclick="if (event.target === this) closeEditDatesModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60 backdrop-blur-xs">
         <div class="panel-card bg-panel w-full max-w-lg rounded-2xl border border-line shadow-2xl p-4 sm:p-6 relative my-3 sm:my-0 max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto">
             <div class="flex items-center justify-between gap-2 pb-3 border-b border-line mb-4">
                 <div class="min-w-0">
-                    <h3 class="font-serif text-lg text-charcoal font-medium">Edit Tanggal</h3>
+                    <h3 id="editDatesModalTitle" class="font-serif text-lg text-charcoal font-medium">Edit Tanggal</h3>
                     <p class="text-xs text-muted truncate">{{ $plan->name }}</p>
                 </div>
                 <button type="button" onclick="closeEditDatesModal()" class="w-11 h-11 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-muted hover:text-charcoal hover:bg-cream cursor-pointer shrink-0" aria-label="Tutup modal">✕</button>
@@ -1183,7 +1182,7 @@
     </div>
 
     <!-- Modal Edit Tanggal Jatuh Tempo Satu Cicilan -->
-    <div id="editSingleDueDateModal" onclick="if (event.target === this) closeEditSingleDueDateModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60 backdrop-blur-xs">
+    <div id="editSingleDueDateModal" role="dialog" aria-modal="true" aria-labelledby="singleDueDateModalTitle" onclick="if (event.target === this) closeEditSingleDueDateModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60 backdrop-blur-xs">
         <div class="panel-card bg-panel w-full max-w-md rounded-2xl border border-line shadow-2xl p-4 sm:p-6 relative my-3 sm:my-0">
             <div class="flex items-center justify-between gap-2 pb-3 border-b border-line mb-4">
                 <div class="min-w-0">
@@ -1228,7 +1227,7 @@
     </div>
 
     <!-- Modal Edit Nominal Pokok, Bunga & Admin Satu Cicilan -->
-    <div id="editInstallmentAmountsModal" onclick="if (event.target === this) closeEditInstallmentAmountsModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60 backdrop-blur-xs">
+    <div id="editInstallmentAmountsModal" role="dialog" aria-modal="true" aria-labelledby="editInstAmountsTitle" onclick="if (event.target === this) closeEditInstallmentAmountsModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60 backdrop-blur-xs">
         <div class="panel-card bg-panel w-full max-w-md rounded-2xl border border-line shadow-2xl p-4 sm:p-6 relative my-3 sm:my-0 max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto">
             <div class="flex items-center justify-between gap-2 pb-3 border-b border-line mb-4">
                 <div class="min-w-0">

@@ -12,19 +12,19 @@
         <div class="flex flex-wrap items-center gap-2">
             <a 
                 href="{{ route('transactions.import.sample') }}" 
-                class="btn-arus-secondary inline-flex items-center gap-1.5 min-h-[40px] px-3 text-xs font-semibold"
+                class="btn-arus-secondary inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3 text-xs font-semibold"
                 title="Unduh berkas contoh CSV dengan format yang didukung"
             >
-                <svg class="w-4 h-4 text-forest dark:text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <svg class="w-4 h-4 text-forest" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
                 </svg>
                 <span>Unduh Contoh CSV</span>
             </a>
             <a 
                 href="{{ route('transaction-rules.index') }}" 
-                class="btn-arus-secondary inline-flex items-center gap-1.5 min-h-[40px] px-3 text-xs font-semibold"
+                class="btn-arus-secondary inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3 text-xs font-semibold"
             >
-                <svg class="w-4 h-4 text-forest dark:text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <svg class="w-4 h-4 text-forest" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09ZM18.259 8.715 18 9.75l-.259-1.035a3.375 3.375 0 0 0-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 0 0 2.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 0 0 2.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 0 0-2.456 2.456Z" />
                 </svg>
                 <span>Kelola Aturan ({{ $activeRulesCount }} Aktif)</span>
@@ -42,67 +42,97 @@
 
                         <!-- Pilihan Rekening Tujuan -->
                         <div>
-                            <label class="block text-xs font-bold text-charcoal mb-1.5">
-                                Rekening Tujuan Utama <span class="text-rose-500">*</span>
+                            <label for="importAccountId" class="block text-xs font-bold text-charcoal mb-1.5">
+                                Rekening Tujuan Utama <span class="text-red">*</span>
                             </label>
-                            <select name="account_id" class="field-select w-full text-xs" required>
+                            <select id="importAccountId" name="account_id" class="field-select w-full text-xs @error('account_id') has-error @enderror" required>
                                 <option value="">-- Pilih Rekening Penyimpan Mutasi --</option>
                                 @foreach ($accounts as $acc)
-                                    <option value="{{ $acc->id }}" {{ (old('account_id') == $acc->id || $acc->is_default) ? 'selected' : '' }}>
+                                    <option value="{{ $acc->id }}" {{ (old('account_id') == $acc->id || (! old('account_id') && $acc->is_default)) ? 'selected' : '' }}>
                                         {{ $acc->name }} ({{ ucfirst($acc->type) }}) - Saldo: Rp {{ number_format((float) $acc->current_balance, 0, ',', '.') }}
                                     </option>
                                 @endforeach
                             </select>
-                            <p class="text-[11px] text-muted mt-1">Transaksí yang diimpor akan dibukukan ke rekening ini secara otomatis.</p>
+                            @error('account_id')
+                                <div class="field-error">{{ $message }}</div>
+                            @enderror
+                            <p class="text-[11px] text-muted mt-1">Transaksi yang diimpor akan dibukukan ke rekening ini secara otomatis.</p>
                         </div>
 
+                        @php
+                            $initialImportTab = old('pasted_csv') ? 'text' : 'file';
+                        @endphp
+
                         <!-- Opsi Input: Berkas atau Teks -->
-                        <div x-data="{ tab: 'file' }">
-                            <div class="flex items-center gap-2 border-b border-line mb-4">
-                                <button 
-                                    type="button" 
-                                    @click="tab = 'file'" 
-                                    :class="tab === 'file' ? 'border-forest text-forest dark:border-emerald-400 dark:text-emerald-400 font-bold' : 'border-transparent text-muted hover:text-charcoal font-semibold'"
-                                    class="pb-2 text-xs border-b-2 transition"
+                        <div id="csvImportInputTabs" data-active-tab="{{ $initialImportTab }}">
+                            <div class="flex items-center gap-2 border-b border-line mb-4" role="tablist" aria-label="Metode input data CSV">
+                                <button
+                                    type="button"
+                                    id="importTabBtnFile"
+                                    role="tab"
+                                    aria-controls="importPanelFile"
+                                    aria-selected="{{ $initialImportTab === 'file' ? 'true' : 'false' }}"
+                                    onclick="switchCsvImportTab('file')"
+                                    class="min-h-[44px] sm:min-h-0 px-2 pb-2.5 sm:pb-2 text-xs border-b-2 transition cursor-pointer {{ $initialImportTab === 'file' ? 'border-forest text-forest font-bold' : 'border-transparent text-muted hover:text-charcoal font-semibold' }}"
                                 >
                                     Unggah Berkas CSV
                                 </button>
-                                <button 
-                                    type="button" 
-                                    @click="tab = 'text'" 
-                                    :class="tab === 'text' ? 'border-forest text-forest dark:border-emerald-400 dark:text-emerald-400 font-bold' : 'border-transparent text-muted hover:text-charcoal font-semibold'"
-                                    class="pb-2 text-xs border-b-2 transition"
+                                <button
+                                    type="button"
+                                    id="importTabBtnText"
+                                    role="tab"
+                                    aria-controls="importPanelText"
+                                    aria-selected="{{ $initialImportTab === 'text' ? 'true' : 'false' }}"
+                                    onclick="switchCsvImportTab('text')"
+                                    class="min-h-[44px] sm:min-h-0 px-2 pb-2.5 sm:pb-2 text-xs border-b-2 transition cursor-pointer {{ $initialImportTab === 'text' ? 'border-forest text-forest font-bold' : 'border-transparent text-muted hover:text-charcoal font-semibold' }}"
                                 >
                                     Tempel Teks / Tabel CSV
                                 </button>
                             </div>
 
-                            <div x-show="tab === 'file'" class="space-y-3">
-                                <label class="block text-xs font-bold text-charcoal mb-1">Pilih Berkas CSV / TXT</label>
+                            <div
+                                id="importPanelFile"
+                                role="tabpanel"
+                                aria-labelledby="importTabBtnFile"
+                                class="space-y-3 {{ $initialImportTab === 'file' ? '' : 'hidden' }}"
+                            >
+                                <label for="importCsvFile" class="block text-xs font-bold text-charcoal mb-1">Pilih Berkas CSV / TXT</label>
                                 <div class="border-2 border-dashed border-line rounded-2xl p-6 text-center hover:border-forest/50 transition bg-sidebar/30">
-                                    <svg class="w-10 h-10 mx-auto text-muted mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <svg class="w-10 h-10 mx-auto text-muted mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m6.75 12-3-3m0 0-3 3m3-3v6m-1.5-15H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
                                     </svg>
-                                    <input type="file" name="csv_file" accept=".csv,.txt" class="text-xs text-muted file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-forest file:text-white hover:file:bg-forest/90 cursor-pointer">
+                                    <input id="importCsvFile" type="file" name="csv_file" accept=".csv,.txt" class="text-xs text-muted file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-forest file:text-white hover:file:bg-forest-hover cursor-pointer">
                                     <p class="text-[11px] text-muted mt-2">Mendukung format pemisah koma (,), titik koma (;), atau tabulator (\t).</p>
                                 </div>
+                                @error('csv_file')
+                                    <div class="field-error">{{ $message }}</div>
+                                @enderror
                             </div>
 
-                            <div x-show="tab === 'text'" style="display: none;" class="space-y-2">
-                                <label class="block text-xs font-bold text-charcoal mb-1">Tempelkan Data Baris CSV</label>
-                                <textarea 
-                                    name="pasted_csv" 
-                                    rows="8" 
-                                    placeholder="Tanggal,Keterangan,Nominal,Jenis&#10;16/11/2026,Kopi Kenangan,24000,Pengeluaran&#10;15/11/2026,Gaji Bulanan,8500000,Pemasukan" 
-                                    class="field-input font-mono text-xs w-full"
-                                ></textarea>
+                            <div
+                                id="importPanelText"
+                                role="tabpanel"
+                                aria-labelledby="importTabBtnText"
+                                class="space-y-2 {{ $initialImportTab === 'text' ? '' : 'hidden' }}"
+                            >
+                                <label for="importPastedCsv" class="block text-xs font-bold text-charcoal mb-1">Tempelkan Data Baris CSV</label>
+                                <textarea
+                                    id="importPastedCsv"
+                                    name="pasted_csv"
+                                    rows="8"
+                                    placeholder="Tanggal,Keterangan,Nominal,Jenis&#10;16/11/2026,Kopi Kenangan,24000,Pengeluaran&#10;15/11/2026,Gaji Bulanan,8500000,Pemasukan"
+                                    class="field-input font-mono text-xs w-full @error('pasted_csv') has-error @enderror"
+                                >{{ old('pasted_csv') }}</textarea>
+                                @error('pasted_csv')
+                                    <div class="field-error">{{ $message }}</div>
+                                @enderror
                                 <p class="text-[11px] text-muted">Salin langsung dari spreadsheet (Excel/Google Sheets) atau teks mutasi bank.</p>
                             </div>
                         </div>
 
                         <div class="pt-2">
-                            <button type="submit" class="btn-arus-primary w-full py-3 text-xs font-bold flex items-center justify-center gap-2">
-                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <button type="submit" class="btn-arus-primary w-full min-h-[44px] py-3 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
                                 </svg>
                                 <span>Pratinjau &amp; Jalankan Aturan Otomatis</span>
@@ -112,11 +142,46 @@
                 </div>
             </div>
 
+            <script>
+                function switchCsvImportTab(tab) {
+                    const container = document.getElementById('csvImportInputTabs');
+                    const btnFile = document.getElementById('importTabBtnFile');
+                    const btnText = document.getElementById('importTabBtnText');
+                    const panelFile = document.getElementById('importPanelFile');
+                    const panelText = document.getElementById('importPanelText');
+                    const fileInput = document.getElementById('importCsvFile');
+                    const textInput = document.getElementById('importPastedCsv');
+
+                    if (!container || !btnFile || !btnText || !panelFile || !panelText) {
+                        return;
+                    }
+
+                    const isFile = tab === 'file';
+                    container.dataset.activeTab = isFile ? 'file' : 'text';
+
+                    btnFile.setAttribute('aria-selected', isFile ? 'true' : 'false');
+                    btnText.setAttribute('aria-selected', isFile ? 'false' : 'true');
+
+                    btnFile.className = 'min-h-[44px] sm:min-h-0 px-2 pb-2.5 sm:pb-2 text-xs border-b-2 transition cursor-pointer ' +
+                        (isFile ? 'border-forest text-forest font-bold' : 'border-transparent text-muted hover:text-charcoal font-semibold');
+                    btnText.className = 'min-h-[44px] sm:min-h-0 px-2 pb-2.5 sm:pb-2 text-xs border-b-2 transition cursor-pointer ' +
+                        (!isFile ? 'border-forest text-forest font-bold' : 'border-transparent text-muted hover:text-charcoal font-semibold');
+
+                    panelFile.classList.toggle('hidden', !isFile);
+                    panelText.classList.toggle('hidden', isFile);
+
+                    if (!isFile && fileInput) {
+                        fileInput.value = '';
+                        textInput?.focus();
+                    }
+                }
+            </script>
+
             <!-- Panduan & Format Kolom -->
             <div class="space-y-4">
                 <div class="panel-card p-5">
                     <h3 class="font-serif font-bold text-sm text-charcoal mb-3 flex items-center gap-1.5">
-                        <svg class="w-4 h-4 text-forest dark:text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <svg class="w-4 h-4 text-forest" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z" />
                         </svg>
                         <span>Aturan Otomatis Transaksi</span>

@@ -38,7 +38,8 @@
             </form>
         </x-panel>
 
-        <x-panel :title="$user->has_password ? 'Ubah Kata Sandi' : 'Buat Kata Sandi Akun'" :subtitle="!$user->has_password ? 'Akun Anda belum memiliki kata sandi mandiri. Buat kata sandi agar dapat masuk menggunakan email dan password.' : 'Perbarui kata sandi untuk mengamankan akun Anda.'">
+        <div id="password-section">
+            <x-panel :title="$user->has_password ? 'Ubah Kata Sandi' : 'Buat Kata Sandi Akun'" :subtitle="!$user->has_password ? 'Akun Anda belum memiliki kata sandi mandiri. Buat kata sandi agar dapat masuk menggunakan email dan password.' : 'Perbarui kata sandi untuk mengamankan akun Anda.'">
             <form method="POST" action="{{ route('profile.password') }}" novalidate>
                 @csrf
                 @method('PUT')
@@ -83,6 +84,7 @@
                 </div>
             </form>
         </x-panel>
+        </div>
 
         <div class="lg:col-span-2">
             <x-panel title="Metode Masuk & Akun Terhubung" subtitle="Kelola integrasi login sosial untuk masuk ke akun ARUS Anda dengan cepat dan praktis.">
@@ -213,11 +215,11 @@
                     </div>
                 </div>
 
-                @if ($errors->hasAny(['modules', 'accounts', 'categories', 'credit', 'space_id']) || (old('space_id') && $errors->has('password')))
+                @if ($errors->hasAny(['modules', 'accounts', 'categories', 'credit', 'space_id', 'confirm_space_name']) || (old('space_id') && $errors->has('password')))
                     <div class="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs space-y-1" role="alert">
                         <div class="font-bold">Pembersihan data tidak dapat diproses:</div>
                         <ul class="list-disc pl-4 space-y-0.5">
-                            @foreach (['space_id', 'modules', 'accounts', 'credit', 'categories', 'password'] as $errKey)
+                            @foreach (['space_id', 'modules', 'accounts', 'credit', 'categories', 'password', 'confirm_space_name'] as $errKey)
                                 @if ($errors->has($errKey) && ($errKey !== 'password' || old('space_id')))
                                     <li>{{ $errors->first($errKey) }}</li>
                                 @endif
@@ -294,11 +296,11 @@
                 <!-- Pilihan Ruang Keuangan -->
                 <div>
                     <label for="cleanSpaceSelect" class="block text-xs font-bold text-charcoal mb-1">
-                        Pilih Ruang Keuangan yang Dibersihkan <span class="text-rose-500">*</span>
+                        Pilih Ruang Keuangan yang Dibersihkan <span class="text-red">*</span>
                     </label>
-                    <select name="space_id" id="cleanSpaceSelect" class="field-select w-full text-xs" required>
+                    <select name="space_id" id="cleanSpaceSelect" class="field-select w-full text-xs" required onchange="syncCleanSpaceHint()">
                         @foreach ($ownedSpaces as $sp)
-                            <option value="{{ $sp->id }}" {{ $currentSpace && $currentSpace->id === $sp->id ? 'selected' : '' }}>
+                            <option value="{{ $sp->id }}" data-space-name="{{ $sp->name }}" {{ (old('space_id') ? (int) old('space_id') === (int) $sp->id : ($currentSpace && $currentSpace->id === $sp->id)) ? 'selected' : '' }}>
                                 {{ $sp->name }} ({{ $sp->type === 'personal' ? 'Personal' : 'Bersama' }})
                             </option>
                         @endforeach
@@ -309,171 +311,191 @@
                 </div>
 
                 <!-- Checkbox Pilihan Modul -->
-                <div class="space-y-2 border-t border-line pt-3">
-                    <div class="flex items-center justify-between mb-2">
-                        <span class="text-xs font-bold text-charcoal">Modul yang Ingin Dibersihkan:</span>
-                        <button type="button" onclick="toggleSelectAllModules()" id="btnSelectAllModules" class="text-xs text-forest hover:underline font-bold cursor-pointer">
-                            Pilih Semua
+                <div class="space-y-3 border-t border-line pt-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold text-charcoal">1. Data Operasional &amp; Perencanaan:</span>
+                        <button type="button" onclick="toggleSelectOperationalModules()" id="btnSelectAllModules" class="min-h-[44px] sm:min-h-0 px-2 text-xs text-forest hover:underline font-bold cursor-pointer">
+                            Pilih Semua Operasional
                         </button>
                     </div>
 
-                    <!-- Modul Transaksi -->
-                    <label class="flex items-start gap-2.5 p-2 rounded-lg hover:bg-cream transition cursor-pointer">
-                        <input type="checkbox" name="transactions" value="1" id="chk_transactions" class="clean-module-chk rounded border-line text-rose-600 focus:ring-rose-500 mt-0.5" checked onchange="onModuleCheckboxChange(this)">
-                        <div>
-                            <div class="text-xs font-bold text-charcoal">Transaksi & Jurnal Pembukuan</div>
-                            <div class="text-[11px] text-muted">Menghapus seluruh pemasukan, pengeluaran, transfer, dan log audit mutasi.</div>
-                        </div>
-                    </label>
+                    <div class="space-y-1">
+                        <label class="flex items-start gap-2.5 p-2 min-h-[44px] rounded-lg hover:bg-cream transition cursor-pointer">
+                            <input type="checkbox" name="transactions" value="1" id="chk_transactions" class="field-checkbox clean-module-chk clean-operational-chk mt-0.5" checked onchange="onModuleCheckboxChange(this)">
+                            <div>
+                                <div class="text-xs font-bold text-charcoal">Transaksi &amp; Jurnal Pembukuan</div>
+                                <div class="text-[11px] text-muted">Menghapus seluruh pemasukan, pengeluaran, transfer, dan log audit mutasi.</div>
+                            </div>
+                        </label>
 
-                    <!-- Modul Anggaran -->
-                    <label class="flex items-start gap-2.5 p-2 rounded-lg hover:bg-cream transition cursor-pointer">
-                        <input type="checkbox" name="budgets" value="1" id="chk_budgets" class="clean-module-chk rounded border-line text-rose-600 focus:ring-rose-500 mt-0.5" onchange="onModuleCheckboxChange(this)">
-                        <div>
-                            <div class="text-xs font-bold text-charcoal">Batas Anggaran Bulanan (Budgets)</div>
-                            <div class="text-[11px] text-muted">Menghapus seluruh limit anggaran pada kategori pengeluaran.</div>
-                        </div>
-                    </label>
+                        <label class="flex items-start gap-2.5 p-2 min-h-[44px] rounded-lg hover:bg-cream transition cursor-pointer">
+                            <input type="checkbox" name="budgets" value="1" id="chk_budgets" class="field-checkbox clean-module-chk clean-operational-chk mt-0.5" onchange="onModuleCheckboxChange(this)">
+                            <div>
+                                <div class="text-xs font-bold text-charcoal">Batas Anggaran Bulanan (Budgets)</div>
+                                <div class="text-[11px] text-muted">Menghapus seluruh limit anggaran pada kategori pengeluaran.</div>
+                            </div>
+                        </label>
 
-                    <!-- Modul Jadwal Berulang -->
-                    <label class="flex items-start gap-2.5 p-2 rounded-lg hover:bg-cream transition cursor-pointer">
-                        <input type="checkbox" name="recurring" value="1" id="chk_recurring" class="clean-module-chk rounded border-line text-rose-600 focus:ring-rose-500 mt-0.5" onchange="onModuleCheckboxChange(this)">
-                        <div>
-                            <div class="text-xs font-bold text-charcoal">Jadwal Berulang (Recurring)</div>
-                            <div class="text-[11px] text-muted">Menghapus seluruh jadwal pembayaran dan transfer berkala beserta riwayat kejadiannya.</div>
-                        </div>
-                    </label>
+                        <label class="flex items-start gap-2.5 p-2 min-h-[44px] rounded-lg hover:bg-cream transition cursor-pointer">
+                            <input type="checkbox" name="recurring" value="1" id="chk_recurring" class="field-checkbox clean-module-chk clean-operational-chk mt-0.5" onchange="onModuleCheckboxChange(this)">
+                            <div>
+                                <div class="text-xs font-bold text-charcoal">Jadwal Berulang (Recurring)</div>
+                                <div class="text-[11px] text-muted">Menghapus seluruh jadwal pembayaran dan transfer berkala beserta riwayat kejadiannya.</div>
+                            </div>
+                        </label>
 
-                    <!-- Modul Kredit & Cicilan -->
-                    <label class="flex items-start gap-2.5 p-2 rounded-lg hover:bg-cream transition cursor-pointer">
-                        <input type="checkbox" name="credit" value="1" id="chk_credit" class="clean-module-chk rounded border-line text-rose-600 focus:ring-rose-500 mt-0.5" onchange="onModuleCheckboxChange(this)">
-                        <div>
-                            <div class="text-xs font-bold text-charcoal">Kredit, Cicilan, Fasilitas & Nota</div>
-                            <div class="text-[11px] text-muted">Menghapus fasilitas kredit, kartu kredit/paylater, rencana cicilan, angsuran, pembayaran tagihan, dan nota kredit/debit.</div>
-                        </div>
-                    </label>
+                        <label class="flex items-start gap-2.5 p-2 min-h-[44px] rounded-lg hover:bg-cream transition cursor-pointer">
+                            <input type="checkbox" name="credit" value="1" id="chk_credit" class="field-checkbox clean-module-chk clean-operational-chk mt-0.5" onchange="onModuleCheckboxChange(this)">
+                            <div>
+                                <div class="text-xs font-bold text-charcoal">Kredit, Cicilan, Fasilitas &amp; Nota</div>
+                                <div class="text-[11px] text-muted">Menghapus fasilitas kredit, kartu kredit/paylater, rencana cicilan, angsuran, pembayaran tagihan, dan nota kredit/debit.</div>
+                            </div>
+                        </label>
 
-                    <!-- Modul Target & Bersama -->
-                    <label class="flex items-start gap-2.5 p-2 rounded-lg hover:bg-cream transition cursor-pointer">
-                        <input type="checkbox" name="goals" value="1" id="chk_goals" class="clean-module-chk rounded border-line text-rose-600 focus:ring-rose-500 mt-0.5" onchange="onModuleCheckboxChange(this)">
-                        <div>
-                            <div class="text-xs font-bold text-charcoal">Target Keuangan & Kontribusi</div>
-                            <div class="text-[11px] text-muted">Menghapus seluruh target tabungan beserta riwayat setoran dan penarikannya.</div>
-                        </div>
-                    </label>
+                        <label class="flex items-start gap-2.5 p-2 min-h-[44px] rounded-lg hover:bg-cream transition cursor-pointer">
+                            <input type="checkbox" name="goals" value="1" id="chk_goals" class="field-checkbox clean-module-chk clean-operational-chk mt-0.5" onchange="onModuleCheckboxChange(this)">
+                            <div>
+                                <div class="text-xs font-bold text-charcoal">Target Keuangan &amp; Kontribusi</div>
+                                <div class="text-[11px] text-muted">Menghapus seluruh target tabungan beserta riwayat setoran dan penarikannya.</div>
+                            </div>
+                        </label>
 
-                    <!-- Modul Short Plan -->
-                    <label class="flex items-start gap-2.5 p-2 rounded-lg hover:bg-cream transition cursor-pointer">
-                        <input type="checkbox" name="short_plans" value="1" id="chk_short_plans" class="clean-module-chk rounded border-line text-rose-600 focus:ring-rose-500 mt-0.5" onchange="onModuleCheckboxChange(this)">
-                        <div>
-                            <div class="text-xs font-bold text-charcoal">Short Plan</div>
-                            <div class="text-[11px] text-muted">Menghapus seluruh rencana belanja jangka pendek beserta daftar itemnya.</div>
-                        </div>
-                    </label>
+                        <label class="flex items-start gap-2.5 p-2 min-h-[44px] rounded-lg hover:bg-cream transition cursor-pointer">
+                            <input type="checkbox" name="short_plans" value="1" id="chk_short_plans" class="field-checkbox clean-module-chk clean-operational-chk mt-0.5" onchange="onModuleCheckboxChange(this)">
+                            <div>
+                                <div class="text-xs font-bold text-charcoal">Short Plan</div>
+                                <div class="text-[11px] text-muted">Menghapus seluruh rencana belanja jangka pendek beserta daftar itemnya.</div>
+                            </div>
+                        </label>
 
-                    <!-- Modul Pemasukan Terencana -->
-                    <label class="flex items-start gap-2.5 p-2 rounded-lg hover:bg-cream transition cursor-pointer">
-                        <input type="checkbox" name="planned_incomes" value="1" id="chk_planned_incomes" class="clean-module-chk rounded border-line text-rose-600 focus:ring-rose-500 mt-0.5" onchange="onModuleCheckboxChange(this)">
-                        <div>
-                            <div class="text-xs font-bold text-charcoal">Pemasukan Terencana (Proyeksi)</div>
-                            <div class="text-[11px] text-muted">Menghapus daftar pemasukan terjadwal pada proyeksi arus kas.</div>
-                        </div>
-                    </label>
+                        <label class="flex items-start gap-2.5 p-2 min-h-[44px] rounded-lg hover:bg-cream transition cursor-pointer">
+                            <input type="checkbox" name="planned_incomes" value="1" id="chk_planned_incomes" class="field-checkbox clean-module-chk clean-operational-chk mt-0.5" onchange="onModuleCheckboxChange(this)">
+                            <div>
+                                <div class="text-xs font-bold text-charcoal">Pemasukan Terencana (Proyeksi)</div>
+                                <div class="text-[11px] text-muted">Menghapus daftar pemasukan terjadwal pada proyeksi arus kas.</div>
+                            </div>
+                        </label>
 
-                    <!-- Modul Simulasi Keputusan -->
-                    <label class="flex items-start gap-2.5 p-2 rounded-lg hover:bg-cream transition cursor-pointer">
-                        <input type="checkbox" name="simulations" value="1" id="chk_simulations" class="clean-module-chk rounded border-line text-rose-600 focus:ring-rose-500 mt-0.5" onchange="onModuleCheckboxChange(this)">
-                        <div>
-                            <div class="text-xs font-bold text-charcoal">Simulasi Keputusan</div>
-                            <div class="text-[11px] text-muted">Menghapus seluruh skenario simulasi pembelian aset, cicilan, dan tabungan.</div>
-                        </div>
-                    </label>
+                        <label class="flex items-start gap-2.5 p-2 min-h-[44px] rounded-lg hover:bg-cream transition cursor-pointer">
+                            <input type="checkbox" name="simulations" value="1" id="chk_simulations" class="field-checkbox clean-module-chk clean-operational-chk mt-0.5" onchange="onModuleCheckboxChange(this)">
+                            <div>
+                                <div class="text-xs font-bold text-charcoal">Simulasi Keputusan</div>
+                                <div class="text-[11px] text-muted">Menghapus seluruh skenario simulasi pembelian aset, cicilan, dan tabungan.</div>
+                            </div>
+                        </label>
 
-                    <!-- Modul Aturan Transaksi -->
-                    <label class="flex items-start gap-2.5 p-2 rounded-lg hover:bg-cream transition cursor-pointer">
-                        <input type="checkbox" name="transaction_rules" value="1" id="chk_transaction_rules" class="clean-module-chk rounded border-line text-rose-600 focus:ring-rose-500 mt-0.5" onchange="onModuleCheckboxChange(this)">
-                        <div>
-                            <div class="text-xs font-bold text-charcoal">Aturan Transaksi</div>
-                            <div class="text-[11px] text-muted">Menghapus seluruh aturan kategorisasi otomatis transaksi.</div>
-                        </div>
-                    </label>
+                        <label class="flex items-start gap-2.5 p-2 min-h-[44px] rounded-lg hover:bg-cream transition cursor-pointer">
+                            <input type="checkbox" name="transaction_rules" value="1" id="chk_transaction_rules" class="field-checkbox clean-module-chk clean-operational-chk mt-0.5" onchange="onModuleCheckboxChange(this)">
+                            <div>
+                                <div class="text-xs font-bold text-charcoal">Aturan Transaksi</div>
+                                <div class="text-[11px] text-muted">Menghapus seluruh aturan kategorisasi otomatis transaksi.</div>
+                            </div>
+                        </label>
 
-                    <!-- Modul Pengingat -->
-                    <label class="flex items-start gap-2.5 p-2 rounded-lg hover:bg-cream transition cursor-pointer">
-                        <input type="checkbox" name="reminders" value="1" id="chk_reminders" class="clean-module-chk rounded border-line text-rose-600 focus:ring-rose-500 mt-0.5" onchange="onModuleCheckboxChange(this)">
-                        <div>
-                            <div class="text-xs font-bold text-charcoal">Pengingat & Log Notifikasi</div>
-                            <div class="text-[11px] text-muted">Menghapus seluruh jadwal pengingat tagihan dan riwayat pengiriman notifikasi di ruang ini.</div>
-                        </div>
-                    </label>
+                        <label class="flex items-start gap-2.5 p-2 min-h-[44px] rounded-lg hover:bg-cream transition cursor-pointer">
+                            <input type="checkbox" name="reminders" value="1" id="chk_reminders" class="field-checkbox clean-module-chk clean-operational-chk mt-0.5" onchange="onModuleCheckboxChange(this)">
+                            <div>
+                                <div class="text-xs font-bold text-charcoal">Pengingat &amp; Log Notifikasi</div>
+                                <div class="text-[11px] text-muted">Menghapus seluruh jadwal pengingat tagihan dan riwayat pengiriman notifikasi di ruang ini.</div>
+                            </div>
+                        </label>
 
-                    <!-- Modul Log Aktivitas -->
-                    <label class="flex items-start gap-2.5 p-2 rounded-lg hover:bg-cream transition cursor-pointer">
-                        <input type="checkbox" name="activity_logs" value="1" id="chk_activity_logs" class="clean-module-chk rounded border-line text-rose-600 focus:ring-rose-500 mt-0.5" onchange="onModuleCheckboxChange(this)">
-                        <div>
-                            <div class="text-xs font-bold text-charcoal">Log Aktivitas Ruang</div>
-                            <div class="text-[11px] text-muted">Menghapus riwayat aktivitas pembukuan yang tercatat pada ruang ini.</div>
-                        </div>
-                    </label>
+                        <label class="flex items-start gap-2.5 p-2 min-h-[44px] rounded-lg hover:bg-cream transition cursor-pointer">
+                            <input type="checkbox" name="activity_logs" value="1" id="chk_activity_logs" class="field-checkbox clean-module-chk clean-operational-chk mt-0.5" onchange="onModuleCheckboxChange(this)">
+                            <div>
+                                <div class="text-xs font-bold text-charcoal">Log Aktivitas Ruang</div>
+                                <div class="text-[11px] text-muted">Menghapus riwayat aktivitas pembukuan yang tercatat pada ruang ini.</div>
+                            </div>
+                        </label>
+                    </div>
 
-                    <!-- Modul Saldo Rekening -->
-                    <label class="flex items-start gap-2.5 p-2 rounded-lg hover:bg-cream transition cursor-pointer">
-                        <input type="checkbox" name="reset_account_balances" value="1" id="chk_reset_balances" class="clean-module-chk rounded border-line text-rose-600 focus:ring-rose-500 mt-0.5" onchange="onModuleCheckboxChange(this)">
-                        <div>
-                            <div class="text-xs font-bold text-charcoal">Reset Saldo Awal Rekening ke Nol</div>
-                            <div class="text-[11px] text-muted">Mengubah saldo dasar pembukuan menjadi Rp 0 dan menghapus log perubahan saldo awal.</div>
+                    <div class="pt-3 border-t border-rose-500/20 space-y-1.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-bold text-red">2. Reset Struktur &amp; Master Data (Dampak Permanen):</span>
+                            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase bg-rose-500/15 text-rose-700 dark:text-rose-300">Hati-hati</span>
                         </div>
-                    </label>
 
-                    <!-- Modul Rekening -->
-                    <label class="flex items-start gap-2.5 p-2 rounded-lg hover:bg-cream transition cursor-pointer">
-                        <input type="checkbox" name="accounts" value="1" id="chk_accounts" class="clean-module-chk rounded border-line text-rose-600 focus:ring-rose-500 mt-0.5" onchange="onModuleCheckboxChange(this)">
-                        <div>
-                            <div class="text-xs font-bold text-charcoal">Hapus Seluruh Rekening</div>
-                            <div class="text-[11px] text-muted">Menghapus semua akun kas, bank, dompet digital, dan rekening kewajiban kredit (mewajibkan hapus transaksi & kredit).</div>
-                        </div>
-                    </label>
+                        <label class="flex items-start gap-2.5 p-2 min-h-[44px] rounded-lg hover:bg-rose-500/5 transition cursor-pointer">
+                            <input type="checkbox" name="reset_account_balances" value="1" id="chk_reset_balances" class="field-checkbox clean-module-chk clean-structural-chk mt-0.5" onchange="onModuleCheckboxChange(this)">
+                            <div>
+                                <div class="text-xs font-bold text-charcoal">Reset Saldo Awal Rekening ke Nol</div>
+                                <div class="text-[11px] text-muted">Mengubah saldo dasar pembukuan menjadi Rp 0 dan menghapus log perubahan saldo awal.</div>
+                            </div>
+                        </label>
 
-                    <!-- Modul Member -->
-                    <label class="flex items-start gap-2.5 p-2 rounded-lg hover:bg-cream transition cursor-pointer">
-                        <input type="checkbox" name="members" value="1" id="chk_members" class="clean-module-chk rounded border-line text-rose-600 focus:ring-rose-500 mt-0.5" onchange="onModuleCheckboxChange(this)">
-                        <div>
-                            <div class="text-xs font-bold text-charcoal">Master Member</div>
-                            <div class="text-[11px] text-muted">Menghapus data member pihak ketiga (Me, Parent, Family, dll).</div>
-                        </div>
-                    </label>
+                        <label class="flex items-start gap-2.5 p-2 min-h-[44px] rounded-lg hover:bg-rose-500/5 transition cursor-pointer">
+                            <input type="checkbox" name="accounts" value="1" id="chk_accounts" class="field-checkbox clean-module-chk clean-structural-chk mt-0.5" onchange="onModuleCheckboxChange(this)">
+                            <div>
+                                <div class="text-xs font-bold text-charcoal">Hapus Seluruh Rekening</div>
+                                <div class="text-[11px] text-muted">Menghapus semua akun kas, bank, dompet digital, dan rekening kewajiban kredit (mewajibkan hapus transaksi &amp; kredit).</div>
+                            </div>
+                        </label>
 
-                    <!-- Modul Kategori -->
-                    <label class="flex items-start gap-2.5 p-2 rounded-lg hover:bg-cream transition cursor-pointer">
-                        <input type="checkbox" name="reset_categories" value="1" id="chk_categories" class="clean-module-chk rounded border-line text-rose-600 focus:ring-rose-500 mt-0.5" onchange="onModuleCheckboxChange(this)">
-                        <div>
-                            <div class="text-xs font-bold text-charcoal">Reset Kategori ke Standar Sistem</div>
-                            <div class="text-[11px] text-muted">Menghapus kategori buatan sendiri dan mengembalikan kategori default sistem (mewajibkan hapus transaksi & kredit).</div>
-                        </div>
-                    </label>
+                        <label class="flex items-start gap-2.5 p-2 min-h-[44px] rounded-lg hover:bg-rose-500/5 transition cursor-pointer">
+                            <input type="checkbox" name="members" value="1" id="chk_members" class="field-checkbox clean-module-chk clean-structural-chk mt-0.5" onchange="onModuleCheckboxChange(this)">
+                            <div>
+                                <div class="text-xs font-bold text-charcoal">Master Member</div>
+                                <div class="text-[11px] text-muted">Menghapus data member pihak ketiga (Me, Parent, Family, dll).</div>
+                            </div>
+                        </label>
+
+                        <label class="flex items-start gap-2.5 p-2 min-h-[44px] rounded-lg hover:bg-rose-500/5 transition cursor-pointer">
+                            <input type="checkbox" name="reset_categories" value="1" id="chk_categories" class="field-checkbox clean-module-chk clean-structural-chk mt-0.5" onchange="onModuleCheckboxChange(this)">
+                            <div>
+                                <div class="text-xs font-bold text-charcoal">Reset Kategori ke Standar Sistem</div>
+                                <div class="text-[11px] text-muted">Menghapus kategori buatan sendiri dan mengembalikan kategori default sistem (mewajibkan hapus transaksi &amp; kredit).</div>
+                            </div>
+                        </label>
+                    </div>
                 </div>
 
                 <div id="cleanModuleClientError" class="hidden p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-semibold" role="alert">
                     Pilih minimal satu modul data yang ingin dibersihkan.
                 </div>
 
-                <!-- Konfirmasi Kata Sandi Akun -->
+                <!-- Otorisasi Verifikasi Pemilik Akun -->
                 <div class="border-t border-line pt-3">
-                    <label for="cleanPassword" class="block text-xs font-bold text-charcoal mb-1">
-                        Konfirmasi Kata Sandi Akun Anda <span class="text-rose-500">*</span>
-                    </label>
-                    <input 
-                        type="password" 
-                        name="password" 
-                        id="cleanPassword" 
-                        placeholder="Ketik kata sandi akun untuk verifikasi keamanan" 
-                        class="field-input w-full text-xs" 
-                        required 
-                        autocomplete="current-password"
-                    />
-                    <div class="text-[11px] text-muted mt-1">
-                        Diperlukan untuk memastikan otorisasi pemilik akun sebelum pembersihan dieksekusi.
-                    </div>
+                    @if ($user->has_password)
+                        <label for="cleanPassword" class="block text-xs font-bold text-charcoal mb-1">
+                            Konfirmasi Kata Sandi Akun Anda <span class="text-red">*</span>
+                        </label>
+                        <input
+                            type="password"
+                            name="password"
+                            id="cleanPassword"
+                            placeholder="Ketik kata sandi akun untuk verifikasi keamanan"
+                            class="field-input w-full text-xs @error('password') has-error @enderror"
+                            required
+                            autocomplete="current-password"
+                        />
+                        <div class="text-[11px] text-muted mt-1">
+                            Diperlukan untuk memastikan otorisasi pemilik akun sebelum pembersihan dieksekusi.
+                        </div>
+                    @else
+                        <div class="mb-3 p-3 rounded-xl bg-forest-light/60 border border-forest/25 text-xs text-charcoal space-y-1">
+                            <div class="font-bold text-forest">Verifikasi Khusus Akun Google SSO</div>
+                            <p class="text-[11px] text-muted leading-relaxed m-0">
+                                Akun Anda belum memiliki kata sandi lokal. Ketik persis nama ruang keuangan di bawah untuk mengonfirmasi penghapusan, atau
+                                <a href="#password-section" onclick="closeCleanDataModal()" class="text-forest font-bold underline">buat kata sandi akun</a> terlebih dahulu.
+                            </p>
+                        </div>
+                        <label for="cleanConfirmSpaceName" class="block text-xs font-bold text-charcoal mb-1">
+                            Ketik Nama Ruang "<span id="cleanTargetSpaceNameLabel">{{ $currentSpace?->name ?? $ownedSpaces->first()?->name }}</span>" <span class="text-red">*</span>
+                        </label>
+                        <input
+                            type="text"
+                            name="confirm_space_name"
+                            id="cleanConfirmSpaceName"
+                            value="{{ old('confirm_space_name') }}"
+                            placeholder="Ketik persis nama ruang di atas"
+                            class="field-input w-full text-xs @error('confirm_space_name') has-error @enderror"
+                            required
+                            autocomplete="off"
+                        />
+                        @error('confirm_space_name')
+                            <div class="field-error">{{ $message }}</div>
+                        @enderror
+                    @endif
                 </div>
 
                 <!-- Tombol Aksi Modal -->
@@ -481,12 +503,12 @@
                     <button type="button" onclick="closeCleanDataModal()" class="btn-arus-secondary min-h-[44px] sm:min-h-[38px] w-full sm:w-auto justify-center px-4 py-2 text-xs font-bold cursor-pointer">
                         Batal
                     </button>
-                    <button type="submit" id="btnSubmitCleanData" class="btn-arus-primary bg-rose-600 hover:bg-rose-700 text-white min-h-[44px] sm:min-h-[38px] w-full sm:w-auto justify-center px-5 py-2 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5">
-                        <svg id="cleanSpinner" class="animate-spin -ml-1 mr-1.5 h-3.5 w-3.5 text-white shrink-0 hidden" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <button type="submit" id="btnSubmitCleanData" class="btn-arus-danger-solid min-h-[44px] sm:min-h-[38px] w-full sm:w-auto justify-center px-5 py-2 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5">
+                        <svg id="cleanSpinner" class="animate-spin -ml-1 mr-1.5 h-3.5 w-3.5 text-white shrink-0 hidden" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true">
                             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                         </svg>
-                        <span id="cleanSubmitLabel">Konfirmasi & Bersihkan Data</span>
+                        <span id="cleanSubmitLabel">Konfirmasi &amp; Bersihkan Data</span>
                     </button>
                 </div>
             </form>
@@ -494,37 +516,57 @@
     </div>
 
     <script>
+        function syncCleanSpaceHint() {
+            const sel = document.getElementById('cleanSpaceSelect');
+            const labelEl = document.getElementById('cleanTargetSpaceNameLabel');
+            if (!sel || !labelEl) return;
+            const opt = sel.options[sel.selectedIndex];
+            if (opt) {
+                labelEl.textContent = opt.getAttribute('data-space-name') || opt.textContent;
+            }
+        }
+
         function syncSelectAllLabel() {
-            const chks = Array.from(document.querySelectorAll('.clean-module-chk'));
+            const chks = Array.from(document.querySelectorAll('.clean-operational-chk'));
             const allChecked = chks.length > 0 && chks.every(c => c.checked);
             const btn = document.getElementById('btnSelectAllModules');
             if (btn) {
-                btn.textContent = allChecked ? 'Batal Pilih Semua' : 'Pilih Semua';
+                btn.textContent = allChecked ? 'Batal Pilih Operasional' : 'Pilih Semua Operasional';
             }
         }
 
         function openCleanDataModal(mode) {
             const modal = document.getElementById('cleanDataModal');
             if (!modal) return;
-            
-            const chks = document.querySelectorAll('.clean-module-chk');
+
+            const opChks = document.querySelectorAll('.clean-operational-chk');
+            const structChks = document.querySelectorAll('.clean-structural-chk');
             if (mode === 'all') {
-                chks.forEach(chk => chk.checked = true);
+                opChks.forEach(chk => chk.checked = true);
+                structChks.forEach(chk => chk.checked = (chk.id !== 'chk_reset_balances'));
             } else {
-                chks.forEach(chk => chk.checked = (chk.id === 'chk_transactions'));
+                opChks.forEach(chk => chk.checked = (chk.id === 'chk_transactions'));
+                structChks.forEach(chk => chk.checked = false);
             }
 
             const clientErr = document.getElementById('cleanModuleClientError');
             if (clientErr) clientErr.classList.add('hidden');
 
             syncSelectAllLabel();
+            syncCleanSpaceHint();
 
             const pwd = document.getElementById('cleanPassword');
+            const confirmSpace = document.getElementById('cleanConfirmSpaceName');
             if (pwd) pwd.value = '';
+            if (confirmSpace) confirmSpace.value = '';
 
             modal.classList.remove('hidden');
             setTimeout(() => {
-                if (pwd) pwd.focus();
+                if (pwd) {
+                    pwd.focus();
+                } else if (confirmSpace) {
+                    confirmSpace.focus();
+                }
             }, 100);
         }
 
@@ -533,8 +575,8 @@
             if (modal) modal.classList.add('hidden');
         }
 
-        function toggleSelectAllModules() {
-            const chks = Array.from(document.querySelectorAll('.clean-module-chk'));
+        function toggleSelectOperationalModules() {
+            const chks = Array.from(document.querySelectorAll('.clean-operational-chk'));
             const allChecked = chks.every(c => c.checked);
             chks.forEach(c => c.checked = !allChecked);
             const clientErr = document.getElementById('cleanModuleClientError');

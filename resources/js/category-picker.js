@@ -130,6 +130,9 @@ export function enhanceSearchableSelect(selectEl) {
 
     const triggerBtn = document.createElement('button');
     triggerBtn.type = 'button';
+    if (selectEl.id) {
+        triggerBtn.id = `${selectEl.id}_trigger`;
+    }
     triggerBtn.className = [
         'arus-category-trigger',
         'cursor-pointer',
@@ -137,6 +140,30 @@ export function enhanceSearchableSelect(selectEl) {
     ].filter(Boolean).join(' ');
     triggerBtn.setAttribute('aria-haspopup', 'listbox');
     triggerBtn.setAttribute('aria-expanded', 'false');
+
+    const associatedLabel = selectEl.id
+        ? document.querySelector(`label[for="${CSS.escape(selectEl.id)}"]`)
+        : selectEl.closest('label');
+    const explicitAriaLabel = selectEl.getAttribute('aria-label');
+    const explicitAriaLabelledBy = selectEl.getAttribute('aria-labelledby');
+
+    if (explicitAriaLabelledBy) {
+        triggerBtn.setAttribute('aria-labelledby', explicitAriaLabelledBy);
+    } else if (associatedLabel) {
+        if (!associatedLabel.id) {
+            associatedLabel.id = selectEl.id
+                ? `${selectEl.id}_label`
+                : `arus-picker-label-${Math.random().toString(36).slice(2, 8)}`;
+        }
+        triggerBtn.setAttribute('aria-labelledby', associatedLabel.id);
+        if (triggerBtn.id && associatedLabel.tagName === 'LABEL') {
+            associatedLabel.setAttribute('for', triggerBtn.id);
+        }
+    } else if (explicitAriaLabel) {
+        triggerBtn.setAttribute('aria-label', explicitAriaLabel);
+    } else {
+        triggerBtn.setAttribute('aria-label', `Pilih ${itemNoun}`);
+    }
 
     const triggerLabel = document.createElement('span');
     triggerLabel.className = 'truncate flex-1';

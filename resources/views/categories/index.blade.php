@@ -173,11 +173,11 @@
     </div>
 
     <!-- Modal Pengaturan Anggaran Bergulir (Rollover) -->
-    <div id="rollover-settings-modal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden">
+    <div id="rollover-settings-modal" role="dialog" aria-modal="true" aria-labelledby="categoriesRolloverModalTitle" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden">
         <div class="panel-card bg-panel border border-line rounded-2xl max-w-lg w-full p-4 sm:p-6 shadow-2xl my-3 sm:my-0 max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto">
             <div class="flex items-start justify-between gap-3 mb-4">
                 <div>
-                    <h3 class="font-serif text-xl text-forest font-normal mb-1">Pengaturan Anggaran Bergulir</h3>
+                    <h3 id="categoriesRolloverModalTitle" class="font-serif text-xl text-forest font-normal mb-1">Pengaturan Anggaran Bergulir</h3>
                     <p class="text-xs text-muted" id="rollover-modal-category-label">
                         Kategori: <strong class="text-charcoal" id="rollover-modal-category-name"></strong>
                     </p>

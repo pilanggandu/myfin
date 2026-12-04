@@ -28,9 +28,11 @@ function updateThemeUI(theme) {
             if (isActive) {
                 el.classList.add('active-theme', 'font-bold', 'bg-forest-light', 'text-forest');
                 el.setAttribute('aria-selected', 'true');
+                el.setAttribute('aria-checked', 'true');
             } else {
                 el.classList.remove('active-theme', 'font-bold', 'bg-forest-light', 'text-forest');
                 el.setAttribute('aria-selected', 'false');
+                el.setAttribute('aria-checked', 'false');
             }
         }
     });
@@ -93,6 +95,143 @@ function initSidebarLiveClock() {
     setInterval(tick, 1000);
 }
 
+function isElementVisible(el) {
+    if (!el || el.classList.contains('hidden')) return false;
+    const style = window.getComputedStyle(el);
+    return style.display !== 'none' && style.visibility !== 'hidden';
+}
+
+function getFocusableElements(container) {
+    const selector = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    return Array.from(container.querySelectorAll(selector)).filter((el) => {
+        if (el.offsetParent === null && window.getComputedStyle(el).position !== 'fixed') {
+            return false;
+        }
+        return window.getComputedStyle(el).visibility !== 'hidden';
+    });
+}
+
+function initModalA11y() {
+    const dialogStack = [];
+    const returnFocusMap = new WeakMap();
+
+    function getOpenDialogs() {
+        return Array.from(document.querySelectorAll('[role="dialog"][aria-modal="true"]')).filter(isElementVisible);
+    }
+
+    function getTopDialog() {
+        for (let i = dialogStack.length - 1; i >= 0; i--) {
+            if (isElementVisible(dialogStack[i])) {
+                return dialogStack[i];
+            }
+        }
+        const open = getOpenDialogs();
+        return open.length > 0 ? open[open.length - 1] : null;
+    }
+
+    function handleDialogOpened(dialog) {
+        if (!dialogStack.includes(dialog)) {
+            dialogStack.push(dialog);
+        }
+        if (!returnFocusMap.has(dialog) && document.activeElement && !dialog.contains(document.activeElement)) {
+            returnFocusMap.set(dialog, document.activeElement);
+        }
+        if (dialog.id === 'globalAdvancedSearchModal') {
+            return;
+        }
+        setTimeout(() => {
+            if (!isElementVisible(dialog)) return;
+            if (dialog.contains(document.activeElement)) return;
+            const focusables = getFocusableElements(dialog);
+            if (focusables.length > 0) {
+                focusables[0].focus();
+            } else {
+                if (!dialog.hasAttribute('tabindex')) {
+                    dialog.setAttribute('tabindex', '-1');
+                }
+                dialog.focus();
+            }
+        }, 20);
+    }
+
+    function handleDialogClosed(dialog) {
+        const idx = dialogStack.indexOf(dialog);
+        if (idx !== -1) {
+            dialogStack.splice(idx, 1);
+        }
+        if (dialog.id === 'globalAdvancedSearchModal') {
+            returnFocusMap.delete(dialog);
+            return;
+        }
+        const opener = returnFocusMap.get(dialog);
+        returnFocusMap.delete(dialog);
+        if (opener && typeof opener.focus === 'function' && document.contains(opener)) {
+            opener.focus();
+        }
+    }
+
+    const trackedDialogs = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
+    const visibilityState = new WeakMap();
+    trackedDialogs.forEach((d) => visibilityState.set(d, isElementVisible(d)));
+
+    const observer = new MutationObserver((mutations) => {
+        mutations.forEach((m) => {
+            const target = m.target;
+            if (!(target instanceof HTMLElement)) return;
+            if (target.getAttribute('role') !== 'dialog' || target.getAttribute('aria-modal') !== 'true') return;
+            const wasVisible = Boolean(visibilityState.get(target));
+            const nowVisible = isElementVisible(target);
+            if (!wasVisible && nowVisible) {
+                visibilityState.set(target, true);
+                handleDialogOpened(target);
+            } else if (wasVisible && !nowVisible) {
+                visibilityState.set(target, false);
+                handleDialogClosed(target);
+            }
+        });
+    });
+
+    trackedDialogs.forEach((dialog) => {
+        observer.observe(dialog, { attributes: true, attributeFilter: ['class', 'style'] });
+    });
+
+    document.addEventListener('keydown', (e) => {
+        const topDialog = getTopDialog();
+        if (!topDialog) return;
+
+        if (e.key === 'Tab') {
+            const focusables = getFocusableElements(topDialog);
+            if (focusables.length === 0) return;
+            const first = focusables[0];
+            const last = focusables[focusables.length - 1];
+            if (e.shiftKey && (document.activeElement === first || !topDialog.contains(document.activeElement))) {
+                e.preventDefault();
+                last.focus();
+            } else if (!e.shiftKey && (document.activeElement === last || !topDialog.contains(document.activeElement))) {
+                e.preventDefault();
+                first.focus();
+            }
+            return;
+        }
+
+        if (e.key === 'Escape' && !e.defaultPrevented) {
+            if (topDialog.id === 'globalAdvancedSearchModal') return;
+            const openPopover = document.querySelector('.arus-category-popover:not(.hidden), .arus-calendar-popup:not(.hidden)');
+            if (openPopover && window.getComputedStyle(openPopover).display !== 'none') {
+                return;
+            }
+            const closeTrigger = topDialog.querySelector('[data-modal-close], button[aria-label*="Tutup"]');
+            if (closeTrigger && typeof closeTrigger.click === 'function') {
+                e.preventDefault();
+                closeTrigger.click();
+            } else {
+                e.preventDefault();
+                topDialog.classList.add('hidden');
+            }
+        }
+    });
+}
+
 document.addEventListener('DOMContentLoaded', function() {
     const saved = localStorage.getItem('arus-theme') || 'system';
     applyTheme(saved);
@@ -101,4 +240,5 @@ document.addEventListener('DOMContentLoaded', function() {
     initIndonesianDatePickers();
     initSearchablePickers();
     initAdvancedSearch();
+    initModalA11y();
 });

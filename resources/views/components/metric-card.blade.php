@@ -11,16 +11,16 @@
 
 @php
     $isDark = ! empty($dark);
-    $darkTone = is_string($dark) ? $dark : 'green';
+    $darkTone = is_string($dark) ? $dark : 'blue';
     $darkCardClass = match($darkTone) {
         'red' => 'dark dark-red',
-        'blue' => 'dark dark-blue',
-        default => 'dark dark-green',
+        'green' => 'dark dark-green',
+        default => 'dark dark-blue',
     };
     $darkMutedText = match($darkTone) {
         'red' => 'text-rose-100',
-        'blue' => 'text-blue-100',
-        default => 'text-emerald-100',
+        'green' => 'text-emerald-100',
+        default => 'text-blue-100',
     };
 @endphp
 
@@ -38,7 +38,7 @@
                     <button 
                         type="button" 
                         onclick="toggleCardPrivacy(this)" 
-                        class="privacy-card-toggle w-11 h-11 sm:w-6 sm:h-6 -mr-2 -mt-2 sm:mr-0 sm:mt-0 rounded-lg sm:rounded {{ $isDark ? 'border border-white/25 text-white hover:bg-white/15 bg-white/10' : 'border border-line text-muted hover:text-forest bg-panel' }} transition inline-flex items-center justify-center cursor-pointer text-[10px] shrink-0" 
+                        class="privacy-card-toggle min-w-[44px] min-h-[44px] lg:min-w-0 lg:min-h-0 lg:w-7 lg:h-7 -mr-2 -mt-2 lg:mr-0 lg:mt-0 rounded-lg {{ $isDark ? 'border border-white/25 text-white hover:bg-white/15 bg-white/10' : 'border border-line text-muted hover:text-forest bg-panel' }} transition inline-flex items-center justify-center cursor-pointer text-[10px] shrink-0" 
                         title="Sembunyikan / Tampilkan Angka Metrik Ini"
                         aria-label="Sembunyikan atau tampilkan angka metrik"
                     >

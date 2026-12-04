@@ -310,14 +310,14 @@
     </div>
 
     <!-- Modal Buat / Edit Aturan -->
-    <div id="ruleModal" class="fixed inset-0 z-50 hidden overflow-y-auto bg-charcoal/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div id="ruleModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" class="fixed inset-0 z-50 hidden overflow-y-auto bg-charcoal/60 backdrop-blur-xs flex items-center justify-center p-4">
         <div class="relative w-full max-w-2xl bg-panel rounded-2xl border border-line shadow-2xl overflow-hidden my-8">
             <div class="p-5 border-b border-line flex items-center justify-between">
                 <div>
                     <h3 id="modalTitle" class="font-serif text-lg font-bold text-charcoal">Buat Aturan Transaksi Baru</h3>
                     <p class="text-xs text-muted">Tentukan kriteria pencocokan kata kunci dan nominal untuk aksi otomatis.</p>
                 </div>
-                <button type="button" onclick="closeRuleModal()" class="w-8 h-8 rounded-lg hover:bg-cream text-muted hover:text-charcoal flex items-center justify-center">
+                <button type="button" onclick="closeRuleModal()" class="w-11 h-11 sm:w-8 sm:h-8 rounded-lg hover:bg-cream text-muted hover:text-charcoal flex items-center justify-center cursor-pointer" aria-label="Tutup modal aturan">
                     ✕
                 </button>
             </div>
@@ -329,7 +329,7 @@
                 <!-- Nama & Prioritas -->
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div class="sm:col-span-2">
-                        <label class="block text-xs font-bold text-charcoal mb-1">Nama Aturan <span class="text-rose-500">*</span></label>
+                        <label for="ruleName" class="block text-xs font-bold text-charcoal mb-1">Nama Aturan <span class="text-rose-500">*</span></label>
                         <input type="text" name="name" id="ruleName" required placeholder="Contoh: Auto Kopi Kenangan / Starbucks" class="field-input w-full text-xs">
                     </div>
                     <div>
@@ -488,14 +488,14 @@
     </div>
 
     <!-- Modal Simulator Aturan -->
-    <div id="simulatorModal" class="fixed inset-0 z-50 hidden overflow-y-auto bg-charcoal/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div id="simulatorModal" role="dialog" aria-modal="true" aria-labelledby="simulatorModalTitle" class="fixed inset-0 z-50 hidden overflow-y-auto bg-charcoal/60 backdrop-blur-xs flex items-center justify-center p-4">
         <div class="relative w-full max-w-xl bg-panel rounded-2xl border border-line shadow-2xl overflow-hidden my-8">
             <div class="p-5 border-b border-line flex items-center justify-between">
                 <div>
-                    <h3 class="font-serif text-lg font-bold text-charcoal">Simulator Uji Coba Aturan</h3>
+                    <h3 id="simulatorModalTitle" class="font-serif text-lg font-bold text-charcoal">Simulator Uji Coba Aturan</h3>
                     <p class="text-xs text-muted">Masukkan contoh mutasi untuk melihat aturan mana yang akan terpicu secara otomatis.</p>
                 </div>
-                <button type="button" onclick="closeSimulatorModal()" class="w-8 h-8 rounded-lg hover:bg-cream text-muted hover:text-charcoal flex items-center justify-center">
+                <button type="button" onclick="closeSimulatorModal()" class="w-11 h-11 sm:w-8 sm:h-8 rounded-lg hover:bg-cream text-muted hover:text-charcoal flex items-center justify-center cursor-pointer" aria-label="Tutup modal simulator">
                     ✕
                 </button>
             </div>
@@ -503,12 +503,12 @@
             <div class="p-5 space-y-4">
                 <div class="space-y-3">
                     <div>
-                        <label class="block text-xs font-bold text-charcoal mb-1">Contoh Keterangan Transaksi</label>
+                        <label for="simDesc" class="block text-xs font-bold text-charcoal mb-1">Contoh Keterangan Transaksi</label>
                         <input type="text" id="simDesc" placeholder="Contoh: KOPI KENANGAN SENAYAN, TRANSFER GAJI, SUPERINDO" class="field-input w-full text-xs">
                     </div>
                     <div class="grid grid-cols-2 gap-3">
                         <div>
-                            <label class="block text-xs font-bold text-charcoal mb-1">Nominal (Rp)</label>
+                            <label for="simAmount" class="block text-xs font-bold text-charcoal mb-1">Nominal (Rp)</label>
                             <input type="text" id="simAmount" placeholder="Contoh: 35.000" class="field-input w-full text-xs">
                         </div>
                         <div>

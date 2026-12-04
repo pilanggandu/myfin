@@ -89,10 +89,10 @@
         <!-- 1. Top Metric Cards: Neraca Saat Ini -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <!-- Card 1: Net Worth Focal Dark Card -->
-            <div class="p-5 rounded-2xl bg-forest dark:bg-emerald-950/80 text-white shadow-sm flex flex-col justify-between border border-forest/40">
+            <div class="stat-folder-card dark dark-blue p-5 rounded-2xl flex flex-col justify-between">
                 <div>
                     <div class="flex items-center justify-between gap-2 mb-2">
-                        <span class="text-[10px] font-bold tracking-[1.2px] uppercase text-emerald-100">KEKAYAAN BERSIH</span>
+                        <span class="text-[10px] font-bold tracking-[1.2px] uppercase text-blue-100">KEKAYAAN BERSIH</span>
                         <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-white/15 text-white">
                             {{ $balanceSheet['solvency_status']['label'] }}
                         </span>
@@ -103,9 +103,9 @@
                         </span>
                     </div>
                 </div>
-                <div class="pt-3 mt-4 border-t border-white/15 text-xs text-emerald-100 flex items-center justify-between">
+                <div class="pt-3 mt-4 border-t border-white/15 text-xs text-blue-100 flex items-center justify-between">
                     <span>Pertumbuhan:</span>
-                    <span class="font-bold font-mono {{ ($trends['summary']['total_growth'] ?? 0) >= 0 ? 'text-emerald-300' : 'text-rose-300' }}">
+                    <span class="font-bold font-mono {{ ($trends['summary']['total_growth'] ?? 0) >= 0 ? 'text-emerald-200' : 'text-rose-200' }}">
                         {{ ($trends['summary']['total_growth'] ?? 0) >= 0 ? '+' : '' }}Rp {{ number_format($trends['summary']['total_growth'] ?? 0, 0, ',', '.') }} ({{ $trends['summary']['total_growth_percentage'] ?? 0 }}%)
                     </span>
                 </div>

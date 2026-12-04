@@ -59,6 +59,28 @@ export function enhanceDateInput(el) {
     visibleInput.inputMode = 'numeric';
     visibleInput.placeholder = 'tgl/bln/thn';
     visibleInput.maxLength = 10;
+    visibleInput.id = el.id ? `${el.id}_display` : `arus-date-${Math.random().toString(36).slice(2, 8)}`;
+
+    const associatedLabel = el.id
+        ? document.querySelector(`label[for="${CSS.escape(el.id)}"]`)
+        : el.closest('label');
+    const explicitAriaLabel = el.getAttribute('aria-label');
+    const explicitAriaLabelledBy = el.getAttribute('aria-labelledby');
+
+    if (explicitAriaLabelledBy) {
+        visibleInput.setAttribute('aria-labelledby', explicitAriaLabelledBy);
+    } else if (associatedLabel) {
+        if (!associatedLabel.id) {
+            associatedLabel.id = el.id
+                ? `${el.id}_label`
+                : `arus-date-label-${Math.random().toString(36).slice(2, 8)}`;
+        }
+        visibleInput.setAttribute('aria-labelledby', associatedLabel.id);
+    } else if (explicitAriaLabel) {
+        visibleInput.setAttribute('aria-label', explicitAriaLabel);
+    } else {
+        visibleInput.setAttribute('aria-label', 'Tanggal (tgl/bln/thn)');
+    }
 
     let baseClasses = el.className || 'field-input';
     visibleInput.className = baseClasses + ' pr-11 sm:pr-10 cursor-pointer';
@@ -74,6 +96,8 @@ export function enhanceDateInput(el) {
     calendarBtn.type = 'button';
     calendarBtn.className = 'absolute right-1 sm:right-2 top-1/2 -translate-y-1/2 w-10 h-10 sm:w-7 sm:h-7 rounded-lg inline-flex items-center justify-center text-muted hover:text-forest transition-colors cursor-pointer';
     calendarBtn.setAttribute('aria-label', 'Pilih tanggal (tgl/bln/thn)');
+    calendarBtn.setAttribute('aria-haspopup', 'dialog');
+    calendarBtn.setAttribute('aria-expanded', 'false');
     calendarBtn.title = 'Pilih Tanggal (tgl/bln/thn)';
     calendarBtn.innerHTML = `
         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -326,12 +350,14 @@ export function enhanceDateInput(el) {
         renderCalendar();
         popup.classList.remove('hidden');
         popup.style.display = 'block';
+        calendarBtn.setAttribute('aria-expanded', 'true');
         positionPopup();
     }
 
     function closePopup() {
         popup.style.display = 'none';
         popup.classList.add('hidden');
+        calendarBtn.setAttribute('aria-expanded', 'false');
     }
 
     calendarBtn.addEventListener('click', (ev) => {
@@ -416,9 +442,12 @@ export function enhanceDateInput(el) {
 
     document.addEventListener('keydown', (ev) => {
         if (ev.key === 'Escape' && popup.style.display === 'block') {
+            ev.preventDefault();
+            ev.stopPropagation();
             closePopup();
+            visibleInput.focus();
         }
-    });
+    }, true);
 }
 
 export function initIndonesianDatePickers(container = document) {
