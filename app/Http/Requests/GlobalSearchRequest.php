@@ -21,7 +21,7 @@ class GlobalSearchRequest extends FormRequest
         return [
             'q' => ['nullable', 'string', 'max:120'],
             'scope' => ['nullable', 'string', Rule::in(['all', 'transactions', 'accounts', 'plans', 'other', 'pages'])],
-            'type' => ['nullable', 'string', Rule::in(['income', 'expense', 'transfer', 'credit_payment'])],
+            'type' => ['nullable', 'string', Rule::in(['income', 'expense', 'transfer', 'credit_payment', 'refund'])],
             'status' => ['nullable', 'string', Rule::in(['posted', 'void', 'all'])],
             'account_id' => ['nullable', 'integer', 'min:1'],
             'category_id' => ['nullable', 'integer', 'min:1'],

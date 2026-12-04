@@ -153,7 +153,7 @@ class GlobalSearchService
         $query = $space->financialTransactions()
             ->with(['category', 'feeCategory', 'entries.account', 'member']);
 
-        if (! empty($filters['type']) && in_array($filters['type'], ['income', 'expense', 'transfer', 'credit_payment'], true)) {
+        if (! empty($filters['type']) && in_array($filters['type'], ['income', 'expense', 'transfer', 'credit_payment', 'refund'], true)) {
             $query->where('type', $filters['type']);
         }
 
@@ -228,6 +228,7 @@ class GlobalSearchService
             $accountSummary = match ($tx->type) {
                 'transfer', 'credit_payment' => trim(($source?->name ?? 'Rekening').' -> '.($destination?->name ?? 'Tujuan')),
                 'expense' => $source?->name ?? 'Rekening',
+                'refund' => ($tx->isExpenseRefund() ? $destination?->name : $source?->name) ?? 'Rekening',
                 default => $destination?->name ?? 'Rekening',
             };
 
@@ -236,6 +237,7 @@ class GlobalSearchService
                 'expense' => 'Pengeluaran',
                 'transfer' => 'Transfer',
                 'credit_payment' => 'Bayar Kredit',
+                'refund' => 'Refund',
                 default => ucfirst((string) $tx->type),
             };
 
@@ -243,6 +245,7 @@ class GlobalSearchService
             $prefix = match ($tx->type) {
                 'income' => '+',
                 'expense' => '-',
+                'refund' => $tx->isExpenseRefund() ? '+' : '-',
                 default => '',
             };
 

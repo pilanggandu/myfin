@@ -210,18 +210,35 @@ class AdvancedAnalyticsService
                     $income += max(0, $signed);
                 } elseif ($row->type === 'expense') {
                     $expense += abs($signed);
+                } elseif ($row->type === 'refund') {
+                    if ($signed >= 0) {
+                        $expense -= $signed;
+                    } else {
+                        $income -= abs($signed);
+                    }
                 }
             }
 
             $txCount = $rows->count();
         } else {
-            $income = (int) DB::table('financial_transactions')
+            $rawIncome = (int) DB::table('financial_transactions')
                 ->join('transaction_entries', 'financial_transactions.id', '=', 'transaction_entries.transaction_id')
                 ->where('financial_transactions.space_id', $spaceId)
                 ->where('financial_transactions.status', 'posted')
                 ->where('financial_transactions.type', 'income')
                 ->whereBetween('financial_transactions.transaction_date', [$startDate, $endDate])
                 ->sum('transaction_entries.amount_signed');
+
+            $incomeRefund = (int) DB::table('financial_transactions')
+                ->join('transaction_entries', 'financial_transactions.id', '=', 'transaction_entries.transaction_id')
+                ->where('financial_transactions.space_id', $spaceId)
+                ->where('financial_transactions.status', 'posted')
+                ->where('financial_transactions.type', 'refund')
+                ->where('transaction_entries.amount_signed', '<', 0)
+                ->whereBetween('financial_transactions.transaction_date', [$startDate, $endDate])
+                ->sum(DB::raw('ABS(transaction_entries.amount_signed)'));
+
+            $income = $rawIncome - $incomeRefund;
 
             $directExpense = (int) DB::table('financial_transactions')
                 ->join('transaction_entries', 'financial_transactions.id', '=', 'transaction_entries.transaction_id')
@@ -238,12 +255,21 @@ class AdvancedAnalyticsService
                 ->whereBetween('transaction_date', [$startDate, $endDate])
                 ->sum('fee_amount');
 
-            $expense = $directExpense + $transferFees;
+            $expenseRefund = (int) DB::table('financial_transactions')
+                ->join('transaction_entries', 'financial_transactions.id', '=', 'transaction_entries.transaction_id')
+                ->where('financial_transactions.space_id', $spaceId)
+                ->where('financial_transactions.status', 'posted')
+                ->where('financial_transactions.type', 'refund')
+                ->where('transaction_entries.amount_signed', '>', 0)
+                ->whereBetween('financial_transactions.transaction_date', [$startDate, $endDate])
+                ->sum('transaction_entries.amount_signed');
+
+            $expense = $directExpense + $transferFees - $expenseRefund;
 
             $txCount = (int) DB::table('financial_transactions')
                 ->where('space_id', $spaceId)
                 ->where('status', 'posted')
-                ->whereIn('type', ['income', 'expense'])
+                ->whereIn('type', ['income', 'expense', 'refund'])
                 ->whereBetween('transaction_date', [$startDate, $endDate])
                 ->count();
         }

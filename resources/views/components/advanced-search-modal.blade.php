@@ -133,6 +133,7 @@
                         <option value="income">Pemasukan</option>
                         <option value="transfer">Transfer Antar-Rekening</option>
                         <option value="credit_payment">Pembayaran Kredit</option>
+                        <option value="refund">Refund (Pengembalian)</option>
                     </select>
                 </div>
 

@@ -37,7 +37,7 @@ class DashboardController extends Controller
         $monthlyExpense = 0;
 
         if ($currentSpace) {
-            $monthlyIncome = (int) $currentSpace->financialTransactions()
+            $rawIncome = (int) $currentSpace->financialTransactions()
                 ->posted()
                 ->income()
                 ->whereBetween('transaction_date', [$startOfMonth, $endOfMonth])
@@ -59,7 +59,23 @@ class DashboardController extends Controller
                 ->whereBetween('transaction_date', [$startOfMonth, $endOfMonth])
                 ->sum('fee_amount');
 
-            $monthlyExpense = $directExpense + $transferFees;
+            $refundTransactions = $currentSpace->financialTransactions()
+                ->posted()
+                ->refund()
+                ->whereBetween('transaction_date', [$startOfMonth, $endOfMonth])
+                ->with('entries')
+                ->get();
+
+            $expenseRefunds = (int) $refundTransactions
+                ->filter(fn ($t) => $t->isExpenseRefund())
+                ->sum(fn ($t) => $t->totalAmount());
+
+            $incomeRefunds = (int) $refundTransactions
+                ->filter(fn ($t) => $t->isIncomeRefund())
+                ->sum(fn ($t) => $t->totalAmount());
+
+            $monthlyIncome = $rawIncome - $incomeRefunds;
+            $monthlyExpense = $directExpense + $transferFees - $expenseRefunds;
         }
 
         $netCashFlow = $monthlyIncome - $monthlyExpense;

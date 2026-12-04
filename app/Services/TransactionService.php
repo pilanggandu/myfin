@@ -506,6 +506,12 @@ class TransactionService
                 ]);
             }
 
+            if ($lockedTransaction->isRefund()) {
+                throw ValidationException::withMessages([
+                    'type' => 'Transaksi refund tidak dapat dikoreksi secara langsung. Batalkan (void) transaksi refund ini lalu catat refund baru.',
+                ]);
+            }
+
             if ($expectedVersion !== null && $expectedVersion !== (int) $lockedTransaction->version) {
                 throw ValidationException::withMessages([
                     'version' => 'Konflik pembaruan bersamaan: data transaksi ini telah diubah oleh pengguna lain. Silakan muat ulang halaman.',
@@ -521,7 +527,23 @@ class TransactionService
                 ]);
             }
 
-            $lockedTransaction->load(['entries.account', 'category', 'feeCategory', 'splits.category', 'splits.member']);
+            $lockedTransaction->load(['entries.account', 'category', 'feeCategory', 'splits.category', 'splits.member', 'refunds.entries']);
+
+            $refundedAmount = $lockedTransaction->refundedAmount();
+            if ($refundedAmount > 0) {
+                if ($type !== $lockedTransaction->type) {
+                    throw ValidationException::withMessages([
+                        'type' => 'Jenis transaksi yang sudah memiliki refund aktif tidak dapat diubah.',
+                    ]);
+                }
+
+                if ($amount < $refundedAmount) {
+                    throw ValidationException::withMessages([
+                        'amount' => 'Nominal transaksi tidak boleh lebih kecil dari total dana yang sudah di-refund (Rp '.number_format($refundedAmount, 0, ',', '.').').',
+                    ]);
+                }
+            }
+
             $beforeSnapshot = $this->buildRevisionSnapshot($lockedTransaction);
 
             $categoryId = null;
@@ -814,6 +836,206 @@ class TransactionService
 
             return $updated;
         });
+    }
+
+    /**
+     * Catat pengembalian dana (refund) penuh atau sebagian atas transaksi pengeluaran/pemasukan.
+     *
+     * @param  array<string, mixed>  $data
+     *
+     * @throws ValidationException
+     */
+    public function refundTransaction(FinancialTransaction $originalTransaction, User $actor, array $data): FinancialTransaction
+    {
+        $requestKey = $data['request_key'] ?? null;
+        if ($requestKey) {
+            $existing = FinancialTransaction::where('space_id', $originalTransaction->space_id)
+                ->where('request_key', $requestKey)
+                ->first();
+
+            if ($existing) {
+                return $existing;
+            }
+        }
+
+        try {
+            return DB::transaction(function () use ($originalTransaction, $actor, $data, $requestKey): FinancialTransaction {
+                $lockedOriginal = FinancialTransaction::where('id', $originalTransaction->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                $lockedOriginal->load(['space', 'entries.account', 'category', 'member', 'installmentPlan', 'splits']);
+
+                if (! $lockedOriginal->isPosted()) {
+                    throw ValidationException::withMessages([
+                        'transaction' => 'Hanya transaksi berstatus posted yang dapat di-refund.',
+                    ]);
+                }
+
+                if (! in_array($lockedOriginal->type, ['expense', 'income'], true)) {
+                    throw ValidationException::withMessages([
+                        'transaction' => 'Hanya transaksi pengeluaran atau pemasukan yang dapat di-refund.',
+                    ]);
+                }
+
+                if ($lockedOriginal->installmentPlan !== null) {
+                    throw ValidationException::withMessages([
+                        'transaction' => 'Transaksi pembelian cicilan dikelola melalui modul Kredit & Cicilan.',
+                    ]);
+                }
+
+                $space = $lockedOriginal->space;
+
+                $existingRefunds = FinancialTransaction::where('refunded_transaction_id', $lockedOriginal->id)
+                    ->where('status', 'posted')
+                    ->with('entries')
+                    ->lockForUpdate()
+                    ->get();
+
+                $alreadyRefunded = (int) $existingRefunds->sum(fn (FinancialTransaction $refund): int => $refund->totalAmount());
+                $originalTotal = $lockedOriginal->totalAmount();
+                $remaining = max(0, $originalTotal - $alreadyRefunded);
+
+                if ($remaining <= 0) {
+                    throw ValidationException::withMessages([
+                        'amount' => 'Transaksi ini sudah di-refund sepenuhnya.',
+                    ]);
+                }
+
+                $amount = (int) round((float) ($data['amount'] ?? 0));
+                if ($amount <= 0) {
+                    throw ValidationException::withMessages([
+                        'amount' => 'Nominal refund harus lebih dari 0.',
+                    ]);
+                }
+
+                if ($amount > $remaining) {
+                    throw ValidationException::withMessages([
+                        'amount' => 'Nominal refund melebihi sisa yang dapat di-refund (Rp '.number_format($remaining, 0, ',', '.').').',
+                    ]);
+                }
+
+                $account = $this->lockActiveAccount(
+                    $space,
+                    (int) ($data['account_id'] ?? 0),
+                    'account_id',
+                    'Rekening yang telah diarsipkan tidak dapat menerima atau mengeluarkan dana refund.'
+                );
+
+                $customDesc = isset($data['description']) ? trim((string) $data['description']) : '';
+                $description = $customDesc !== '' ? $customDesc : 'Refund: '.$lockedOriginal->description;
+                $notes = isset($data['notes']) && trim((string) $data['notes']) !== '' ? trim((string) $data['notes']) : null;
+
+                $refundSplits = [];
+                $refundCategoryId = $lockedOriginal->category_id;
+                $isSplit = false;
+
+                if ($lockedOriginal->isSplit() && $lockedOriginal->splits->isNotEmpty() && $originalTotal > 0) {
+                    $originalSplits = $lockedOriginal->splits->values();
+                    $allocated = 0;
+                    $countSplits = $originalSplits->count();
+
+                    foreach ($originalSplits as $idx => $origSplit) {
+                        if ($idx === $countSplits - 1) {
+                            $splitAmt = $amount - $allocated;
+                        } else {
+                            $splitAmt = (int) round(((float) $origSplit->amount / $originalTotal) * $amount);
+                            $allocated += $splitAmt;
+                        }
+
+                        if ($splitAmt > 0) {
+                            $refundSplits[] = [
+                                'category_id' => $origSplit->category_id,
+                                'member_id' => $origSplit->member_id,
+                                'amount' => $splitAmt,
+                                'notes' => $origSplit->notes,
+                            ];
+                        }
+                    }
+
+                    if (count($refundSplits) >= 2) {
+                        $isSplit = true;
+                        $refundCategoryId = $refundSplits[0]['category_id'];
+                    } elseif (count($refundSplits) === 1) {
+                        $refundCategoryId = $refundSplits[0]['category_id'];
+                    }
+                }
+
+                $refundTransaction = FinancialTransaction::create([
+                    'space_id' => $space->id,
+                    'refunded_transaction_id' => $lockedOriginal->id,
+                    'type' => 'refund',
+                    'transaction_date' => $data['transaction_date'],
+                    'transaction_time' => ! empty($data['transaction_time']) ? $data['transaction_time'] : now()->format('H:i:s'),
+                    'description' => $description,
+                    'notes' => $notes,
+                    'category_id' => $refundCategoryId,
+                    'member_id' => $lockedOriginal->member_id,
+                    'status' => 'posted',
+                    'is_split' => $isSplit,
+                    'is_split_payment' => false,
+                    'request_key' => $requestKey,
+                    'created_by' => $actor->id,
+                    'version' => 1,
+                ]);
+
+                $signedAmount = $lockedOriginal->isExpense() ? $amount : -$amount;
+                $refundTransaction->entries()->create([
+                    'account_id' => $account->id,
+                    'amount_signed' => $signedAmount,
+                ]);
+
+                if ($isSplit) {
+                    foreach ($refundSplits as $split) {
+                        $refundTransaction->splits()->create([
+                            'space_id' => $space->id,
+                            'category_id' => $split['category_id'],
+                            'member_id' => $split['member_id'],
+                            'amount' => $split['amount'],
+                            'notes' => $split['notes'],
+                        ]);
+                    }
+                }
+
+                $remainingAfter = max(0, $remaining - $amount);
+
+                if (empty($data['skip_activity_log'])) {
+                    $directionText = $lockedOriginal->isExpense() ? 'ke' : 'dari';
+                    $this->activityLog->log(
+                        module: 'transaction',
+                        action: 'refunded',
+                        description: "Mencatat refund #{$refundTransaction->id} untuk transaksi #{$lockedOriginal->id} '{$lockedOriginal->description}' sebesar ".$this->activityLog->formatCurrency($amount)." {$directionText} {$account->name}",
+                        space: $space,
+                        actor: $actor,
+                        subject: $refundTransaction,
+                        subjectLabel: "#{$refundTransaction->id} {$refundTransaction->description}",
+                        properties: [
+                            'refunded_transaction_id' => $lockedOriginal->id,
+                            'original_type' => $lockedOriginal->type,
+                            'original_amount' => $originalTotal,
+                            'refund_amount' => $amount,
+                            'remaining_refundable' => $remainingAfter,
+                            'account' => $account->name,
+                            'date' => $refundTransaction->transaction_date->toDateString(),
+                        ],
+                    );
+                }
+
+                return $refundTransaction;
+            });
+        } catch (UniqueConstraintViolationException $e) {
+            if ($requestKey) {
+                $existing = FinancialTransaction::where('space_id', $originalTransaction->space_id)
+                    ->where('request_key', $requestKey)
+                    ->first();
+
+                if ($existing) {
+                    return $existing;
+                }
+            }
+
+            throw $e;
+        }
     }
 
     public function voidTransaction(FinancialTransaction $transaction, User $actor, ?string $reason = null): FinancialTransaction
@@ -1291,6 +1513,12 @@ class TransactionService
      */
     private function applyVoidToLockedTransaction(FinancialTransaction $lockedTransaction, User $actor, ?string $reason): FinancialTransaction
     {
+        if ($lockedTransaction->refunds()->where('status', 'posted')->exists()) {
+            throw ValidationException::withMessages([
+                'transaction' => 'Transaksi yang masih memiliki refund aktif tidak dapat di-void. Batalkan (void) transaksi refund terkait terlebih dahulu.',
+            ]);
+        }
+
         $beforeSnapshot = $this->buildRevisionSnapshot($lockedTransaction);
 
         $lockedTransaction->update([

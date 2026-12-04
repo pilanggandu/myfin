@@ -183,6 +183,7 @@
                             <option value="expense" {{ request('type') === 'expense' ? 'selected' : '' }}>Pengeluaran (Expense)</option>
                             <option value="transfer" {{ request('type') === 'transfer' ? 'selected' : '' }}>Transfer Antar-Rekening</option>
                             <option value="credit_payment" {{ request('type') === 'credit_payment' ? 'selected' : '' }}>Pembayaran Kredit</option>
+                            <option value="refund" {{ request('type') === 'refund' ? 'selected' : '' }}>Refund (Pengembalian)</option>
                         </select>
                     </div>
 
@@ -657,21 +658,27 @@
                         $isBulkEligible = ! $isVoid && in_array($trx->type, ['income', 'expense', 'transfer'], true);
                         $hasInstallmentPlan = $trx->installmentPlan !== null;
                         $amount = $trx->totalAmount();
+                        $isExpenseRefund = $trx->isExpenseRefund();
+                        $trxRefundedAmount = $trx->refundedAmount();
                         $typeBadge = match($trx->type) {
                             'income' => 'Pemasukan',
                             'expense' => 'Pengeluaran',
                             'transfer' => 'Transfer',
+                            'credit_payment' => 'Bayar Kredit',
+                            'refund' => 'Refund',
                             default => $trx->type,
                         };
                         $amountColor = match($trx->type) {
                             'income' => 'text-emerald-600 dark:text-emerald-400',
                             'expense' => 'text-red dark:text-rose-400',
+                            'refund' => $isExpenseRefund ? 'text-emerald-600 dark:text-emerald-400' : 'text-red dark:text-rose-400',
                             'transfer' => 'text-charcoal',
                             default => 'text-charcoal',
                         };
                         $prefix = match($trx->type) {
                             'income' => '+',
                             'expense' => '-',
+                            'refund' => $isExpenseRefund ? '+' : '-',
                             'transfer' => '⇄',
                             default => '',
                         };
@@ -721,8 +728,17 @@
                                         <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-900">
                                             {{ $typeBadge }}
                                         </span>
+                                    @elseif ($trx->type === 'refund')
+                                        <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900">
+                                            {{ $typeBadge }}
+                                        </span>
                                     @else
                                         <x-badge variant="default">{{ $typeBadge }}</x-badge>
+                                    @endif
+                                    @if ($trxRefundedAmount > 0)
+                                        <span class="px-2 py-0.5 rounded text-[10px] font-bold border bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900">
+                                            {{ $trx->remainingRefundableAmount() === 0 ? 'Refund Penuh' : 'Refund Sebagian' }}
+                                        </span>
                                     @endif
                                     @php
                                         $flagInfo = $flaggedTransactionIds[$trx->id] ?? null;
@@ -797,7 +813,7 @@
                                 <span class="font-bold text-purple-700 dark:text-purple-300 text-right inline-flex items-center gap-1">
                                     <span>💳 {{ $trx->sourceAccount()?->name }} +{{ $trx->sourceAccounts()->count() - 1 }}</span>
                                 </span>
-                            @elseif ($trx->isExpense())
+                            @elseif ($trx->isExpense() || ($trx->isRefund() && ! $isExpenseRefund))
                                 <span class="font-bold text-charcoal text-right">{{ $trx->sourceAccount()?->name }}</span>
                             @else
                                 <span class="font-bold text-charcoal text-right">{{ $trx->destinationAccount()?->name }}</span>
@@ -814,12 +830,22 @@
                                 <span>Detail</span>
                             </a>
                             @if (! $isVoid)
-                                <a href="{{ route('transactions.edit', $trx) }}" class="min-w-[44px] min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-semibold border border-line bg-panel text-charcoal hover:bg-cream transition inline-flex items-center justify-center gap-1.5" title="Koreksi Transaksi">
-                                    <svg class="w-4 h-4 text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125" />
-                                    </svg>
-                                    <span>Koreksi</span>
-                                </a>
+                                @if ($trx->canBeRefunded())
+                                    <a href="{{ route('transactions.show', ['transaction' => $trx, 'refund' => 1]) }}" class="min-w-[44px] min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-semibold border border-amber-500/30 bg-panel text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 transition inline-flex items-center justify-center gap-1.5" title="Catat Refund Transaksi">
+                                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3" />
+                                        </svg>
+                                        <span>Refund</span>
+                                    </a>
+                                @endif
+                                @if (! $trx->isRefund())
+                                    <a href="{{ route('transactions.edit', $trx) }}" class="min-w-[44px] min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-semibold border border-line bg-panel text-charcoal hover:bg-cream transition inline-flex items-center justify-center gap-1.5" title="Koreksi Transaksi">
+                                        <svg class="w-4 h-4 text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125" />
+                                        </svg>
+                                        <span>Koreksi</span>
+                                    </a>
+                                @endif
                                 <form method="POST" action="{{ route('transactions.void', $trx) }}" data-confirm-title="Batalkan Transaksi (Void)" data-confirm-message="Batalkan transaksi ini (void)? Catatan entri akan dinonaktifkan dari saldo kas." data-confirm-ok="Ya, Void Transaksi">
                                     @csrf
                                     <button type="submit" class="min-w-[44px] min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-semibold text-red hover:bg-red/10 border border-line hover:border-red/40 bg-panel transition cursor-pointer inline-flex items-center justify-center gap-1.5" title="Batalkan Transaksi (Void)">
@@ -889,15 +915,19 @@
                                 $isBulkEligible = ! $isVoid && in_array($trx->type, ['income', 'expense', 'transfer'], true);
                                 $hasInstallmentPlan = $trx->installmentPlan !== null;
                                 $amount = $trx->totalAmount();
+                                $isExpenseRefund = $trx->isExpenseRefund();
+                                $trxRefundedAmount = $trx->refundedAmount();
                                 $amountColor = match($trx->type) {
                                     'income' => 'text-emerald-600 dark:text-emerald-400',
                                     'expense' => 'text-red dark:text-rose-400',
+                                    'refund' => $isExpenseRefund ? 'text-emerald-600 dark:text-emerald-400' : 'text-red dark:text-rose-400',
                                     'transfer' => 'text-charcoal',
                                     default => 'text-charcoal',
                                 };
                                 $prefix = match($trx->type) {
                                     'income' => '+',
                                     'expense' => '-',
+                                    'refund' => $isExpenseRefund ? '+' : '-',
                                     'transfer' => '⇄',
                                     default => '',
                                 };
@@ -945,8 +975,17 @@
                                             </span>
                                         @endif
                                     </div>
-                                    <div class="text-xs uppercase tracking-wider text-[10px] font-bold {{ $trx->type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : ($trx->type === 'expense' ? 'text-rose-600 dark:text-rose-400' : 'text-muted') }}">
-                                        {{ strtoupper($trx->type) }}
+                                    <div class="text-xs uppercase tracking-wider text-[10px] font-bold flex items-center gap-1.5 flex-wrap {{ $trx->type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : ($trx->type === 'expense' ? 'text-rose-600 dark:text-rose-400' : ($trx->type === 'refund' ? 'text-amber-700 dark:text-amber-300' : 'text-muted')) }}">
+                                        <span>{{ strtoupper($trx->type) }}</span>
+                                        @if ($trx->isRefund() && $trx->refundedTransaction)
+                                            <a href="{{ route('transactions.show', $trx->refundedTransaction) }}" class="normal-case font-semibold text-forest hover:underline">
+                                                (Ref #{{ $trx->refundedTransaction->id }})
+                                            </a>
+                                        @elseif ($trxRefundedAmount > 0)
+                                            <span class="normal-case px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/25">
+                                                {{ $trx->remainingRefundableAmount() === 0 ? 'Refund Penuh' : 'Refund Sebagian' }}
+                                            </span>
+                                        @endif
                                     </div>
                                     @php
                                         $flagInfo = $flaggedTransactionIds[$trx->id] ?? null;
@@ -997,7 +1036,7 @@
                                         <span class="inline-flex items-center gap-1 font-semibold text-purple-700 dark:text-purple-300" title="{{ $trx->sourceAccounts()->map(fn($a) => $a->name)->implode(', ') }}">
                                             <span>💳 {{ $trx->sourceAccount()?->name }} +{{ $trx->sourceAccounts()->count() - 1 }}</span>
                                         </span>
-                                    @elseif ($trx->isExpense())
+                                    @elseif ($trx->isExpense() || ($trx->isRefund() && ! $isExpenseRefund))
                                         <span>{{ $trx->sourceAccount()?->name }}</span>
                                     @else
                                         <span>{{ $trx->destinationAccount()?->name }}</span>
@@ -1034,16 +1073,30 @@
                                             </svg>
                                         </a>
                                         @if (! $isVoid)
-                                            <a 
-                                                href="{{ route('transactions.edit', $trx) }}" 
-                                                class="w-11 h-11 lg:w-8 lg:h-8 rounded-lg border border-line bg-panel text-muted hover:text-forest hover:border-forest/40 hover:bg-cream/40 transition inline-flex items-center justify-center"
-                                                title="Koreksi Transaksi"
-                                                aria-label="Koreksi Transaksi"
-                                            >
-                                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125" />
-                                                </svg>
-                                            </a>
+                                            @if ($trx->canBeRefunded())
+                                                <a
+                                                    href="{{ route('transactions.show', ['transaction' => $trx, 'refund' => 1]) }}"
+                                                    class="w-11 h-11 lg:w-8 lg:h-8 rounded-lg border border-line bg-panel text-amber-700 dark:text-amber-300 hover:border-amber-500/40 hover:bg-amber-500/10 transition inline-flex items-center justify-center"
+                                                    title="Catat Refund Transaksi"
+                                                    aria-label="Catat Refund Transaksi"
+                                                >
+                                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3" />
+                                                    </svg>
+                                                </a>
+                                            @endif
+                                            @if (! $trx->isRefund())
+                                                <a
+                                                    href="{{ route('transactions.edit', $trx) }}"
+                                                    class="w-11 h-11 lg:w-8 lg:h-8 rounded-lg border border-line bg-panel text-muted hover:text-forest hover:border-forest/40 hover:bg-cream/40 transition inline-flex items-center justify-center"
+                                                    title="Koreksi Transaksi"
+                                                    aria-label="Koreksi Transaksi"
+                                                >
+                                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125" />
+                                                    </svg>
+                                                </a>
+                                            @endif
                                             <form method="POST" action="{{ route('transactions.void', $trx) }}" class="inline" data-confirm-title="Batalkan Transaksi (Void)" data-confirm-message="Batalkan transaksi ini (void)? Catatan entri akan dinonaktifkan dari saldo kas." data-confirm-ok="Ya, Void Transaksi">
                                                 @csrf
                                                 <button 

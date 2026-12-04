@@ -36,4 +36,9 @@ class FinancialTransactionPolicy
     {
         return $transaction->space->hasMember($user);
     }
+
+    public function refund(User $user, FinancialTransaction $transaction): bool
+    {
+        return $transaction->space->hasMember($user);
+    }
 }

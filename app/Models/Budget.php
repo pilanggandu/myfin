@@ -73,7 +73,29 @@ class Budget extends Model
             ->whereBetween('transaction_date', [$start, $end])
             ->sum('fee_amount');
 
-        return $directExpense + $splitExpense + $transferFees;
+        $directRefund = (int) FinancialTransaction::query()
+            ->where('financial_transactions.space_id', $this->space_id)
+            ->where('financial_transactions.category_id', $this->category_id)
+            ->where('financial_transactions.is_split', false)
+            ->posted()
+            ->refund()
+            ->whereBetween('financial_transactions.transaction_date', [$start, $end])
+            ->join('transaction_entries', 'financial_transactions.id', '=', 'transaction_entries.transaction_id')
+            ->where('transaction_entries.amount_signed', '>', 0)
+            ->sum('transaction_entries.amount_signed');
+
+        $splitRefund = (int) TransactionSplit::query()
+            ->where('transaction_splits.space_id', $this->space_id)
+            ->where('transaction_splits.category_id', $this->category_id)
+            ->whereHas('transaction', function ($query) use ($start, $end): void {
+                $query->posted()
+                    ->refund()
+                    ->whereBetween('transaction_date', [$start, $end])
+                    ->whereHas('entries', fn ($eq) => $eq->where('amount_signed', '>', 0));
+            })
+            ->sum('amount');
+
+        return max(0, $directExpense + $splitExpense + $transferFees - $directRefund - $splitRefund);
     }
 
     public function rolloverAmount(): int
