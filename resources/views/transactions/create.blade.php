@@ -1132,6 +1132,12 @@
                     }
                 }
 
+                if (document.getElementById('isSplitCheckbox')?.checked) {
+                    recalculateCreateSplit();
+                }
+                if (document.getElementById('isSplitPaymentCheckbox')?.checked) {
+                    recalculateCreateSplitPayment();
+                }
                 updateReceipt();
                 amountDisplay.focus();
             }
@@ -1563,10 +1569,6 @@
                     } else {
                         balanceSimulation.classList.add('hidden');
                     }
-                }
-
-                if (typeof recalculateCreateSplit === 'function') {
-                    recalculateCreateSplit();
                 }
             }
 
