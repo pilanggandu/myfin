@@ -24,6 +24,7 @@ class CashflowProjectionRequest extends FormRequest
             'include_installments' => ['nullable', 'string', 'in:0,1,true,false'],
             'include_planned_incomes' => ['nullable', 'string', 'in:0,1,true,false'],
             'include_short_plans' => ['nullable', 'string', 'in:0,1,true,false'],
+            'include_receivables' => ['nullable', 'string', 'in:0,1,true,false'],
             'tab' => ['nullable', 'string', 'in:projection,planned_incomes'],
         ];
     }

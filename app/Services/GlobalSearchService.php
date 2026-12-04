@@ -10,6 +10,7 @@ use App\Models\FinancialTransaction;
 use App\Models\Goal;
 use App\Models\InstallmentPlan;
 use App\Models\Member;
+use App\Models\Receivable;
 use App\Models\RecurringSchedule;
 use App\Models\Reminder;
 use App\Models\ShortPlan;
@@ -58,6 +59,7 @@ class GlobalSearchService
             'goals' => [],
             'short_plans' => [],
             'recurring' => [],
+            'receivables' => [],
             'credit' => [],
             'categories' => [],
             'budgets' => [],
@@ -90,6 +92,7 @@ class GlobalSearchService
 
                 if ($scope === 'all' || $scope === 'other') {
                     $otherLimit = $scope === 'other' ? 10 : 5;
+                    $groups['receivables'] = $this->searchReceivables($space, $queryText, $otherLimit);
                     $groups['credit'] = $this->searchCredit($space, $queryText, $otherLimit);
                     $groups['categories'] = $this->searchCategories($space, $queryText, $otherLimit);
                     $groups['budgets'] = $this->searchBudgets($space, $queryText, $otherLimit);
@@ -109,7 +112,7 @@ class GlobalSearchService
             'transactions' => $transactionsTotalCount,
             'accounts' => count($groups['accounts']),
             'plans' => count($groups['goals']) + count($groups['short_plans']) + count($groups['recurring']),
-            'other' => count($groups['credit']) + count($groups['categories']) + count($groups['budgets']) + count($groups['members']) + count($groups['reminders']),
+            'other' => count($groups['receivables']) + count($groups['credit']) + count($groups['categories']) + count($groups['budgets']) + count($groups['members']) + count($groups['reminders']),
             'pages' => count($groups['pages']),
         ];
 
@@ -153,7 +156,7 @@ class GlobalSearchService
         $query = $space->financialTransactions()
             ->with(['category', 'feeCategory', 'entries.account', 'member']);
 
-        if (! empty($filters['type']) && in_array($filters['type'], ['income', 'expense', 'transfer', 'credit_payment', 'refund'], true)) {
+        if (! empty($filters['type']) && in_array($filters['type'], ['income', 'expense', 'transfer', 'credit_payment', 'refund', 'receivable_disbursement', 'receivable_repayment'], true)) {
             $query->where('type', $filters['type']);
         }
 
@@ -227,7 +230,7 @@ class GlobalSearchService
 
             $accountSummary = match ($tx->type) {
                 'transfer', 'credit_payment' => trim(($source?->name ?? 'Rekening').' -> '.($destination?->name ?? 'Tujuan')),
-                'expense' => $source?->name ?? 'Rekening',
+                'expense', 'receivable_disbursement' => $source?->name ?? 'Tanpa Rekening',
                 'refund' => ($tx->isExpenseRefund() ? $destination?->name : $source?->name) ?? 'Rekening',
                 default => $destination?->name ?? 'Rekening',
             };
@@ -238,13 +241,15 @@ class GlobalSearchService
                 'transfer' => 'Transfer',
                 'credit_payment' => 'Bayar Kredit',
                 'refund' => 'Refund',
+                'receivable_disbursement' => 'Pemberian Piutang',
+                'receivable_repayment' => 'Pelunasan Piutang',
                 default => ucfirst((string) $tx->type),
             };
 
             $amount = $tx->totalAmount();
             $prefix = match ($tx->type) {
-                'income' => '+',
-                'expense' => '-',
+                'income', 'receivable_repayment' => '+',
+                'expense', 'receivable_disbursement' => '-',
                 'refund' => $tx->isExpenseRefund() ? '+' : '-',
                 default => '',
             };
@@ -594,6 +599,43 @@ class GlobalSearchService
     /**
      * @return list<array<string, mixed>>
      */
+    protected function searchReceivables(Space $space, string $term, int $limit): array
+    {
+        $like = "%{$term}%";
+
+        return $space->receivables()
+            ->with(['payments' => fn ($q) => $q->where('status', 'posted')])
+            ->where(function (Builder $q) use ($like): void {
+                $q->where('borrower_name', 'like', $like)
+                    ->orWhere('title', 'like', $like)
+                    ->orWhere('notes', 'like', $like);
+            })
+            ->orderByRaw("CASE WHEN status IN ('unpaid', 'partial') THEN 0 WHEN status = 'paid' THEN 1 ELSE 2 END")
+            ->orderBy('due_date')
+            ->orderByDesc('id')
+            ->limit($limit)
+            ->get()
+            ->map(function (Receivable $receivable): array {
+                $remaining = $receivable->remainingAmount();
+
+                return [
+                    'id' => $receivable->id,
+                    'borrower_name' => $receivable->borrower_name,
+                    'title' => $receivable->title,
+                    'status' => $receivable->status,
+                    'status_label' => $receivable->statusLabel(),
+                    'due_date' => $receivable->due_date?->translatedFormat('d M Y'),
+                    'formatted_remaining' => 'Rp '.number_format($remaining, 0, ',', '.'),
+                    'url' => route('receivables.show', $receivable),
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
     protected function searchPages(Space $space, string $term, int $limit): array
     {
         $pages = [
@@ -605,6 +647,7 @@ class GlobalSearchService
             ['title' => 'Anggaran Bulanan', 'kind_label' => 'Menu', 'subtitle' => 'Pantau batas pengeluaran per kategori', 'keywords' => 'anggaran budget limit batas bulanan', 'url' => route('budgets.index')],
             ['title' => 'Laporan Keuangan', 'kind_label' => 'Menu', 'subtitle' => 'Analisis arus kas, tren kategori, dan ekspor CSV', 'keywords' => 'laporan report analisis grafik statistik csv', 'url' => route('reports.index')],
             ['title' => 'Jadwal Berulang', 'kind_label' => 'Menu', 'subtitle' => 'Tagihan rutin, gaji berkala, dan langganan', 'keywords' => 'jadwal berulang recurring tagihan rutin langganan', 'url' => route('recurring.index')],
+            ['title' => 'Piutang & Talangan', 'kind_label' => 'Menu', 'subtitle' => 'Catat pinjaman ke teman, talangan split bill, dan cicilan masuk', 'keywords' => 'piutang talangan pinjaman teman hutang receivable split bill', 'url' => route('receivables.index')],
             ['title' => 'Kredit & Cicilan', 'kind_label' => 'Menu', 'subtitle' => 'Kartu kredit, paylater, tagihan bulanan, dan tenor', 'keywords' => 'kredit cicilan kartu paylater tagihan hutang', 'url' => route('credit.index')],
             ['title' => 'Target & Bersama', 'kind_label' => 'Menu', 'subtitle' => 'Target tabungan pribadi dan kontribusi bersama', 'keywords' => 'target goal tabungan impian dana bersama', 'url' => route('goals.index')],
             ['title' => 'Short Plan', 'kind_label' => 'Menu', 'subtitle' => 'Rencana belanja jangka pendek dan daftar kebutuhan', 'keywords' => 'short plan rencana belanja checklist', 'url' => route('short-plans.index')],

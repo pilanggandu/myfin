@@ -35,7 +35,7 @@ class FinancialTransactionController extends Controller
         $space = app('currentSpace');
 
         $query = $space->financialTransactions()
-            ->with(['category', 'feeCategory', 'entries.account', 'creator', 'member', 'installmentPlan', 'splits.category', 'splits.member', 'refundedTransaction', 'refunds.entries']);
+            ->with(['category', 'feeCategory', 'entries.account', 'creator', 'member', 'installmentPlan', 'splits.category', 'splits.member', 'refundedTransaction', 'refunds.entries', 'receivableDisbursement', 'receivablePayment.receivable']);
 
         $sort = $request->input('sort', 'date_desc');
         if ($sort === 'date_asc' || $request->input('direction') === 'asc') {
@@ -157,7 +157,7 @@ class FinancialTransactionController extends Controller
 
     protected function applyIndexFilters(Builder|HasMany $query, Request $request, bool $forUpcomingCount = false): void
     {
-        if ($request->filled('type') && in_array($request->type, ['income', 'expense', 'transfer', 'credit_payment', 'refund'])) {
+        if ($request->filled('type') && in_array($request->type, ['income', 'expense', 'transfer', 'credit_payment', 'refund', 'receivable_disbursement', 'receivable_repayment'])) {
             $query->where('type', $request->type);
         }
 
@@ -350,6 +350,10 @@ class FinancialTransactionController extends Controller
             'installmentPlan',
             'refundedTransaction.entries.account',
             'refunds.entries.account',
+            'receivableDisbursement',
+            'receivablePersonalExpense',
+            'receivablePayment.receivable',
+            'receivableInterestPayment.receivable',
         ]);
 
         $anomalyData = $this->anomalyService->detectAnomaliesForSingleTransaction($transaction);
@@ -377,6 +381,11 @@ class FinancialTransactionController extends Controller
         if ($transaction->isRefund()) {
             return redirect()->route('transactions.show', $transaction)
                 ->with('error', 'Transaksi refund tidak dapat dikoreksi secara langsung. Batalkan (void) transaksi refund ini lalu catat ulang refund pada transaksi asal.');
+        }
+
+        if ($transaction->isReceivableFlow()) {
+            return redirect()->route('transactions.show', $transaction)
+                ->with('error', 'Transaksi piutang dikelola melalui modul Piutang & Talangan. Batalkan (void) transaksi ini jika ingin membatalkan mutasi terkait.');
         }
 
         $space = $transaction->space;

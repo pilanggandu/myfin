@@ -115,7 +115,7 @@
             <x-metric-card 
                 label="TOTAL ASET BRUTO" 
                 :value="'Rp ' . number_format($balanceSheet['gross_assets'], 0, ',', '.')" 
-                :sub="'Kas: Rp ' . number_format($balanceSheet['liquid_cash'], 0, ',', '.') . ' • Inv: Rp ' . number_format($balanceSheet['investment_assets'], 0, ',', '.')" 
+                :sub="'Kas: Rp ' . number_format($balanceSheet['liquid_cash'], 0, ',', '.') . ' • Inv: Rp ' . number_format($balanceSheet['investment_assets'], 0, ',', '.') . (($balanceSheet['receivable_assets'] ?? 0) > 0 ? ' • Piutang: Rp ' . number_format($balanceSheet['receivable_assets'], 0, ',', '.') : '')" 
             />
 
             <!-- Card 3: Total Kewajiban / Liabilitas -->
@@ -360,8 +360,8 @@
                     </span>
                 </div>
 
-                @if (empty($balanceSheet['asset_composition']))
-                    <p class="text-xs text-muted py-4 text-center">Belum ada akun aset aktif tercatat.</p>
+                @if (empty($balanceSheet['asset_composition']) && empty($balanceSheet['receivable_composition']))
+                    <p class="text-xs text-muted py-4 text-center">Belum ada akun aset aktif atau piutang tercatat.</p>
                 @else
                     <div class="space-y-3">
                         @foreach ($balanceSheet['asset_composition'] as $asset)
@@ -381,6 +381,37 @@
                                 </div>
                             </div>
                         @endforeach
+
+                        @if (! empty($balanceSheet['receivable_composition']))
+                            @php
+                                $receivablePct = $balanceSheet['gross_assets'] > 0
+                                    ? round(($balanceSheet['receivable_assets'] / $balanceSheet['gross_assets']) * 100, 1)
+                                    : 0;
+                            @endphp
+                            <div class="pt-3 border-t border-line/70 space-y-2.5">
+                                <div class="flex items-center justify-between text-xs">
+                                    <div class="flex items-center gap-2">
+                                        <span class="font-bold text-charcoal">Piutang &amp; Talangan Aktif</span>
+                                        <span class="text-[10px] text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 px-1.5 py-0.2 rounded border border-amber-200 dark:border-amber-900">Piutang</span>
+                                    </div>
+                                    <div class="font-mono text-right">
+                                        <span class="font-bold text-charcoal privacy-balance" data-raw-value="Rp {{ number_format($balanceSheet['receivable_assets'], 0, ',', '.') }}">Rp {{ number_format($balanceSheet['receivable_assets'], 0, ',', '.') }}</span>
+                                        <span class="text-[10px] text-muted ml-1">({{ $receivablePct }}%)</span>
+                                    </div>
+                                </div>
+                                <div class="w-full bg-cream/60 dark:bg-sidebar/80 rounded-full h-1.5 overflow-hidden border border-line/40">
+                                    <div class="bg-amber-500 h-1.5 rounded-full" style="width: {{ min(100, $receivablePct) }}%"></div>
+                                </div>
+                                <div class="space-y-1.5 pt-1">
+                                    @foreach ($balanceSheet['receivable_composition'] as $rec)
+                                        <a href="{{ route('receivables.show', $rec['id']) }}" class="flex items-center justify-between text-[11px] px-2.5 py-1.5 rounded-lg bg-cream/40 dark:bg-sidebar/60 border border-line/60 hover:border-forest/40 transition-colors">
+                                            <span class="font-semibold text-charcoal truncate pr-2">{{ $rec['borrower_name'] }}: {{ $rec['title'] }}</span>
+                                            <span class="font-mono font-bold text-charcoal shrink-0 privacy-balance" data-raw-value="Rp {{ number_format($rec['remaining_amount'], 0, ',', '.') }}">Rp {{ number_format($rec['remaining_amount'], 0, ',', '.') }}</span>
+                                        </a>
+                                    @endforeach
+                                </div>
+                            </div>
+                        @endif
                     </div>
                 @endif
             </div>

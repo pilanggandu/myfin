@@ -55,7 +55,39 @@ class NetWorthAnalysisService
             ];
         }
 
-        $grossAssets = round($liquidCash + $investmentAssets, 2);
+        $activeReceivables = $space->receivables()
+            ->active()
+            ->with(['payments' => fn ($query) => $query->where('status', 'posted')])
+            ->orderByRaw('CASE WHEN due_date IS NULL THEN 1 ELSE 0 END ASC')
+            ->orderBy('due_date')
+            ->orderByDesc('id')
+            ->get();
+
+        $receivableAssets = 0.0;
+        $receivableComposition = [];
+
+        foreach ($activeReceivables as $rec) {
+            $remaining = $rec->remainingAmount();
+            if ($remaining <= 0) {
+                continue;
+            }
+
+            $receivableAssets += $remaining;
+            $receivableComposition[] = [
+                'id' => $rec->id,
+                'borrower_name' => $rec->borrower_name,
+                'title' => $rec->title,
+                'principal_amount' => (float) $rec->principal_amount,
+                'settled_amount' => $rec->settledPrincipalAmount(),
+                'remaining_amount' => $remaining,
+                'due_date' => $rec->due_date?->toDateString(),
+                'status' => $rec->status,
+                'status_label' => $rec->statusLabel(),
+            ];
+        }
+
+        $receivableAssets = round($receivableAssets, 2);
+        $grossAssets = round($liquidCash + $investmentAssets + $receivableAssets, 2);
 
         // Urutkan aset dari terbesar ke terkecil & hitung persentase
         usort($assetComposition, fn ($a, $b) => $b['balance'] <=> $a['balance']);
@@ -138,6 +170,8 @@ class NetWorthAnalysisService
         return [
             'liquid_cash' => $liquidCash,
             'investment_assets' => $investmentAssets,
+            'receivable_assets' => $receivableAssets,
+            'receivable_composition' => $receivableComposition,
             'gross_assets' => $grossAssets,
             'credit_card_debt' => $creditCardDebt,
             'installment_debt' => $installmentDebt,
@@ -215,10 +249,15 @@ class NetWorthAnalysisService
         // Kelompokkan entries per account
         $entriesByAccount = $allEntries->groupBy('account_id');
 
-        // 3. Ambil seluruh data cicilan aktif
+        // 3. Ambil seluruh data cicilan & piutang aktif
         $allInstallments = Installment::query()
             ->whereHas('installmentPlan', fn ($q) => $q->where('space_id', $space->id))
             ->with('installmentPlan')
+            ->get();
+
+        $receivablesForTrend = $space->receivables()
+            ->where('status', '!=', 'cancelled')
+            ->with(['payments' => fn ($query) => $query->where('status', 'posted')])
             ->get();
 
         // 4. Hitung posisi neraca pada setiap akhir bulan
@@ -249,7 +288,20 @@ class NetWorthAnalysisService
                 }
             }
 
-            $monthAssets = round($monthLiquid + $monthInvestment, 2);
+            $monthReceivables = round(
+                (float) $receivablesForTrend
+                    ->filter(fn ($rec): bool => $rec->lent_date !== null && $rec->lent_date->toDateString() <= $monthEndDate)
+                    ->sum(function ($rec) use ($monthEndDate): float {
+                        $settled = (float) $rec->payments
+                            ->filter(fn ($p): bool => $p->payment_date !== null && $p->payment_date->toDateString() <= $monthEndDate)
+                            ->sum('principal_amount');
+
+                        return max(0.0, round((float) $rec->principal_amount - $settled, 2));
+                    }),
+                2
+            );
+
+            $monthAssets = round($monthLiquid + $monthInvestment + $monthReceivables, 2);
 
             // KEWAJIBAN / UTANG
             // a. Kartu kredit & Paylater
@@ -307,6 +359,7 @@ class NetWorthAnalysisService
                 'assets' => $monthAssets,
                 'liquid_assets' => $monthLiquid,
                 'investment_assets' => $monthInvestment,
+                'receivable_assets' => $monthReceivables,
                 'liabilities' => $monthLiabilities,
                 'credit_debt' => $monthCreditDebt,
                 'installment_debt' => $monthInstallmentDebt,

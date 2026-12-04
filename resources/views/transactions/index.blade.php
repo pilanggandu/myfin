@@ -184,6 +184,8 @@
                             <option value="transfer" {{ request('type') === 'transfer' ? 'selected' : '' }}>Transfer Antar-Rekening</option>
                             <option value="credit_payment" {{ request('type') === 'credit_payment' ? 'selected' : '' }}>Pembayaran Kredit</option>
                             <option value="refund" {{ request('type') === 'refund' ? 'selected' : '' }}>Refund (Pengembalian)</option>
+                            <option value="receivable_disbursement" {{ request('type') === 'receivable_disbursement' ? 'selected' : '' }}>Pemberian Piutang / Talangan</option>
+                            <option value="receivable_repayment" {{ request('type') === 'receivable_repayment' ? 'selected' : '' }}>Pelunasan Piutang</option>
                         </select>
                     </div>
 
@@ -666,22 +668,30 @@
                             'transfer' => 'Transfer',
                             'credit_payment' => 'Bayar Kredit',
                             'refund' => 'Refund',
+                            'receivable_disbursement' => 'Piutang / Talangan',
+                            'receivable_repayment' => 'Pelunasan Piutang',
                             default => $trx->type,
                         };
                         $amountColor = match($trx->type) {
                             'income' => 'text-emerald-600 dark:text-emerald-400',
                             'expense' => 'text-red dark:text-rose-400',
                             'refund' => $isExpenseRefund ? 'text-emerald-600 dark:text-emerald-400' : 'text-red dark:text-rose-400',
+                            'receivable_repayment' => 'text-sky-700 dark:text-sky-300',
+                            'receivable_disbursement' => 'text-amber-800 dark:text-amber-300',
                             'transfer' => 'text-charcoal',
                             default => 'text-charcoal',
                         };
                         $prefix = match($trx->type) {
-                            'income' => '+',
-                            'expense' => '-',
+                            'income', 'receivable_repayment' => '+',
+                            'expense', 'receivable_disbursement' => '-',
                             'refund' => $isExpenseRefund ? '+' : '-',
                             'transfer' => '⇄',
                             default => '',
                         };
+                        $linkedReceivable = $trx->receivableDisbursement
+                            ?? $trx->receivablePayment?->receivable
+                            ?? $trx->receivablePersonalExpense
+                            ?? $trx->receivableInterestPayment?->receivable;
                     @endphp
                     <div class="p-5 space-y-3 hover:bg-cream/20 transition-colors {{ $isVoid ? 'opacity-55' : '' }}" data-trx-card="{{ $trx->id }}">
                         <div class="flex items-start justify-between gap-2">
@@ -732,8 +742,21 @@
                                         <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900">
                                             {{ $typeBadge }}
                                         </span>
+                                    @elseif ($trx->type === 'receivable_disbursement')
+                                        <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900">
+                                            {{ $typeBadge }}
+                                        </span>
+                                    @elseif ($trx->type === 'receivable_repayment')
+                                        <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-900">
+                                            {{ $typeBadge }}
+                                        </span>
                                     @else
                                         <x-badge variant="default">{{ $typeBadge }}</x-badge>
+                                    @endif
+                                    @if ($linkedReceivable)
+                                        <a href="{{ route('receivables.show', $linkedReceivable) }}" class="px-2 py-0.5 rounded text-[10px] font-semibold border border-forest/30 bg-forest-light/60 text-forest hover:underline">
+                                            Piutang: {{ $linkedReceivable->borrower_name }}
+                                        </a>
                                     @endif
                                     @if ($trxRefundedAmount > 0)
                                         <span class="px-2 py-0.5 rounded text-[10px] font-bold border bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900">
@@ -921,16 +944,32 @@
                                     'income' => 'text-emerald-600 dark:text-emerald-400',
                                     'expense' => 'text-red dark:text-rose-400',
                                     'refund' => $isExpenseRefund ? 'text-emerald-600 dark:text-emerald-400' : 'text-red dark:text-rose-400',
+                                    'receivable_repayment' => 'text-sky-700 dark:text-sky-300',
+                                    'receivable_disbursement' => 'text-amber-800 dark:text-amber-300',
                                     'transfer' => 'text-charcoal',
                                     default => 'text-charcoal',
                                 };
                                 $prefix = match($trx->type) {
-                                    'income' => '+',
-                                    'expense' => '-',
+                                    'income', 'receivable_repayment' => '+',
+                                    'expense', 'receivable_disbursement' => '-',
                                     'refund' => $isExpenseRefund ? '+' : '-',
                                     'transfer' => '⇄',
                                     default => '',
                                 };
+                                $desktopTypeLabel = match($trx->type) {
+                                    'income' => 'INCOME',
+                                    'expense' => 'EXPENSE',
+                                    'transfer' => 'TRANSFER',
+                                    'credit_payment' => 'BAYAR KREDIT',
+                                    'refund' => 'REFUND',
+                                    'receivable_disbursement' => 'PIUTANG / TALANGAN',
+                                    'receivable_repayment' => 'PELUNASAN PIUTANG',
+                                    default => strtoupper($trx->type),
+                                };
+                                $desktopLinkedReceivable = $trx->receivableDisbursement
+                                    ?? $trx->receivablePayment?->receivable
+                                    ?? $trx->receivablePersonalExpense
+                                    ?? $trx->receivableInterestPayment?->receivable;
                             @endphp
                             <tr class="hover:bg-cream/30 transition-colors {{ $isVoid ? 'opacity-55' : '' }}" data-trx-row="{{ $trx->id }}">
                                 <td class="py-4 pl-5 pr-2 w-10 whitespace-nowrap">
@@ -975,8 +1014,13 @@
                                             </span>
                                         @endif
                                     </div>
-                                    <div class="text-xs uppercase tracking-wider text-[10px] font-bold flex items-center gap-1.5 flex-wrap {{ $trx->type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : ($trx->type === 'expense' ? 'text-rose-600 dark:text-rose-400' : ($trx->type === 'refund' ? 'text-amber-700 dark:text-amber-300' : 'text-muted')) }}">
-                                        <span>{{ strtoupper($trx->type) }}</span>
+                                    <div class="text-xs uppercase tracking-wider text-[10px] font-bold flex items-center gap-1.5 flex-wrap {{ $trx->type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : ($trx->type === 'expense' ? 'text-rose-600 dark:text-rose-400' : ($trx->type === 'refund' || $trx->type === 'receivable_disbursement' ? 'text-amber-700 dark:text-amber-300' : ($trx->type === 'receivable_repayment' ? 'text-sky-700 dark:text-sky-300' : 'text-muted'))) }}">
+                                        <span>{{ $desktopTypeLabel }}</span>
+                                        @if ($desktopLinkedReceivable)
+                                            <a href="{{ route('receivables.show', $desktopLinkedReceivable) }}" class="normal-case font-semibold text-forest hover:underline">
+                                                ({{ $desktopLinkedReceivable->borrower_name }})
+                                            </a>
+                                        @endif
                                         @if ($trx->isRefund() && $trx->refundedTransaction)
                                             <a href="{{ route('transactions.show', $trx->refundedTransaction) }}" class="normal-case font-semibold text-forest hover:underline">
                                                 (Ref #{{ $trx->refundedTransaction->id }})

@@ -198,11 +198,40 @@
                                 </div>
 
                                 <div class="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
-                                    <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border {{ $tx->type === 'income' ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900' : ($tx->type === 'expense' ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-900' : 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-900') }}">
-                                        {{ $tx->type }}
+                                    @php
+                                        $txBadgeLabel = match($tx->type) {
+                                            'income' => 'income',
+                                            'expense' => 'expense',
+                                            'transfer' => 'transfer',
+                                            'credit_payment' => 'kredit',
+                                            'refund' => 'refund',
+                                            'receivable_disbursement' => 'piutang',
+                                            'receivable_repayment' => 'pelunasan',
+                                            default => $tx->type,
+                                        };
+                                        $txBadgeClasses = match(true) {
+                                            $tx->type === 'income' || ($tx->type === 'refund' && $tx->isExpenseRefund()) => 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900',
+                                            $tx->type === 'expense' || ($tx->type === 'refund' && ! $tx->isExpenseRefund()) => 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-900',
+                                            $tx->type === 'receivable_disbursement' => 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900',
+                                            default => 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-900',
+                                        };
+                                        $txPrefix = match(true) {
+                                            $tx->type === 'income' || $tx->type === 'receivable_repayment' || ($tx->type === 'refund' && $tx->isExpenseRefund()) => '+',
+                                            $tx->type === 'expense' || $tx->type === 'receivable_disbursement' || $tx->type === 'refund' => '-',
+                                            default => '⇄ ',
+                                        };
+                                        $txAmountClasses = match(true) {
+                                            $tx->isVoid() => 'line-through text-muted',
+                                            $tx->type === 'income' || $tx->type === 'receivable_repayment' => 'text-emerald-600 dark:text-emerald-400',
+                                            $tx->type === 'expense' || $tx->type === 'receivable_disbursement' => 'text-rose-600 dark:text-rose-400',
+                                            default => 'text-charcoal',
+                                        };
+                                    @endphp
+                                    <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border {{ $txBadgeClasses }}">
+                                        {{ $txBadgeLabel }}
                                     </span>
-                                    <span class="text-xs font-bold font-mono privacy-balance {{ $tx->isVoid() ? 'line-through text-muted' : ($tx->type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : ($tx->type === 'expense' ? 'text-rose-600 dark:text-rose-400' : 'text-charcoal')) }}" data-raw-value="{{ ($tx->type === 'income' ? '+' : ($tx->type === 'expense' ? '-' : '⇄ ')) . 'Rp ' . number_format($amount, 0, ',', '.') }}">
-                                        {{ ($tx->type === 'income' ? '+' : ($tx->type === 'expense' ? '-' : '⇄ ')) . 'Rp ' . number_format($amount, 0, ',', '.') }}
+                                    <span class="text-xs font-bold font-mono privacy-balance {{ $txAmountClasses }}" data-raw-value="{{ $txPrefix . 'Rp ' . number_format($amount, 0, ',', '.') }}">
+                                        {{ $txPrefix . 'Rp ' . number_format($amount, 0, ',', '.') }}
                                     </span>
                                 </div>
                             </div>
@@ -1040,6 +1069,63 @@
                     </div>
                 </div>
             @endforelse
+        </div>
+    </div>
+
+    <div class="panel-card p-0 overflow-hidden mt-6" data-privacy-scope="dashboard-receivables">
+        <div class="px-4 sm:px-5 py-3 border-b border-line flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+                <span class="text-forest shrink-0">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0 1 15.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 0 1 3 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 0 0-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 0 1-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 0 0 3 15h-.75M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                    </svg>
+                </span>
+                <h2 class="text-xs font-bold text-charcoal truncate">Piutang &amp; Talangan</h2>
+                @if (($activeReceivablesCount ?? 0) > 0)
+                    <span class="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold bg-cream text-muted border border-line">
+                        {{ $activeReceivablesCount }}
+                    </span>
+                @endif
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+                <button
+                    type="button"
+                    onclick="toggleCardPrivacy(this)"
+                    class="privacy-card-toggle min-w-[44px] min-h-[44px] lg:min-w-0 lg:min-h-0 lg:w-7 lg:h-7 -my-2 lg:my-0 rounded-lg border border-line bg-panel text-muted hover:text-forest transition inline-flex items-center justify-center cursor-pointer text-[10.5px] shrink-0"
+                    title="Sembunyikan / Tampilkan Nominal Piutang"
+                    aria-label="Sembunyikan atau tampilkan nominal piutang"
+                >
+                    <span class="privacy-toggle-icon"></span>
+                </button>
+                <a href="{{ route('receivables.create') }}" class="min-h-[38px] sm:min-h-0 sm:h-6 px-3 sm:px-2 text-[11px] sm:text-[10.5px] font-bold rounded bg-forest text-white hover:bg-forest-hover transition inline-flex items-center">
+                    + Catat Piutang
+                </a>
+                <a href="{{ route('receivables.index') }}" class="text-xs font-semibold text-forest hover:underline min-h-[40px] sm:min-h-0 inline-flex items-center">
+                    Kelola &rarr;
+                </a>
+            </div>
+        </div>
+
+        <div class="p-4 grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-cream/40">
+            <div class="p-2.5 rounded-lg bg-panel border border-line flex items-center justify-between sm:block sm:text-center">
+                <span class="text-[10px] uppercase font-bold text-muted block">Total Sisa Piutang</span>
+                <span class="text-xs font-bold font-mono text-charcoal block sm:mt-0.5 privacy-balance" data-raw-value="{{ 'Rp ' . number_format($activeReceivablesTotal ?? 0, 0, ',', '.') }}">
+                    Rp {{ number_format($activeReceivablesTotal ?? 0, 0, ',', '.') }}
+                </span>
+            </div>
+            <div class="p-2.5 rounded-lg bg-panel border border-line flex items-center justify-between sm:block sm:text-center">
+                <span class="text-[10px] uppercase font-bold text-muted block">Piutang Aktif</span>
+                <span class="text-xs font-bold text-charcoal block sm:mt-0.5">
+                    {{ $activeReceivablesCount ?? 0 }} Catatan
+                </span>
+            </div>
+            <div class="p-2.5 rounded-lg bg-panel border border-line flex items-center justify-between sm:block sm:text-center">
+                <span class="text-[10px] uppercase font-bold text-muted block">Lewat Jatuh Tempo</span>
+                <span class="text-xs font-bold {{ ($overdueReceivablesCount ?? 0) > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-300' }} block sm:mt-0.5">
+                    {{ $overdueReceivablesCount ?? 0 }} Jatuh Tempo
+                </span>
+            </div>
         </div>
     </div>
 

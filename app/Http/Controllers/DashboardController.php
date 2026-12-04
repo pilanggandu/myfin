@@ -168,6 +168,16 @@ class DashboardController extends Controller
         $timelineEvents = $timelineProjection['timeline_events'] ?? [];
         $overdueScheduleCount = $timelineProjection['overdue_count'] ?? 0;
 
+        $activeReceivables = $currentSpace
+            ? $currentSpace->receivables()
+                ->active()
+                ->with(['payments' => fn ($q) => $q->where('status', 'posted')])
+                ->get()
+            : collect();
+        $activeReceivablesCount = $activeReceivables->count();
+        $activeReceivablesTotal = round((float) $activeReceivables->sum(fn ($r) => $r->remainingAmount()), 2);
+        $overdueReceivablesCount = $activeReceivables->filter(fn ($r) => $r->isOverdue())->count();
+
         return view('dashboard', [
             'space' => $currentSpace,
             'user' => $request->user(),
@@ -194,6 +204,9 @@ class DashboardController extends Controller
             'shortPlanActiveCount' => $shortPlanActiveCount,
             'shortPlanActiveTotal' => $shortPlanActiveTotal,
             'shortPlanUrgentCount' => $shortPlanUrgentCount,
+            'activeReceivablesCount' => $activeReceivablesCount,
+            'activeReceivablesTotal' => $activeReceivablesTotal,
+            'overdueReceivablesCount' => $overdueReceivablesCount,
             'timelineProjection' => $timelineProjection,
             'timelineEvents' => $timelineEvents,
             'overdueScheduleCount' => $overdueScheduleCount,

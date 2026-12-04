@@ -99,6 +99,26 @@ class FinancialTransaction extends Model
         return $this->hasOne(CreditPayment::class, 'transaction_id');
     }
 
+    public function receivableDisbursement(): HasOne
+    {
+        return $this->hasOne(Receivable::class, 'disbursement_transaction_id');
+    }
+
+    public function receivablePersonalExpense(): HasOne
+    {
+        return $this->hasOne(Receivable::class, 'personal_expense_transaction_id');
+    }
+
+    public function receivablePayment(): HasOne
+    {
+        return $this->hasOne(ReceivablePayment::class, 'transaction_id');
+    }
+
+    public function receivableInterestPayment(): HasOne
+    {
+        return $this->hasOne(ReceivablePayment::class, 'interest_transaction_id');
+    }
+
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
@@ -200,6 +220,16 @@ class FinancialTransaction extends Model
     public function scopeRefund(Builder $query): Builder
     {
         return $query->where('type', 'refund');
+    }
+
+    public function scopeReceivableDisbursement(Builder $query): Builder
+    {
+        return $query->where('type', 'receivable_disbursement');
+    }
+
+    public function scopeReceivableRepayment(Builder $query): Builder
+    {
+        return $query->where('type', 'receivable_repayment');
     }
 
     public function scopePastOrToday(Builder $query, ?string $date = null): Builder
@@ -329,6 +359,21 @@ class FinancialTransaction extends Model
         return $this->type === 'refund';
     }
 
+    public function isReceivableDisbursement(): bool
+    {
+        return $this->type === 'receivable_disbursement';
+    }
+
+    public function isReceivableRepayment(): bool
+    {
+        return $this->type === 'receivable_repayment';
+    }
+
+    public function isReceivableFlow(): bool
+    {
+        return in_array($this->type, ['receivable_disbursement', 'receivable_repayment'], true);
+    }
+
     public function isExpenseRefund(): bool
     {
         if (! $this->isRefund()) {
@@ -391,7 +436,7 @@ class FinancialTransaction extends Model
             return (int) $this->entries->sum(fn (TransactionEntry $entry): int => abs((int) $entry->amount_signed));
         }
 
-        if ($this->isExpense()) {
+        if ($this->isExpense() || $this->isReceivableDisbursement()) {
             $entries = $this->entries->where('amount_signed', '<', 0);
 
             return $entries->isNotEmpty() ? abs((int) $entries->sum('amount_signed')) : 0;

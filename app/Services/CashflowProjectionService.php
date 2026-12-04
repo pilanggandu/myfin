@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Installment;
 use App\Models\PlannedIncome;
+use App\Models\Receivable;
 use App\Models\RecurringSchedule;
 use App\Models\ShortPlan;
 use App\Models\Space;
@@ -87,6 +88,10 @@ class CashflowProjectionService
             ? (bool) $options['include_short_plans']
             : false;
 
+        $includeReceivables = array_key_exists('include_receivables', $options)
+            ? (bool) $options['include_receivables']
+            : true;
+
         $includeOverdue = array_key_exists('include_overdue', $options)
             ? (bool) $options['include_overdue']
             : false;
@@ -97,6 +102,7 @@ class CashflowProjectionService
         $breakdown = [
             'recurring_income' => 0.0,
             'planned_incomes' => 0.0,
+            'receivables' => 0.0,
             'recurring_expense' => 0.0,
             'installments' => 0.0,
             'short_plans' => 0.0,
@@ -106,6 +112,7 @@ class CashflowProjectionService
             'recurring_count' => 0,
             'installment_count' => 0,
             'planned_income_count' => 0,
+            'receivable_count' => 0,
             'short_plan_count' => 0,
             'overdue_count' => 0,
         ];
@@ -145,6 +152,19 @@ class CashflowProjectionService
                 startDateStr: $startDateStr,
                 endDateStr: $endDateStr,
                 selectedAccountId: $selectedAccountId,
+                events: $events,
+                breakdown: $breakdown,
+                counts: $counts,
+                includeOverdue: $includeOverdue
+            );
+        }
+
+        // 7b. Ekstrak Estimasi Pelunasan Piutang (Receivables with due_date)
+        if ($includeReceivables && $selectedAccountId === null) {
+            $this->extractReceivableEvents(
+                space: $space,
+                startDateStr: $startDateStr,
+                endDateStr: $endDateStr,
                 events: $events,
                 breakdown: $breakdown,
                 counts: $counts,
@@ -260,6 +280,7 @@ class CashflowProjectionService
             'breakdown' => [
                 'recurring_income' => round($breakdown['recurring_income'], 2),
                 'planned_incomes' => round($breakdown['planned_incomes'], 2),
+                'receivables' => round($breakdown['receivables'], 2),
                 'recurring_expense' => round($breakdown['recurring_expense'], 2),
                 'installments' => round($breakdown['installments'], 2),
                 'short_plans' => round($breakdown['short_plans'], 2),
@@ -269,6 +290,7 @@ class CashflowProjectionService
                 'include_recurring' => $includeRecurring,
                 'include_installments' => $includeInstallments,
                 'include_planned_incomes' => $includePlannedIncomes,
+                'include_receivables' => $includeReceivables,
                 'include_short_plans' => $includeShortPlans,
                 'include_overdue' => $includeOverdue,
             ],
@@ -551,6 +573,72 @@ class CashflowProjectionService
 
             $breakdown['planned_incomes'] += $amt;
             $counts['planned_income_count']++;
+            if ($isOverdue) {
+                $counts['overdue_count'] = ($counts['overdue_count'] ?? 0) + 1;
+            }
+        }
+    }
+
+    /**
+     * Ekstrak piutang aktif yang memiliki estimasi tanggal jatuh tempo dalam horizon proyeksi.
+     *
+     * @param  array<int, array<string, mixed>>  $events
+     * @param  array<string, float>  $breakdown
+     * @param  array<string, int>  $counts
+     */
+    protected function extractReceivableEvents(
+        Space $space,
+        string $startDateStr,
+        string $endDateStr,
+        array &$events,
+        array &$breakdown,
+        array &$counts,
+        bool $includeOverdue = false
+    ): void {
+        $startCarbon = Carbon::parse($startDateStr)->startOfDay();
+
+        $query = Receivable::query()
+            ->where('space_id', $space->id)
+            ->active()
+            ->whereNotNull('due_date')
+            ->with(['payments' => fn ($q) => $q->where('status', 'posted')]);
+
+        if ($includeOverdue) {
+            $query->whereDate('due_date', '<=', $endDateStr);
+        } else {
+            $query->whereBetween('due_date', [$startDateStr, $endDateStr]);
+        }
+
+        $receivables = $query->get();
+
+        foreach ($receivables as $receivable) {
+            $remaining = $receivable->remainingAmount();
+            if ($remaining <= 0) {
+                continue;
+            }
+
+            $dueDate = Carbon::parse($receivable->due_date);
+            $isOverdue = $dueDate->lt($startCarbon);
+
+            $events[] = [
+                'id' => 'receivable_'.$receivable->id,
+                'date' => $dueDate->toDateString(),
+                'date_formatted' => $dueDate->translatedFormat('d M Y'),
+                'day_name' => $dueDate->translatedFormat('l'),
+                'source_type' => 'receivable',
+                'source_label' => $isOverdue ? 'Piutang Jatuh Tempo (Lewat Tempo)' : 'Estimasi Pelunasan Piutang',
+                'title' => 'Pelunasan '.$receivable->borrower_name.': '.$receivable->title,
+                'amount' => $remaining,
+                'flow' => 'in',
+                'category_name' => 'Piutang & Talangan',
+                'account_name' => 'Rekening Tujuan Bebas',
+                'raw_id' => $receivable->id,
+                'detail_url' => route('receivables.show', $receivable),
+                'is_overdue' => $isOverdue,
+            ];
+
+            $breakdown['receivables'] += $remaining;
+            $counts['receivable_count']++;
             if ($isOverdue) {
                 $counts['overdue_count'] = ($counts['overdue_count'] ?? 0) + 1;
             }

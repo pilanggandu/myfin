@@ -20,6 +20,12 @@
                 <span class="privacy-toggle-icon text-muted"></span>
                 <span class="privacy-toggle-text">Sembunyikan Nominal</span>
             </button>
+            @php
+                $linkedReceivable = $transaction->receivableDisbursement
+                    ?? $transaction->receivablePayment?->receivable
+                    ?? $transaction->receivablePersonalExpense
+                    ?? $transaction->receivableInterestPayment?->receivable;
+            @endphp
             @if (! $transaction->isVoid())
                 @if (in_array($transaction->type, ['expense', 'income'], true))
                     <button type="button" onclick="openSplitModal()" class="btn-arus-secondary min-h-[44px] sm:min-h-[38px] text-forest dark:text-blue-300">
@@ -37,12 +43,16 @@
                         <span>Refund</span>
                     </button>
                 @endif
-                @if (! $transaction->isRefund())
+                @if (! $transaction->isRefund() && ! $transaction->isReceivableFlow())
                     <a href="{{ route('transactions.edit', $transaction) }}" class="btn-arus-secondary min-h-[44px] sm:min-h-[38px]">
                         <svg class="w-4 h-4 text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
                             <path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125" />
                         </svg>
                         <span>Koreksi Transaksi</span>
+                    </a>
+                @elseif ($linkedReceivable)
+                    <a href="{{ route('receivables.show', $linkedReceivable) }}" class="btn-arus-secondary min-h-[44px] sm:min-h-[38px]">
+                        <span>Lihat Detail Piutang</span>
                     </a>
                 @endif
                 <button type="button" onclick="document.getElementById('void-modal').classList.remove('hidden')" class="btn-arus-danger min-h-[44px] sm:min-h-[38px]">
@@ -118,6 +128,22 @@
         </div>
     @endif
 
+    @if ($linkedReceivable)
+        <div class="p-4 mb-6 rounded-xl border border-forest/30 bg-forest-light/40 text-xs text-charcoal flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="font-bold uppercase tracking-wider text-[11px] px-2 py-0.5 rounded bg-forest text-white shrink-0">
+                    Piutang &amp; Talangan
+                </span>
+                <span>
+                    Terhubung dengan piutang <strong>{{ $linkedReceivable->title }}</strong> ({{ $linkedReceivable->borrower_name }}), status: <strong>{{ $linkedReceivable->statusLabel() }}</strong>.
+                </span>
+            </div>
+            <a href="{{ route('receivables.show', $linkedReceivable) }}" class="btn-arus-secondary text-xs py-1.5 px-3 shrink-0 min-h-[44px] sm:min-h-[34px]">
+                Kelola Piutang
+            </a>
+        </div>
+    @endif
+
     <!-- Metric Cards Overview -->
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
         @php
@@ -126,11 +152,16 @@
             $isTransfer = $transaction->isTransfer();
             $isRefund = $transaction->isRefund();
             $isExpenseRefund = $transaction->isExpenseRefund();
+            $isReceivableDisbursement = $transaction->isReceivableDisbursement();
+            $isReceivableRepayment = $transaction->isReceivableRepayment();
             $amount = $transaction->totalAmount();
-            $metricDark = $isIncome || $isExpenseRefund ? 'green' : ($isExpense || $isRefund ? 'red' : 'blue');
-            $metricTypeLabel = $isRefund
-                ? ($isExpenseRefund ? 'REFUND PENGELUARAN' : 'REFUND PEMASUKAN')
-                : strtoupper($transaction->type);
+            $metricDark = $isIncome || $isExpenseRefund || $isReceivableRepayment ? 'green' : ($isExpense || $isRefund ? 'red' : 'blue');
+            $metricTypeLabel = match (true) {
+                $isRefund => $isExpenseRefund ? 'REFUND PENGELUARAN' : 'REFUND PEMASUKAN',
+                $isReceivableDisbursement => 'PEMBERIAN PIUTANG / TALANGAN',
+                $isReceivableRepayment => 'PELUNASAN PIUTANG',
+                default => strtoupper($transaction->type),
+            };
         @endphp
 
         <x-metric-card
@@ -309,6 +340,14 @@
                             <span class="px-2.5 py-1 rounded-md text-[11px] font-bold uppercase tracking-wider bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900">
                                 {{ $transaction->isExpenseRefund() ? 'REFUND PENGELUARAN' : 'REFUND PEMASUKAN' }}
                             </span>
+                        @elseif ($transaction->isReceivableDisbursement())
+                            <span class="px-2.5 py-1 rounded-md text-[11px] font-bold uppercase tracking-wider bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900">
+                                PEMBERIAN PIUTANG / TALANGAN
+                            </span>
+                        @elseif ($transaction->isReceivableRepayment())
+                            <span class="px-2.5 py-1 rounded-md text-[11px] font-bold uppercase tracking-wider bg-sky-50 text-sky-800 border border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-900">
+                                PELUNASAN PIUTANG
+                            </span>
                         @else
                             <x-badge variant="default">
                                 {{ strtoupper($transaction->type) }}
@@ -339,7 +378,7 @@
                     </div>
 
                     @php
-                        $isInflowAccount = $transaction->isIncome() || $transaction->isExpenseRefund();
+                        $isInflowAccount = $transaction->isIncome() || $transaction->isExpenseRefund() || $transaction->isReceivableRepayment();
                     @endphp
                     <div class="py-3 flex justify-between items-center">
                         <span class="text-muted">{{ $isInflowAccount ? 'Rekening Tujuan' : 'Rekening Pembayaran' }}</span>

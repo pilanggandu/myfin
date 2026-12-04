@@ -103,7 +103,7 @@
                         'transactions' => 'Transaksi',
                         'accounts' => 'Rekening',
                         'plans' => 'Target & Rencana',
-                        'other' => 'Kredit & Kategori',
+                        'other' => 'Piutang & Lainnya',
                         'pages' => 'Menu',
                     ];
                 @endphp
@@ -134,6 +134,8 @@
                         <option value="transfer">Transfer Antar-Rekening</option>
                         <option value="credit_payment">Pembayaran Kredit</option>
                         <option value="refund">Refund (Pengembalian)</option>
+                        <option value="receivable_disbursement">Pemberian Piutang / Talangan</option>
+                        <option value="receivable_repayment">Pelunasan Piutang</option>
                     </select>
                 </div>
 

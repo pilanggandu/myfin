@@ -112,6 +112,9 @@ class ProfileController extends Controller
         if (! empty($summary['planned_incomes'])) {
             $details[] = "{$summary['planned_incomes']} pemasukan terencana";
         }
+        if (! empty($summary['receivables'])) {
+            $details[] = "{$summary['receivables']} piutang & talangan";
+        }
         if (! empty($summary['simulations'])) {
             $details[] = "{$summary['simulations']} simulasi";
         }

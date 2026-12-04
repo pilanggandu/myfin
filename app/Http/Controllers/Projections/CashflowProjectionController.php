@@ -32,6 +32,7 @@ class CashflowProjectionController extends Controller
         $includeInstallments = $request->has('include_installments') ? $request->boolean('include_installments') : true;
         $includePlannedIncomes = $request->has('include_planned_incomes') ? $request->boolean('include_planned_incomes') : true;
         $includeShortPlans = $request->has('include_short_plans') ? $request->boolean('include_short_plans') : false;
+        $includeReceivables = $request->has('include_receivables') ? $request->boolean('include_receivables') : true;
 
         $projectionOptions = [
             'start_date' => $validated['start_date'] ?? null,
@@ -42,6 +43,7 @@ class CashflowProjectionController extends Controller
             'include_installments' => $includeInstallments,
             'include_planned_incomes' => $includePlannedIncomes,
             'include_short_plans' => $includeShortPlans,
+            'include_receivables' => $includeReceivables,
         ];
 
         $projectionData = $this->projectionService->project($space, $projectionOptions);
@@ -76,6 +78,7 @@ class CashflowProjectionController extends Controller
             'includeInstallments' => $includeInstallments,
             'includePlannedIncomes' => $includePlannedIncomes,
             'includeShortPlans' => $includeShortPlans,
+            'includeReceivables' => $includeReceivables,
             'accounts' => $accounts,
             'incomeCategories' => $incomeCategories,
             'members' => $members,
@@ -102,6 +105,7 @@ class CashflowProjectionController extends Controller
             'include_installments' => $request->has('include_installments') ? $request->boolean('include_installments') : true,
             'include_planned_incomes' => $request->has('include_planned_incomes') ? $request->boolean('include_planned_incomes') : true,
             'include_short_plans' => $request->has('include_short_plans') ? $request->boolean('include_short_plans') : false,
+            'include_receivables' => $request->has('include_receivables') ? $request->boolean('include_receivables') : true,
         ];
 
         $projection = $this->projectionService->project($space, $projectionOptions);

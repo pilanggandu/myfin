@@ -532,6 +532,10 @@ class ReportController extends Controller
                         'income' => 'Pemasukan',
                         'expense' => 'Pengeluaran',
                         'transfer' => 'Transfer',
+                        'credit_payment' => 'Bayar Kredit',
+                        'refund' => 'Refund',
+                        'receivable_disbursement' => 'Pemberian Piutang',
+                        'receivable_repayment' => 'Pelunasan Piutang',
                         default => $tx->type,
                     };
 
@@ -650,6 +654,16 @@ class ReportController extends Controller
                         $inflow = $tx->totalAmount();
                     } elseif ($tx->isExpense()) {
                         $outflow = $tx->totalAmount();
+                    } elseif ($tx->isReceivableDisbursement()) {
+                        $src = $tx->sourceAccount();
+                        if ($src && in_array($src->type, ['bank', 'cash', 'e-wallet'])) {
+                            $outflow = $tx->totalAmount();
+                        }
+                    } elseif ($tx->isReceivableRepayment()) {
+                        $dst = $tx->destinationAccount();
+                        if ($dst && in_array($dst->type, ['bank', 'cash', 'e-wallet'])) {
+                            $inflow = $tx->totalAmount();
+                        }
                     } elseif ($tx->isTransfer()) {
                         $src = $tx->sourceAccount();
                         $dst = $tx->destinationAccount();

@@ -377,6 +377,14 @@
                         </label>
 
                         <label class="flex items-start gap-2.5 p-2 min-h-[44px] rounded-lg hover:bg-cream transition cursor-pointer">
+                            <input type="checkbox" name="receivables" value="1" id="chk_receivables" class="field-checkbox clean-module-chk clean-operational-chk mt-0.5" onchange="onModuleCheckboxChange(this)">
+                            <div>
+                                <div class="text-xs font-bold text-charcoal">Piutang &amp; Talangan</div>
+                                <div class="text-[11px] text-muted">Menghapus catatan pinjaman teman, talangan split bill, dan riwayat cicilan pelunasannya.</div>
+                            </div>
+                        </label>
+
+                        <label class="flex items-start gap-2.5 p-2 min-h-[44px] rounded-lg hover:bg-cream transition cursor-pointer">
                             <input type="checkbox" name="simulations" value="1" id="chk_simulations" class="field-checkbox clean-module-chk clean-operational-chk mt-0.5" onchange="onModuleCheckboxChange(this)">
                             <div>
                                 <div class="text-xs font-bold text-charcoal">Simulasi Keputusan</div>

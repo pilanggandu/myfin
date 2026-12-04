@@ -262,6 +262,23 @@ class Space extends Model
         return $this->plannedIncomes()->where('status', 'planned');
     }
 
+    public function receivables(): HasMany
+    {
+        return $this->hasMany(Receivable::class);
+    }
+
+    public function activeReceivables(): HasMany
+    {
+        return $this->receivables()->whereIn('status', ['unpaid', 'partial']);
+    }
+
+    public function totalReceivablesBalance(): float
+    {
+        return round((float) $this->activeReceivables()
+            ->get()
+            ->sum(fn (Receivable $receivable): float => $receivable->remainingAmount()), 2);
+    }
+
     public function activityLogs(): HasMany
     {
         return $this->hasMany(ActivityLog::class);

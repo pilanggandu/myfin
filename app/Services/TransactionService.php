@@ -8,6 +8,8 @@ use App\Models\FinancialTransaction;
 use App\Models\Installment;
 use App\Models\InstallmentPlan;
 use App\Models\Member;
+use App\Models\Receivable;
+use App\Models\ReceivablePayment;
 use App\Models\RecurringOccurrence;
 use App\Models\Space;
 use App\Models\TransactionRevision;
@@ -509,6 +511,12 @@ class TransactionService
             if ($lockedTransaction->isRefund()) {
                 throw ValidationException::withMessages([
                     'type' => 'Transaksi refund tidak dapat dikoreksi secara langsung. Batalkan (void) transaksi refund ini lalu catat refund baru.',
+                ]);
+            }
+
+            if ($lockedTransaction->isReceivableFlow()) {
+                throw ValidationException::withMessages([
+                    'type' => 'Transaksi piutang dikelola melalui modul Piutang & Talangan. Batalkan (void) transaksi ini bila ingin merevisi mutasinya.',
                 ]);
             }
 
@@ -1519,6 +1527,18 @@ class TransactionService
             ]);
         }
 
+        if ($lockedTransaction->isReceivableDisbursement()) {
+            $disbursementReceivable = Receivable::where('disbursement_transaction_id', $lockedTransaction->id)
+                ->lockForUpdate()
+                ->first();
+
+            if ($disbursementReceivable && $disbursementReceivable->postedPayments()->exists()) {
+                throw ValidationException::withMessages([
+                    'transaction' => 'Piutang terkait transaksi pencairan ini sudah memiliki pelunasan atau hapus buku aktif. Batalkan pembayaran pada piutang tersebut terlebih dahulu.',
+                ]);
+            }
+        }
+
         $beforeSnapshot = $this->buildRevisionSnapshot($lockedTransaction);
 
         $lockedTransaction->update([
@@ -1561,6 +1581,45 @@ class TransactionService
             ]);
             if ($paidInst->installmentPlan && $paidInst->installmentPlan->status === 'completed') {
                 $paidInst->installmentPlan->update(['status' => 'active']);
+            }
+        }
+
+        // Sync dengan Piutang jika transaksi pencairan atau pelunasan di-void langsung dari buku transaksi
+        if ($lockedTransaction->isReceivableDisbursement()) {
+            $disbursementReceivable = Receivable::where('disbursement_transaction_id', $lockedTransaction->id)
+                ->lockForUpdate()
+                ->first();
+
+            if ($disbursementReceivable && ! $disbursementReceivable->isCancelled()) {
+                $disbursementReceivable->update([
+                    'status' => 'cancelled',
+                    'settled_at' => null,
+                    'updated_by' => $actor->id,
+                ]);
+            }
+        }
+
+        if ($lockedTransaction->isReceivableRepayment()) {
+            $receivablePayments = ReceivablePayment::where('transaction_id', $lockedTransaction->id)
+                ->where('status', 'posted')
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($receivablePayments as $rPay) {
+                $rPay->update(['status' => 'void']);
+
+                if ($rPay->interest_transaction_id) {
+                    $interestTx = FinancialTransaction::where('id', $rPay->interest_transaction_id)
+                        ->lockForUpdate()
+                        ->first();
+                    if ($interestTx && $interestTx->isPosted()) {
+                        $this->applyVoidToLockedTransaction($interestTx, $actor, $reason ?? 'Pembatalan kelebihan/bunga pelunasan piutang');
+                    }
+                }
+
+                if ($rPay->receivable) {
+                    $rPay->receivable->recalculateTotals();
+                }
             }
         }
 

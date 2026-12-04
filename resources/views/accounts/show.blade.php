@@ -140,8 +140,20 @@
                                 @endif
                             </div>
                         </div>
+                        @php
+                            $trxTypeLabel = match($trx->type) {
+                                'income' => 'PEMASUKAN',
+                                'expense' => 'PENGELUARAN',
+                                'transfer' => 'TRANSFER',
+                                'credit_payment' => 'BAYAR KREDIT',
+                                'refund' => 'REFUND',
+                                'receivable_disbursement' => 'PIUTANG / TALANGAN',
+                                'receivable_repayment' => 'PELUNASAN PIUTANG',
+                                default => strtoupper($trx->type),
+                            };
+                        @endphp
                         <div class="flex items-center justify-between gap-2 text-[11px]">
-                            <x-badge variant="default">{{ strtoupper($trx->type) }}</x-badge>
+                            <x-badge variant="default">{{ $trxTypeLabel }}</x-badge>
                             @if ($trx->isVoid())
                                 <x-badge variant="inactive">VOID</x-badge>
                             @else
@@ -186,8 +198,20 @@
                                     @endif
                                 </td>
                                 <td class="py-4 px-4 whitespace-nowrap">
+                                    @php
+                                        $trxDesktopLabel = match($trx->type) {
+                                            'income' => 'PEMASUKAN',
+                                            'expense' => 'PENGELUARAN',
+                                            'transfer' => 'TRANSFER',
+                                            'credit_payment' => 'BAYAR KREDIT',
+                                            'refund' => 'REFUND',
+                                            'receivable_disbursement' => 'PIUTANG / TALANGAN',
+                                            'receivable_repayment' => 'PELUNASAN PIUTANG',
+                                            default => strtoupper($trx->type),
+                                        };
+                                    @endphp
                                     <x-badge variant="default">
-                                        {{ strtoupper($trx->type) }}
+                                        {{ $trxDesktopLabel }}
                                     </x-badge>
                                 </td>
                                 <td class="py-4 px-4 whitespace-nowrap">

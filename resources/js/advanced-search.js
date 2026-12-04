@@ -404,9 +404,9 @@ export function initAdvancedSearch() {
 
             const amountTone = tx.status === 'void'
                 ? 'text-muted line-through'
-                : tx.type === 'income'
+                : (tx.type === 'income' || tx.type === 'receivable_repayment')
                     ? 'text-emerald-700 dark:text-emerald-300'
-                    : tx.type === 'expense'
+                    : (tx.type === 'expense' || tx.type === 'receivable_disbursement')
                         ? 'text-rose-700 dark:text-rose-300'
                         : 'text-charcoal';
 
@@ -475,6 +475,21 @@ export function initAdvancedSearch() {
                 subtitle: `${rec.frequency_label}${rec.next_due_date ? ' · Berikutnya ' + rec.next_due_date : ''}`,
                 badges: [{ text: 'Jadwal Berulang', classes: 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300' }],
                 rightText: rec.formatted_amount,
+                isPrivacyAmount: true,
+            });
+        });
+
+        // Receivables
+        (groups.receivables || []).forEach((rec) => {
+            const subParts = [rec.borrower_name, rec.status_label];
+            if (rec.due_date) subParts.push('Jatuh tempo ' + rec.due_date);
+
+            unifiedItems.push({
+                url: rec.url,
+                title: rec.title,
+                subtitle: subParts.filter(Boolean).join(' · '),
+                badges: [{ text: 'Piutang', classes: 'bg-amber-500/15 text-amber-800 dark:text-amber-300' }],
+                rightText: rec.formatted_remaining,
                 isPrivacyAmount: true,
             });
         });

@@ -19,6 +19,7 @@ use App\Http\Controllers\Members\MemberController;
 use App\Http\Controllers\PlannedIncomes\PlannedIncomeController;
 use App\Http\Controllers\Profile\ProfileController;
 use App\Http\Controllers\Projections\CashflowProjectionController;
+use App\Http\Controllers\Receivables\ReceivableController;
 use App\Http\Controllers\Recurring\RecurringScheduleController;
 use App\Http\Controllers\Recurring\SubscriptionAnalyticsController;
 use App\Http\Controllers\Reminders\ReminderController;
@@ -236,4 +237,16 @@ Route::middleware('auth')->group(function () {
     Route::post('/credit/plans/{plan}/payoff', [InstallmentController::class, 'payoff'])->name('credit.plans.payoff');
     Route::post('/credit/plans/{plan}/void', [InstallmentController::class, 'void'])->name('credit.plans.void');
     Route::post('/credit/notes', [InstallmentController::class, 'storeNote'])->name('credit.notes.store');
+
+    Route::get('/receivables', [ReceivableController::class, 'index'])->name('receivables.index');
+    Route::get('/receivables/create', [ReceivableController::class, 'create'])->name('receivables.create');
+    Route::post('/receivables', [ReceivableController::class, 'store'])->name('receivables.store');
+    Route::get('/receivables/{receivable}', [ReceivableController::class, 'show'])->name('receivables.show');
+    Route::get('/receivables/{receivable}/edit', [ReceivableController::class, 'edit'])->name('receivables.edit');
+    Route::put('/receivables/{receivable}', [ReceivableController::class, 'update'])->name('receivables.update');
+    Route::post('/receivables/{receivable}/repay', [ReceivableController::class, 'repay'])->name('receivables.repay');
+    Route::post('/receivables/{receivable}/write-off', [ReceivableController::class, 'writeOff'])->name('receivables.write-off');
+    Route::post('/receivables/{receivable}/payments/{payment}/void', [ReceivableController::class, 'voidPayment'])->name('receivables.payments.void');
+    Route::post('/receivables/{receivable}/cancel', [ReceivableController::class, 'cancel'])->name('receivables.cancel');
+    Route::delete('/receivables/{receivable}', [ReceivableController::class, 'destroy'])->name('receivables.destroy');
 });

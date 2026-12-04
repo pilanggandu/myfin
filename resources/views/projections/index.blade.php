@@ -161,6 +161,19 @@
                     </label>
 
                     <label class="inline-flex items-center gap-2 text-xs text-charcoal font-medium cursor-pointer">
+                        <input type="hidden" name="include_receivables" value="0">
+                        <input 
+                            type="checkbox" 
+                            name="include_receivables" 
+                            value="1" 
+                            {{ ($includeReceivables ?? true) ? 'checked' : '' }} 
+                            class="field-checkbox"
+                            onchange="document.getElementById('projectionFilterForm').submit()"
+                        >
+                        <span>Piutang Tempo ({{ $projection['counts']['receivable_count'] ?? 0 }})</span>
+                    </label>
+
+                    <label class="inline-flex items-center gap-2 text-xs text-charcoal font-medium cursor-pointer">
                         <input 
                             type="checkbox" 
                             name="include_short_plans" 
@@ -351,6 +364,14 @@
                             Rp {{ number_format($projection['breakdown']['recurring_income'], 0, ',', '.') }}
                         </span>
                     </div>
+                    @if ($includeReceivables ?? true)
+                        <div class="flex items-center justify-between p-2 rounded-lg bg-cream/40 dark:bg-line/20">
+                            <span class="text-charcoal font-medium">Piutang &amp; Talangan Jatuh Tempo</span>
+                            <span class="font-mono font-bold text-charcoal">
+                                Rp {{ number_format($projection['breakdown']['receivables'] ?? 0, 0, ',', '.') }}
+                            </span>
+                        </div>
+                    @endif
                 </div>
             </div>
 

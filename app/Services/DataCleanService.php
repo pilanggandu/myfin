@@ -19,6 +19,8 @@ use App\Models\Installment;
 use App\Models\InstallmentPlan;
 use App\Models\Member;
 use App\Models\PlannedIncome;
+use App\Models\Receivable;
+use App\Models\ReceivablePayment;
 use App\Models\RecurringOccurrence;
 use App\Models\RecurringSchedule;
 use App\Models\Reminder;
@@ -47,6 +49,7 @@ class DataCleanService
         $cleanGoals = $isAll || ! empty($options['goals']);
         $cleanShortPlans = $isAll || ! empty($options['short_plans']);
         $cleanPlannedIncomes = $isAll || ! empty($options['planned_incomes']);
+        $cleanReceivables = $isAll || ! empty($options['receivables']);
         $cleanSimulations = $isAll || ! empty($options['simulations']);
         $cleanTransactionRules = $isAll || ! empty($options['transaction_rules']);
         $cleanReminders = $isAll || ! empty($options['reminders']);
@@ -64,6 +67,7 @@ class DataCleanService
             && ! $cleanGoals
             && ! $cleanShortPlans
             && ! $cleanPlannedIncomes
+            && ! $cleanReceivables
             && ! $cleanSimulations
             && ! $cleanTransactionRules
             && ! $cleanReminders
@@ -138,6 +142,7 @@ class DataCleanService
             $cleanGoals,
             $cleanShortPlans,
             $cleanPlannedIncomes,
+            $cleanReceivables,
             $cleanSimulations,
             $cleanTransactionRules,
             $cleanReminders,
@@ -181,6 +186,22 @@ class DataCleanService
                     PlannedIncome::where('space_id', $space->id)
                         ->whereIn('financial_transaction_id', $txIds)
                         ->update(['financial_transaction_id' => null]);
+
+                    Receivable::where('space_id', $space->id)
+                        ->whereIn('disbursement_transaction_id', $txIds)
+                        ->update(['disbursement_transaction_id' => null]);
+
+                    Receivable::where('space_id', $space->id)
+                        ->whereIn('personal_expense_transaction_id', $txIds)
+                        ->update(['personal_expense_transaction_id' => null]);
+
+                    ReceivablePayment::where('space_id', $space->id)
+                        ->whereIn('transaction_id', $txIds)
+                        ->update(['transaction_id' => null]);
+
+                    ReceivablePayment::where('space_id', $space->id)
+                        ->whereIn('interest_transaction_id', $txIds)
+                        ->update(['interest_transaction_id' => null]);
                 }
 
                 RecurringOccurrence::where('space_id', $space->id)
@@ -224,6 +245,12 @@ class DataCleanService
                 $summary['planned_incomes'] = $deletedPlannedIncomes;
             }
 
+            if ($cleanReceivables) {
+                ReceivablePayment::where('space_id', $space->id)->delete();
+                $deletedReceivables = Receivable::where('space_id', $space->id)->delete();
+                $summary['receivables'] = $deletedReceivables;
+            }
+
             if ($cleanSimulations) {
                 $deletedSimulations = FinancialSimulation::where('space_id', $space->id)->delete();
                 $summary['simulations'] = $deletedSimulations;
@@ -248,6 +275,7 @@ class DataCleanService
                 GoalContribution::where('space_id', $space->id)->update(['member_id' => null]);
                 ShortPlan::where('space_id', $space->id)->update(['member_id' => null]);
                 PlannedIncome::where('space_id', $space->id)->update(['member_id' => null]);
+                Receivable::where('space_id', $space->id)->update(['member_id' => null]);
                 TransactionRule::where('space_id', $space->id)->update(['action_member_id' => null]);
                 $deletedMembers = Member::where('space_id', $space->id)->delete();
                 $summary['members'] = $deletedMembers;
@@ -292,6 +320,8 @@ class DataCleanService
                 Goal::where('space_id', $space->id)->update(['account_id' => null]);
                 ShortPlan::where('space_id', $space->id)->update(['account_id' => null]);
                 PlannedIncome::where('space_id', $space->id)->update(['account_id' => null]);
+                Receivable::where('space_id', $space->id)->update(['source_account_id' => null]);
+                ReceivablePayment::where('space_id', $space->id)->update(['destination_account_id' => null]);
                 TransactionRule::where('space_id', $space->id)->update(['account_id' => null]);
                 RecurringOccurrence::where('space_id', $space->id)->delete();
                 RecurringSchedule::where('space_id', $space->id)->delete();

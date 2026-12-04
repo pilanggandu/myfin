@@ -41,6 +41,7 @@ class CleanDataRequest extends FormRequest
             'goals' => ['nullable', 'boolean'],
             'short_plans' => ['nullable', 'boolean'],
             'planned_incomes' => ['nullable', 'boolean'],
+            'receivables' => ['nullable', 'boolean'],
             'simulations' => ['nullable', 'boolean'],
             'transaction_rules' => ['nullable', 'boolean'],
             'reminders' => ['nullable', 'boolean'],
