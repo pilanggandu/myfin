@@ -233,6 +233,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/credit/purchases/create', [InstallmentController::class, 'create'])->name('credit.purchases.create');
     Route::post('/credit/purchases', [InstallmentController::class, 'store'])->name('credit.purchases.store');
     Route::get('/credit/plans/{plan}', [InstallmentController::class, 'show'])->name('credit.plans.show');
+    Route::put('/credit/plans/{plan}', [InstallmentController::class, 'update'])->name('credit.plans.update');
     Route::put('/credit/plans/{plan}/name', [InstallmentController::class, 'updateName'])->name('credit.plans.updateName');
     Route::put('/credit/plans/{plan}/dates', [InstallmentController::class, 'updateDates'])->name('credit.plans.updateDates');
     Route::put('/credit/installments/{installment}/due-date', [InstallmentController::class, 'updateDueDate'])->name('credit.installments.updateDueDate');

@@ -35,6 +35,17 @@
             @if ($plan->isActive())
                 <button 
                     type="button" 
+                    onclick="openEditPlanModal()" 
+                    class="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 border border-line rounded-lg text-xs font-bold text-charcoal bg-panel hover:bg-cream transition cursor-pointer shadow-xs"
+                    title="Ubah nama, kategori, member, nominal pokok, tenor, suku bunga, dan biaya admin"
+                >
+                    <svg class="w-3.5 h-3.5 text-forest shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125" />
+                    </svg>
+                    <span>Edit Rencana</span>
+                </button>
+                <button 
+                    type="button" 
                     onclick="openEditDatesModal()" 
                     class="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 border border-line rounded-lg text-xs font-bold text-charcoal bg-panel hover:bg-cream transition cursor-pointer shadow-xs"
                     title="Ubah tanggal transaksi atau tanggal jatuh tempo cicilan"
@@ -116,7 +127,13 @@
                     <span>💳</span>
                     <span>{{ $plan->creditAccount->name }}</span>
                 </div>
-                <span class="text-xs text-muted capitalize">{{ str_replace('_', ' ', $plan->creditAccount->type) }}</span>
+                <span class="text-xs text-muted capitalize">
+                    @if ($plan->creditAccount->isLoan())
+                        {{ $plan->creditAccount->usesCreditLimit() ? 'Pinjaman (Dengan Limit)' : 'Pinjaman (Non-Limit)' }}
+                    @else
+                        {{ str_replace('_', ' ', $plan->creditAccount->type) }}
+                    @endif
+                </span>
             </div>
 
             <div>
@@ -124,8 +141,15 @@
                 <div class="font-semibold text-sm text-charcoal flex items-center gap-1.5">
                     <span>🏷️</span>
                     <span>{{ $plan->category->name }}</span>
+                    @if ($plan->isActive())
+                        <button type="button" onclick="openEditPlanModal('edit_plan_category_id')" class="text-muted hover:text-forest p-0.5 rounded hover:bg-cream transition cursor-pointer" title="Ubah kategori, member, atau detail rencana">
+                            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125" /></svg>
+                        </button>
+                    @endif
                 </div>
-                <span class="text-xs text-muted">Beban diakui di awal</span>
+                <span class="text-xs text-muted">
+                    Beban diakui di awal @if ($plan->member)&bull; Member: {{ $plan->member->name }}@endif
+                </span>
             </div>
 
             <div>
@@ -143,8 +167,13 @@
 
             <div>
                 <span class="text-[11px] text-muted uppercase tracking-wider font-semibold block mb-1">Total Pokok Hutang</span>
-                <div class="font-serif text-xl font-bold text-charcoal">
+                <div class="flex items-center gap-1.5 font-serif text-xl font-bold text-charcoal">
                     <span class="privacy-balance" data-raw-value="{{ $plan->formatted_total_amount }}">{{ $plan->formatted_total_amount }}</span>
+                    @if ($plan->isActive())
+                        <button type="button" onclick="openEditPlanModal('edit_plan_total_amount')" class="text-muted hover:text-forest p-0.5 rounded hover:bg-cream transition cursor-pointer" title="Ubah nominal pokok, bunga, admin, dan tenor">
+                            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125" /></svg>
+                        </button>
+                    @endif
                 </div>
                 @if ($plan->hasInterestOrFees())
                     <span class="text-xs text-muted block mt-0.5">
@@ -1316,6 +1345,298 @@
     @include('partials._edit-plan-name-modal')
     @include('partials._late-interest-js')
     @php
+        $planPaidCount = $plan->paidInstallments->count();
+        $planPaidPrincipal = round((float) $plan->paidPrincipal(), 2);
+        $planPaidInterest = round((float) $plan->paidInstallments->sum('interest_amount'), 2);
+        $planPaidFee = round((float) $plan->paidInstallments->sum('fee_amount'), 2);
+        $planOldPendingPrincipal = round((float) $plan->remainingPrincipal(), 2);
+        $planUsesLimit = $plan->creditAccount->usesCreditLimit();
+        $planMaxTotalAllowed = $planUsesLimit
+            ? round($plan->creditAccount->availableLimit() + $planOldPendingPrincipal + $planPaidPrincipal, 2)
+            : null;
+        $planOldEditing = old('_editing_plan_modal') == '1';
+        $planFormTotal = $planOldEditing ? old('total_amount', $plan->total_amount) : $plan->total_amount;
+        $planFormTenor = $planOldEditing ? old('tenor', $plan->tenor) : $plan->tenor;
+        $planFormRate = $planOldEditing ? old('interest_rate', (float) $plan->interest_rate) : (float) $plan->interest_rate;
+        $planFormFee = $planOldEditing ? old('admin_fee', $plan->admin_fee) : $plan->admin_fee;
+        $planFormStart = $planOldEditing ? old('start_date', $plan->start_date?->format('Y-m-d')) : $plan->start_date?->format('Y-m-d');
+        $planFormName = $planOldEditing ? old('name', $plan->name) : $plan->name;
+        $planFormCatId = $planOldEditing ? old('category_id', $plan->category_id) : $plan->category_id;
+        $planFormMemberId = $planOldEditing ? old('member_id', $plan->member_id) : $plan->member_id;
+        $planFormNotes = $planOldEditing ? old('notes', $plan->notes) : $plan->notes;
+        $planMinTenor = $planPaidCount > 0 ? $planPaidCount : 1;
+    @endphp
+
+    <!-- Modal Edit Lengkap Rencana Cicilan -->
+    @if ($plan->isActive())
+        <div
+            id="editPlanModal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="editPlanModalTitle"
+            onclick="if (event.target === this) closeEditPlanModal()"
+            class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60 backdrop-blur-xs"
+        >
+            <div class="panel-card bg-panel w-full max-w-2xl rounded-2xl border border-line shadow-2xl p-4 sm:p-6 relative my-3 sm:my-0 max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto">
+                <div class="flex items-center justify-between gap-2 pb-3 border-b border-line mb-4">
+                    <div class="min-w-0">
+                        <h3 id="editPlanModalTitle" class="font-serif text-lg text-charcoal font-medium">Edit Rencana Cicilan</h3>
+                        <p class="text-xs text-muted truncate">
+                            {{ $plan->creditAccount->name }}
+                            @if ($planUsesLimit && $planMaxTotalAllowed !== null)
+                                &bull; Maks. Pokok Sesuai Limit: Rp {{ number_format($planMaxTotalAllowed, fmod($planMaxTotalAllowed, 1.0) == 0.0 ? 0 : 2, ',', '.') }}
+                            @endif
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        onclick="closeEditPlanModal()"
+                        class="w-11 h-11 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-muted hover:text-charcoal hover:bg-cream cursor-pointer shrink-0"
+                        aria-label="Tutup modal"
+                    >
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+
+                @if ($planPaidCount > 0)
+                    <div class="mb-4 p-3 rounded-xl border border-amber-500/30 bg-amber-50/70 dark:bg-amber-950/20 text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
+                        <strong>{{ $planPaidCount }} cicilan sudah berstatus lunas</strong> (Pokok terbayar: <strong>Rp {{ number_format($planPaidPrincipal, fmod($planPaidPrincipal, 1.0) == 0.0 ? 0 : 2, ',', '.') }}</strong>@if ($planPaidFee > 0), Admin terbayar: <strong>Rp {{ number_format($planPaidFee, fmod($planPaidFee, 1.0) == 0.0 ? 0 : 2, ',', '.') }}</strong>@endif). Riwayat cicilan yang sudah lunas tidak akan diubah; pembaruan otomatis menghitung ulang sisa cicilan yang masih pending.
+                    </div>
+                @endif
+
+                <form id="editPlanForm" method="POST" action="{{ route('credit.plans.update', $plan) }}" class="space-y-4">
+                    @csrf
+                    @method('PUT')
+                    <input type="hidden" name="_editing_plan_modal" value="1">
+
+                    <div>
+                        <label for="edit_plan_detail_name" class="block text-xs font-semibold text-charcoal mb-1">
+                            Nama Barang / Pinjaman <span class="text-red">*</span>
+                        </label>
+                        <input
+                            type="text"
+                            name="name"
+                            id="edit_plan_detail_name"
+                            required
+                            maxlength="255"
+                            value="{{ $planFormName }}"
+                            class="field-input w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-xs text-charcoal"
+                        >
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="edit_plan_category_id" class="block text-xs font-semibold text-charcoal mb-1">
+                                Kategori Pengeluaran <span class="text-red">*</span>
+                            </label>
+                            <select
+                                name="category_id"
+                                id="edit_plan_category_id"
+                                required
+                                class="field-input w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-xs text-charcoal cursor-pointer"
+                            >
+                                @foreach ($expenseCategories as $cat)
+                                    <option value="{{ $cat->id }}" {{ (int) $planFormCatId === $cat->id ? 'selected' : '' }}>
+                                        {{ $cat->name }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="edit_plan_member_id" class="block text-xs font-semibold text-charcoal mb-1">
+                                Member <span class="text-muted font-normal">(Opsional)</span>
+                            </label>
+                            <select
+                                name="member_id"
+                                id="edit_plan_member_id"
+                                class="field-input w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-xs text-charcoal cursor-pointer"
+                            >
+                                <option value="">-- Tanpa Member Tertentu --</option>
+                                @foreach ($members as $m)
+                                    <option value="{{ $m->id }}" {{ (string) $planFormMemberId === (string) $m->id ? 'selected' : '' }}>
+                                        {{ $m->name }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="edit_plan_total_amount" class="block text-xs font-semibold text-charcoal mb-1">
+                                Total Pokok Hutang (Rp) <span class="text-red">*</span>
+                            </label>
+                            <input
+                                type="number"
+                                name="total_amount"
+                                id="edit_plan_total_amount"
+                                required
+                                min="{{ max(0.01, $planPaidPrincipal) }}"
+                                step="any"
+                                value="{{ $planFormTotal }}"
+                                oninput="recalculateEditPlanPreview(true)"
+                                onfocus="this.select()"
+                                class="field-input w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-xs text-charcoal font-mono font-bold"
+                            >
+                            <div id="editPlanLimitWarning" class="hidden text-[11px] text-red font-semibold mt-1">
+                                Kenaikan pokok melebihi sisa limit tersedia pada kartu/pembiayaan ini.
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <label for="edit_plan_tenor" class="block text-xs font-semibold text-charcoal mb-1">
+                                    Tenor (Bulan) <span class="text-red">*</span>
+                                </label>
+                                <input
+                                    type="number"
+                                    name="tenor"
+                                    id="edit_plan_tenor"
+                                    required
+                                    min="{{ $planMinTenor }}"
+                                    max="60"
+                                    value="{{ $planFormTenor }}"
+                                    oninput="recalculateEditPlanPreview(true)"
+                                    onfocus="this.select()"
+                                    class="field-input w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-xs text-charcoal font-mono font-bold"
+                                >
+                            </div>
+
+                            <div>
+                                <label for="edit_plan_start_date" class="block text-xs font-semibold text-charcoal mb-1">
+                                    Tgl Transaksi <span class="text-red">*</span>
+                                </label>
+                                <input
+                                    type="date"
+                                    name="start_date"
+                                    id="edit_plan_start_date"
+                                    required
+                                    value="{{ $planFormStart }}"
+                                    class="field-input w-full min-h-[44px] sm:min-h-[38px] px-2.5 py-2 text-xs text-charcoal cursor-pointer"
+                                >
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                            <label for="edit_plan_interest_rate" class="block text-xs font-semibold text-charcoal mb-1">
+                                Bunga Flat / Bln (%)
+                            </label>
+                            <input
+                                type="number"
+                                name="interest_rate"
+                                id="edit_plan_interest_rate"
+                                min="0"
+                                max="100"
+                                step="any"
+                                value="{{ $planFormRate }}"
+                                oninput="recalculateEditPlanPreview(true)"
+                                onfocus="this.select()"
+                                class="field-input w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-xs text-charcoal font-mono"
+                            >
+                            <span class="text-[10px] text-muted block mt-0.5">Mendukung hingga 5 angka desimal.</span>
+                        </div>
+
+                        <div>
+                            <label for="edit_plan_monthly_interest" class="block text-xs font-semibold text-charcoal mb-1">
+                                Atau Bunga / Bln (Rp)
+                            </label>
+                            <input
+                                type="number"
+                                id="edit_plan_monthly_interest"
+                                min="0"
+                                step="any"
+                                value="{{ round((float) $planFormTotal * ((float) $planFormRate / 100), 2) }}"
+                                oninput="syncRateFromMonthlyInterest()"
+                                onfocus="this.select()"
+                                class="field-input w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-xs text-charcoal font-mono"
+                            >
+                            <span class="text-[10px] text-muted block mt-0.5">Otomatis hitung persen bunga/bln.</span>
+                        </div>
+
+                        <div>
+                            <label for="edit_plan_admin_fee" class="block text-xs font-semibold text-charcoal mb-1">
+                                Total Biaya Admin (Rp)
+                            </label>
+                            <input
+                                type="number"
+                                name="admin_fee"
+                                id="edit_plan_admin_fee"
+                                min="{{ $planPaidFee }}"
+                                step="any"
+                                value="{{ $planFormFee }}"
+                                oninput="recalculateEditPlanPreview(false)"
+                                onfocus="this.select()"
+                                class="field-input w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-xs text-charcoal font-mono"
+                            >
+                            <span class="text-[10px] text-muted block mt-0.5">Dibagi rata ke sisa cicilan.</span>
+                        </div>
+                    </div>
+
+                    <div class="p-3.5 rounded-xl border border-line bg-cream/40 space-y-2.5 text-xs">
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                            <div>
+                                <span class="text-[10px] text-muted uppercase font-bold block">Total Pokok</span>
+                                <span id="editPlanPreviewPrincipal" class="font-mono font-bold text-charcoal">Rp 0</span>
+                            </div>
+                            <div>
+                                <span class="text-[10px] text-muted uppercase font-bold block">Estimasi Bunga</span>
+                                <span id="editPlanPreviewInterest" class="font-mono font-bold text-amber-600 dark:text-amber-400">Rp 0</span>
+                            </div>
+                            <div>
+                                <span class="text-[10px] text-muted uppercase font-bold block">Total Admin</span>
+                                <span id="editPlanPreviewFee" class="font-mono font-bold text-charcoal">Rp 0</span>
+                            </div>
+                            <div>
+                                <span class="text-[10px] text-forest uppercase font-bold block">Grand Total</span>
+                                <span id="editPlanPreviewGrandTotal" class="font-mono font-bold text-forest">Rp 0</span>
+                            </div>
+                        </div>
+                        <div class="pt-2 border-t border-line/60 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px]">
+                            <span id="editPlanPreviewScheduleMeta" class="text-muted">
+                                Jadwal jatuh tempo eksisting tetap dipertahankan (gunakan Edit Tanggal untuk menggeser tanggal).
+                            </span>
+                            <span id="editPlanPreviewMonthly" class="font-mono font-bold text-forest shrink-0"></span>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="edit_plan_detail_notes" class="block text-xs font-semibold text-charcoal mb-1">
+                            Catatan <span class="text-muted font-normal">(Opsional)</span>
+                        </label>
+                        <textarea
+                            name="notes"
+                            id="edit_plan_detail_notes"
+                            rows="2"
+                            maxlength="1000"
+                            placeholder="Catatan rencana, nomor kontrak, atau detail bunga..."
+                            class="field-input w-full px-3 py-2 text-xs text-charcoal"
+                        >{{ $planFormNotes }}</textarea>
+                    </div>
+
+                    <div class="pt-3 border-t border-line flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2">
+                        <button
+                            type="button"
+                            onclick="closeEditPlanModal()"
+                            class="btn-arus-secondary w-full sm:w-auto min-h-[44px] sm:min-h-[38px] cursor-pointer"
+                        >
+                            Batal
+                        </button>
+                        <button
+                            type="submit"
+                            id="btnSavePlanDetails"
+                            class="btn-arus-primary w-full sm:w-auto min-h-[44px] sm:min-h-[38px] cursor-pointer"
+                        >
+                            <span id="btnSavePlanDetailsText">Simpan Perubahan Rencana</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    @endif
+    @php
         $planPendingJson = $plan->pendingInstallments
             ->map(fn ($i) => [
                 'id' => $i->id,
@@ -1672,8 +1993,125 @@
             }
         }
 
+        const editPlanState = {
+            paidCount: {{ $planPaidCount }},
+            paidPrincipal: {{ $planPaidPrincipal }},
+            paidInterest: {{ $planPaidInterest }},
+            paidFee: {{ $planPaidFee }},
+            usesLimit: @json($planUsesLimit),
+            maxTotalAllowed: @json($planMaxTotalAllowed),
+        };
+
+        function formatIdr(value) {
+            const safe = Number.isFinite(value) ? Math.max(0, value) : 0;
+            const hasDecimals = Math.abs(safe % 1) > 0.004;
+            return 'Rp ' + safe.toLocaleString('id-ID', {
+                minimumFractionDigits: hasDecimals ? 2 : 0,
+                maximumFractionDigits: 2,
+            });
+        }
+
+        function openEditPlanModal(focusId = 'edit_plan_total_amount') {
+            const modal = document.getElementById('editPlanModal');
+            if (!modal) return;
+            recalculateEditPlanPreview(true);
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                const target = document.getElementById(focusId) || document.getElementById('edit_plan_detail_name');
+                target?.focus();
+                if (target && typeof target.select === 'function') {
+                    target.select();
+                }
+            }, 50);
+        }
+
+        function closeEditPlanModal() {
+            document.getElementById('editPlanModal')?.classList.add('hidden');
+        }
+
+        function syncRateFromMonthlyInterest() {
+            const totalAmount = Math.max(0, Number(document.getElementById('edit_plan_total_amount')?.value || 0));
+            const monthlyInterest = Math.max(0, Number(document.getElementById('edit_plan_monthly_interest')?.value || 0));
+            const rateInput = document.getElementById('edit_plan_interest_rate');
+            if (rateInput) {
+                const rate = totalAmount > 0 ? Math.min(100, (monthlyInterest / totalAmount) * 100) : 0;
+                rateInput.value = parseFloat(rate.toFixed(5));
+            }
+            recalculateEditPlanPreview(false);
+        }
+
+        function recalculateEditPlanPreview(syncMonthlyInterestInput = true) {
+            const totalAmount = Math.max(0, Number(document.getElementById('edit_plan_total_amount')?.value || 0));
+            const tenor = Math.max(editPlanState.paidCount || 1, parseInt(document.getElementById('edit_plan_tenor')?.value || '1', 10));
+            const rate = Math.max(0, Number(document.getElementById('edit_plan_interest_rate')?.value || 0));
+            const adminFee = Math.max(0, Number(document.getElementById('edit_plan_admin_fee')?.value || 0));
+
+            const monthlyInterest = Math.round((totalAmount * (rate / 100)) * 100) / 100;
+            if (syncMonthlyInterestInput) {
+                const monthlyInput = document.getElementById('edit_plan_monthly_interest');
+                if (monthlyInput && document.activeElement !== monthlyInput) {
+                    monthlyInput.value = monthlyInterest;
+                }
+            }
+
+            const pendingCount = Math.max(0, tenor - editPlanState.paidCount);
+            const totalInterest = Math.round((editPlanState.paidInterest + (monthlyInterest * pendingCount)) * 100) / 100;
+            const grandTotal = Math.round((totalAmount + totalInterest + adminFee) * 100) / 100;
+
+            const remainingPrincipal = Math.max(0, Math.round((totalAmount - editPlanState.paidPrincipal) * 100) / 100);
+            const remainingFee = Math.max(0, Math.round((adminFee - editPlanState.paidFee) * 100) / 100);
+            const pendingMonthly = pendingCount > 0
+                ? Math.round(((remainingPrincipal + remainingFee) / pendingCount + monthlyInterest) * 100) / 100
+                : 0;
+
+            const setText = (id, txt) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = txt;
+            };
+
+            setText('editPlanPreviewPrincipal', formatIdr(totalAmount));
+            setText('editPlanPreviewInterest', formatIdr(totalInterest));
+            setText('editPlanPreviewFee', formatIdr(adminFee));
+            setText('editPlanPreviewGrandTotal', formatIdr(grandTotal));
+
+            if (pendingCount > 0) {
+                setText(
+                    'editPlanPreviewMonthly',
+                    (editPlanState.paidCount > 0 ? 'Sisa Tagihan / Bln: ' : 'Estimasi / Bln: ') + formatIdr(pendingMonthly)
+                );
+            } else {
+                setText('editPlanPreviewMonthly', 'Tidak ada sisa cicilan pending');
+            }
+
+            const warning = document.getElementById('editPlanLimitWarning');
+            if (warning && editPlanState.usesLimit && editPlanState.maxTotalAllowed !== null) {
+                warning.classList.toggle('hidden', totalAmount <= editPlanState.maxTotalAllowed + 0.009);
+            }
+        }
+
+        document.getElementById('editPlanForm')?.addEventListener('submit', function() {
+            const btn = document.getElementById('btnSavePlanDetails');
+            const txt = document.getElementById('btnSavePlanDetailsText');
+            if (btn) {
+                btn.disabled = true;
+                btn.classList.add('opacity-75', 'cursor-not-allowed');
+            }
+            if (txt) {
+                txt.textContent = 'Menyimpan...';
+            }
+        });
+
+        @if ($planOldEditing && $errors->any() && $plan->isActive())
+            document.addEventListener('DOMContentLoaded', function() {
+                openEditPlanModal();
+            });
+        @endif
+
         document.addEventListener('keydown', function(e) {
             if (e.key === 'Escape') {
+                if (document.getElementById('editPlanModal') && !document.getElementById('editPlanModal').classList.contains('hidden')) {
+                    closeEditPlanModal();
+                }
                 if (!document.getElementById('paymentModal').classList.contains('hidden')) {
                     closePaymentModal();
                 }

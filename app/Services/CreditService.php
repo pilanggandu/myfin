@@ -12,6 +12,7 @@ use App\Models\CreditPayment;
 use App\Models\FinancialTransaction;
 use App\Models\Installment;
 use App\Models\InstallmentPlan;
+use App\Models\Member;
 use App\Models\Space;
 use App\Models\User;
 use Carbon\Carbon;
@@ -918,19 +919,8 @@ class CreditService
             $plan = InstallmentPlan::create($planData);
 
             $monthlyInterest = round($totalAmount * ($interestRate / 100), 2);
-            $isIntegerDivision = fmod($totalAmount, 1.0) == 0.0 && fmod($adminFee, 1.0) == 0.0;
-
-            if ($isIntegerDivision) {
-                $basePrincipal = intdiv((int) $totalAmount, $tenor);
-                $remainderPrincipal = (int) $totalAmount % $tenor;
-                $baseFee = intdiv((int) $adminFee, $tenor);
-                $remainderFee = (int) $adminFee % $tenor;
-            } else {
-                $basePrincipal = round($totalAmount / $tenor, 2);
-                $remainderPrincipal = round($totalAmount - ($basePrincipal * $tenor), 2);
-                $baseFee = round($adminFee / $tenor, 2);
-                $remainderFee = round($adminFee - ($baseFee * $tenor), 2);
-            }
+            $principalShares = $this->distributePlanAmount($totalAmount, $tenor);
+            $feeShares = $this->distributePlanAmount($adminFee, $tenor);
 
             $startDate = Carbon::parse($data['start_date']);
             $firstDueDate = ! empty($data['first_due_date'])
@@ -944,8 +934,8 @@ class CreditService
             $pastPaidInstallments = [];
 
             for ($i = 1; $i <= $tenor; $i++) {
-                $principal = round($basePrincipal + ($i === 1 ? $remainderPrincipal : 0), 2);
-                $fee = round($baseFee + ($i === 1 ? $remainderFee : 0), 2);
+                $principal = $principalShares[$i - 1];
+                $fee = $feeShares[$i - 1];
                 if ($i === 1) {
                     $dueDate = $firstDueDate->copy();
                 } else {
@@ -2086,18 +2076,9 @@ class CreditService
 
             if ($oldName !== $newName && $lockedPlan->purchaseTransaction && ! $lockedPlan->purchaseTransaction->isVoid()) {
                 $tx = $lockedPlan->purchaseTransaction;
-                $currentDesc = (string) $tx->description;
-                $creditName = (string) ($lockedPlan->creditAccount?->name ?? '');
-                $autoPrefix = 'Pembelian Kredit: '.$oldName;
-                $newDescription = null;
+                $newDescription = $this->resolveUpdatedPurchaseDescription($lockedPlan, $oldName, $newName);
 
-                if ($currentDesc === $oldName) {
-                    $newDescription = $newName;
-                } elseif ($currentDesc === $autoPrefix.' ('.$creditName.')' || str_starts_with($currentDesc, $autoPrefix.' (')) {
-                    $newDescription = 'Pembelian Kredit: '.$newName.substr($currentDesc, strlen($autoPrefix));
-                }
-
-                if ($newDescription !== null && $newDescription !== $currentDesc) {
+                if ($newDescription !== null && $newDescription !== (string) $tx->description) {
                     $tx->update([
                         'description' => $newDescription,
                         'updated_by' => $actor->id,
@@ -2127,6 +2108,310 @@ class CreditService
             );
 
             return $lockedPlan->fresh(['creditAccount', 'purchaseTransaction']) ?? $lockedPlan;
+        });
+    }
+
+    /**
+     * Perbarui rincian lengkap rencana cicilan (nominal, bunga, biaya admin, tenor, kategori, member, tanggal, nama).
+     */
+    public function updatePlanDetails(Space $space, User $actor, InstallmentPlan $plan, array $data): InstallmentPlan
+    {
+        if ($plan->space_id !== $space->id) {
+            throw ValidationException::withMessages([
+                'plan' => 'Rencana cicilan bukan milik ruang aktif.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($space, $actor, $plan, $data) {
+            $lockedPlan = InstallmentPlan::where('id', $plan->id)
+                ->with(['creditAccount', 'purchaseTransaction.entries'])
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (! $lockedPlan->isActive()) {
+                throw ValidationException::withMessages([
+                    'plan' => 'Hanya rencana cicilan aktif yang rinciannya dapat diperbarui.',
+                ]);
+            }
+
+            $lockedCreditAccount = CreditAccount::where('id', $lockedPlan->credit_account_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($lockedCreditAccount->credit_facility_id) {
+                CreditFacility::where('id', $lockedCreditAccount->credit_facility_id)
+                    ->lockForUpdate()
+                    ->first();
+            }
+
+            $categoryId = (int) $data['category_id'];
+            $categoryQuery = Category::where('space_id', $space->id)
+                ->where('id', $categoryId)
+                ->expense();
+
+            if ($categoryId !== (int) $lockedPlan->category_id) {
+                $categoryQuery->active();
+            }
+
+            $category = $categoryQuery->first();
+            if (! $category) {
+                throw ValidationException::withMessages([
+                    'category_id' => 'Kategori pengeluaran tidak valid atau telah diarsipkan.',
+                ]);
+            }
+
+            $memberId = ! empty($data['member_id']) ? (int) $data['member_id'] : null;
+            if ($memberId !== null) {
+                $memberQuery = Member::where('space_id', $space->id)->where('id', $memberId);
+                if ($memberId !== (int) ($lockedPlan->member_id ?? 0)) {
+                    $memberQuery->active();
+                }
+
+                if (! $memberQuery->exists()) {
+                    throw ValidationException::withMessages([
+                        'member_id' => 'Member tidak ditemukan pada ruang aktif.',
+                    ]);
+                }
+            }
+
+            $installments = $lockedPlan->installments()
+                ->orderBy('installment_number', 'asc')
+                ->lockForUpdate()
+                ->get();
+
+            $paidInstallments = $installments->where('status', 'paid')->values();
+            $pendingInstallments = $installments->where('status', 'pending')->values();
+            $paidCount = $paidInstallments->count();
+            $paidPrincipal = round((float) $paidInstallments->sum('principal_amount'), 2);
+            $paidFee = round((float) $paidInstallments->sum('fee_amount'), 2);
+            $oldPendingPrincipal = round((float) $pendingInstallments->sum('principal_amount'), 2);
+
+            $newName = trim((string) $data['name']);
+            $newTotalAmount = round((float) $data['total_amount'], 2);
+            $newTenor = max(1, (int) $data['tenor']);
+            $newInterestRate = max(0.0, round((float) ($data['interest_rate'] ?? 0), 5));
+            $newAdminFee = max(0.0, round((float) ($data['admin_fee'] ?? 0), 2));
+            $newStartDate = Carbon::parse($data['start_date'])->toDateString();
+            $newNotes = isset($data['notes']) && trim((string) $data['notes']) !== ''
+                ? trim((string) $data['notes'])
+                : null;
+
+            if ($newTotalAmount + 0.001 < $paidPrincipal) {
+                throw ValidationException::withMessages([
+                    'total_amount' => 'Total pokok hutang tidak boleh lebih kecil dari pokok yang sudah dibayar ('.$this->activityLog->formatCurrency($paidPrincipal).').',
+                ]);
+            }
+
+            if ($newAdminFee + 0.001 < $paidFee) {
+                throw ValidationException::withMessages([
+                    'admin_fee' => 'Total biaya admin tidak boleh lebih kecil dari biaya admin pada cicilan yang sudah lunas ('.$this->activityLog->formatCurrency($paidFee).').',
+                ]);
+            }
+
+            $remainingPrincipal = max(0.0, round($newTotalAmount - $paidPrincipal, 2));
+            $remainingFee = max(0.0, round($newAdminFee - $paidFee, 2));
+            $minTenor = $paidCount > 0
+                ? (($remainingPrincipal > 0 || $remainingFee > 0) ? $paidCount + 1 : $paidCount)
+                : 1;
+
+            if ($newTenor < $minTenor) {
+                throw ValidationException::withMessages([
+                    'tenor' => "Tenor tidak boleh kurang dari {$minTenor} bulan karena sudah ada {$paidCount} cicilan yang berstatus lunas.",
+                ]);
+            }
+
+            $principalDelta = round($remainingPrincipal - $oldPendingPrincipal, 2);
+
+            if ($principalDelta > 0.009 && $lockedCreditAccount->usesCreditLimit()) {
+                $available = $lockedCreditAccount->availableLimit();
+                if ($principalDelta > $available) {
+                    throw ValidationException::withMessages([
+                        'total_amount' => 'Kenaikan pokok melebihi sisa limit kredit yang tersedia ('.$lockedCreditAccount->formatted_available_limit.').',
+                    ]);
+                }
+            }
+
+            $before = [
+                'name' => (string) $lockedPlan->name,
+                'category_id' => $lockedPlan->category_id,
+                'member_id' => $lockedPlan->member_id,
+                'total_amount' => round((float) $lockedPlan->total_amount, 2),
+                'tenor' => (int) $lockedPlan->tenor,
+                'interest_rate' => round((float) $lockedPlan->interest_rate, 5),
+                'admin_fee' => round((float) $lockedPlan->admin_fee, 2),
+                'start_date' => $lockedPlan->start_date?->toDateString(),
+                'notes' => $lockedPlan->notes,
+            ];
+
+            $newPendingCount = $newTenor - $paidCount;
+            $keptPending = $pendingInstallments->take($newPendingCount)->values();
+
+            if ($pendingInstallments->count() > $newPendingCount) {
+                $excessIds = $pendingInstallments->slice($newPendingCount)->pluck('id')->all();
+                Installment::whereIn('id', $excessIds)->delete();
+            } elseif ($keptPending->count() < $newPendingCount) {
+                $needed = $newPendingCount - $keptPending->count();
+                $surviving = $paidInstallments->concat($keptPending)->sortBy('installment_number')->values();
+                $nextNumber = ((int) ($surviving->max('installment_number') ?? 0)) + 1;
+                $lastDueDate = $surviving->last()?->due_date
+                    ? Carbon::parse($surviving->last()->due_date)
+                    : $lockedCreditAccount->calculateFirstDueDate(Carbon::parse($newStartDate));
+                $targetDueDay = ! empty($lockedCreditAccount->due_day)
+                    ? (int) $lockedCreditAccount->due_day
+                    : $lastDueDate->day;
+
+                for ($k = 0; $k < $needed; $k++) {
+                    $nextDueDate = $lastDueDate->copy()->addMonthsNoOverflow(1);
+                    $nextDueDate->setDay(min($targetDueDay, $nextDueDate->daysInMonth));
+                    $lastDueDate = $nextDueDate->copy();
+
+                    $createdInst = Installment::create([
+                        'space_id' => $space->id,
+                        'installment_plan_id' => $lockedPlan->id,
+                        'installment_number' => $nextNumber++,
+                        'due_date' => $nextDueDate->toDateString(),
+                        'principal_amount' => 0,
+                        'interest_amount' => 0,
+                        'fee_amount' => 0,
+                        'total_amount' => 0,
+                        'status' => 'pending',
+                    ]);
+                    $keptPending->push($createdInst);
+                }
+            }
+
+            if ($newPendingCount > 0) {
+                $principalShares = $this->distributePlanAmount($remainingPrincipal, $newPendingCount);
+                $feeShares = $this->distributePlanAmount($remainingFee, $newPendingCount);
+                $monthlyInterest = round($newTotalAmount * ($newInterestRate / 100), 2);
+
+                foreach ($keptPending->values() as $index => $inst) {
+                    $p = $principalShares[$index];
+                    $f = $feeShares[$index];
+                    $inst->update([
+                        'principal_amount' => $p,
+                        'interest_amount' => $monthlyInterest,
+                        'fee_amount' => $f,
+                        'total_amount' => round($p + $monthlyInterest + $f, 2),
+                    ]);
+                }
+            }
+
+            $planUpdates = [
+                'name' => $newName,
+                'category_id' => $category->id,
+                'member_id' => $memberId,
+                'total_amount' => $newTotalAmount,
+                'tenor' => $newTenor,
+                'interest_rate' => $newInterestRate,
+                'start_date' => $newStartDate,
+                'notes' => $newNotes,
+            ];
+            if (Schema::hasColumn('installment_plans', 'admin_fee')) {
+                $planUpdates['admin_fee'] = $newAdminFee;
+            }
+            $lockedPlan->update($planUpdates);
+
+            if (abs($principalDelta) >= 0.01 && $lockedCreditAccount->account_id) {
+                Account::where('id', $lockedCreditAccount->account_id)->lockForUpdate()->first();
+            }
+
+            $tx = $lockedPlan->purchaseTransaction;
+            $principalSyncedViaPurchaseTx = false;
+
+            if ($tx && ! $tx->isVoid()) {
+                $txUpdates = [
+                    'transaction_date' => $newStartDate,
+                    'category_id' => $category->id,
+                    'member_id' => $memberId,
+                    'updated_by' => $actor->id,
+                ];
+
+                if ($before['name'] !== $newName) {
+                    $resolvedDescription = $this->resolveUpdatedPurchaseDescription($lockedPlan, $before['name'], $newName);
+                    if ($resolvedDescription !== null && $resolvedDescription !== (string) $tx->description) {
+                        $txUpdates['description'] = $resolvedDescription;
+                    }
+                }
+
+                $tx->update($txUpdates);
+
+                if (abs($principalDelta) >= 0.01 && $lockedCreditAccount->account_id && ! $tx->is_split && ! $tx->is_split_payment) {
+                    $entries = $tx->entries;
+                    $creditEntry = $entries->count() === 1
+                        ? $entries->firstWhere('account_id', $lockedCreditAccount->account_id)
+                        : null;
+
+                    if ($creditEntry) {
+                        $newEntrySigned = round((float) $creditEntry->amount_signed - $principalDelta, 2);
+                        if ($newEntrySigned < 0) {
+                            $creditEntry->update(['amount_signed' => $newEntrySigned]);
+                            $principalSyncedViaPurchaseTx = true;
+                        }
+                    }
+                }
+            }
+
+            if (abs($principalDelta) >= 0.01 && ! $principalSyncedViaPurchaseTx && $lockedCreditAccount->account_id) {
+                $adjTx = FinancialTransaction::create([
+                    'space_id' => $space->id,
+                    'type' => 'adjustment',
+                    'transaction_date' => $newStartDate,
+                    'transaction_time' => now()->format('H:i:s'),
+                    'description' => 'Penyesuaian Pokok Rencana Cicilan - '.$newName,
+                    'category_id' => null,
+                    'member_id' => $memberId,
+                    'status' => 'posted',
+                    'created_by' => $actor->id,
+                    'version' => 1,
+                ]);
+
+                $adjTx->entries()->create([
+                    'account_id' => $lockedCreditAccount->account_id,
+                    'amount_signed' => -$principalDelta,
+                ]);
+            }
+
+            $lockedPlan->checkCompletion();
+
+            $after = [
+                'name' => $newName,
+                'category_id' => $category->id,
+                'member_id' => $memberId,
+                'total_amount' => $newTotalAmount,
+                'tenor' => $newTenor,
+                'interest_rate' => $newInterestRate,
+                'admin_fee' => $newAdminFee,
+                'start_date' => $newStartDate,
+                'notes' => $newNotes,
+            ];
+
+            $diff = $this->activityLog->buildDiff($before, $after, [
+                'name' => 'Nama Rencana',
+                'category_id' => 'Kategori',
+                'member_id' => 'Member',
+                'total_amount' => 'Total Pokok Hutang',
+                'tenor' => 'Tenor',
+                'interest_rate' => 'Bunga (%/bln)',
+                'admin_fee' => 'Biaya Admin',
+                'start_date' => 'Tanggal Transaksi',
+                'notes' => 'Catatan',
+            ]);
+
+            if (! empty($diff)) {
+                $this->activityLog->log(
+                    module: 'credit',
+                    action: 'updated',
+                    description: "Memperbarui detail rencana cicilan \"{$newName}\" (Pokok: ".$this->activityLog->formatCurrency($newTotalAmount).", {$newTenor}x, Bunga: ".rtrim(rtrim(number_format($newInterestRate, 5, ',', '.'), '0'), ',').'%/bln)',
+                    space: $space,
+                    actor: $actor,
+                    subject: $lockedPlan,
+                    subjectLabel: $newName,
+                    properties: $diff,
+                );
+            }
+
+            return $lockedPlan->fresh(['creditAccount', 'category', 'member', 'purchaseTransaction', 'installments']) ?? $lockedPlan;
         });
     }
 
@@ -2455,5 +2740,56 @@ class CreditService
             'notes' => $notes,
             'created_by' => $actor?->id,
         ]);
+    }
+
+    /**
+     * Bagi nominal secara merata ke N cicilan dengan selisih pembulatan pada cicilan pertama.
+     *
+     * @return array<int, float>
+     */
+    private function distributePlanAmount(float $total, int $count): array
+    {
+        if ($count <= 0) {
+            return [];
+        }
+
+        $roundedTotal = round($total, 2);
+        if (fmod($roundedTotal, 1.0) == 0.0) {
+            $intTotal = (int) round($roundedTotal);
+            $base = intdiv($intTotal, $count);
+            $remainder = $intTotal % $count;
+        } else {
+            $base = round($roundedTotal / $count, 2);
+            $remainder = round($roundedTotal - ($base * $count), 2);
+        }
+
+        $shares = [];
+        for ($i = 0; $i < $count; $i++) {
+            $shares[] = round($base + ($i === 0 ? $remainder : 0), 2);
+        }
+
+        return $shares;
+    }
+
+    private function resolveUpdatedPurchaseDescription(InstallmentPlan $plan, string $oldName, string $newName): ?string
+    {
+        $tx = $plan->purchaseTransaction;
+        if (! $tx) {
+            return null;
+        }
+
+        $currentDesc = (string) $tx->description;
+        $creditName = (string) ($plan->creditAccount?->name ?? '');
+        $autoPrefix = 'Pembelian Kredit: '.$oldName;
+
+        if ($currentDesc === $oldName) {
+            return $newName;
+        }
+
+        if ($currentDesc === $autoPrefix.' ('.$creditName.')' || str_starts_with($currentDesc, $autoPrefix.' (')) {
+            return 'Pembelian Kredit: '.$newName.substr($currentDesc, strlen($autoPrefix));
+        }
+
+        return null;
     }
 }

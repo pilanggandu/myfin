@@ -11,6 +11,7 @@ use App\Http\Requests\Credit\UpdateInstallmentAmountsRequest;
 use App\Http\Requests\Credit\UpdateInstallmentDueDateRequest;
 use App\Http\Requests\Credit\UpdateInstallmentPlanDatesRequest;
 use App\Http\Requests\Credit\UpdateInstallmentPlanNameRequest;
+use App\Http\Requests\Credit\UpdateInstallmentPlanRequest;
 use App\Models\Installment;
 use App\Models\InstallmentPlan;
 use App\Services\CreditService;
@@ -69,8 +70,27 @@ class InstallmentController extends Controller
         $plan->load($relations);
 
         $cashAccounts = $space->accounts()->whereNull('archived_at')->whereIn('type', ['bank', 'cash', 'e-wallet'])->orderBy('name')->get();
+        $expenseCategories = $space->categories()->expense()->active()->orderBy('name')->get();
+        if ($plan->category && ! $expenseCategories->contains('id', $plan->category->id)) {
+            $expenseCategories->push($plan->category);
+        }
+        $members = $space->customMembers()->active()->orderBy('name')->get();
+        if ($plan->member && ! $members->contains('id', $plan->member->id)) {
+            $members->push($plan->member);
+        }
 
-        return view('credit.show-plan', compact('plan', 'cashAccounts'));
+        return view('credit.show-plan', compact('plan', 'cashAccounts', 'expenseCategories', 'members'));
+    }
+
+    public function update(UpdateInstallmentPlanRequest $request, InstallmentPlan $plan): RedirectResponse
+    {
+        Gate::authorize('update', $plan);
+        $space = app('currentSpace');
+
+        $updated = $this->creditService->updatePlanDetails($space, auth()->user(), $plan, $request->validated());
+
+        return redirect()->route('credit.plans.show', $updated)
+            ->with('status', "Detail rencana cicilan \"{$updated->name}\" berhasil diperbarui.");
     }
 
     public function updateName(UpdateInstallmentPlanNameRequest $request, InstallmentPlan $plan): RedirectResponse

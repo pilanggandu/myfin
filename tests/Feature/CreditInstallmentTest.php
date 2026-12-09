@@ -8,6 +8,7 @@ use App\Models\CreditAccount;
 use App\Models\FinancialTransaction;
 use App\Models\Installment;
 use App\Models\InstallmentPlan;
+use App\Models\Member;
 use App\Models\Space;
 use App\Models\User;
 use App\Services\CreditService;
@@ -1466,5 +1467,286 @@ class CreditInstallmentTest extends TestCase
             ->assertForbidden();
 
         $this->assertSame('AUTOPAY PLN NOP 514570202816 ID', $plan->fresh()->name);
+    }
+
+    public function test_can_edit_full_installment_plan_details_nominal_interest_admin_tenor_and_sync_ledger(): void
+    {
+        $secondCategory = Category::create([
+            'space_id' => $this->space->id,
+            'name' => 'Tagihan & Kantor',
+            'type' => 'expense',
+        ]);
+
+        $member = Member::create([
+            'space_id' => $this->space->id,
+            'name' => 'Andi Pratama',
+            'color' => '#166534',
+        ]);
+
+        $plan = $this->creditService->recordCreditPurchase($this->space, $this->user, [
+            'credit_account_id' => $this->creditCard->id,
+            'category_id' => $this->category->id,
+            'name' => 'Laptop Kerja',
+            'total_amount' => 1200000,
+            'tenor' => 3,
+            'interest_rate' => 1.5,
+            'admin_fee' => 30000,
+            'start_date' => '2026-11-01',
+        ]);
+
+        $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->get(route('credit.plans.show', $plan))
+            ->assertOk()
+            ->assertSee('id="editPlanModal"', false)
+            ->assertSee('Edit Rencana');
+
+        // 1. Naikkan nominal, tenor, bunga desimal koma, biaya admin, kategori, member, tanggal & catatan
+        $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->put(route('credit.plans.update', $plan), [
+                'name' => 'Laptop Kerja Pro',
+                'category_id' => $secondCategory->id,
+                'member_id' => $member->id,
+                'total_amount' => '1.500.000',
+                'tenor' => 5,
+                'interest_rate' => '2,25',
+                'admin_fee' => '50.000',
+                'start_date' => '2026-11-05',
+                'notes' => 'Disesuaikan dengan rincian tagihan resmi',
+            ])
+            ->assertRedirect(route('credit.plans.show', $plan))
+            ->assertSessionHasNoErrors();
+
+        $plan->refresh();
+        $plan->load(['installments', 'purchaseTransaction.entries']);
+
+        $this->assertSame('Laptop Kerja Pro', $plan->name);
+        $this->assertSame($secondCategory->id, $plan->category_id);
+        $this->assertSame($member->id, $plan->member_id);
+        $this->assertEquals(1500000.0, (float) $plan->total_amount);
+        $this->assertSame(5, $plan->tenor);
+        $this->assertEquals(2.25, (float) $plan->interest_rate);
+        $this->assertEquals(50000.0, $plan->admin_fee);
+        $this->assertSame('2026-11-05', $plan->start_date->toDateString());
+        $this->assertSame('Disesuaikan dengan rincian tagihan resmi', $plan->notes);
+
+        $this->assertCount(5, $plan->installments);
+        foreach ($plan->installments as $inst) {
+            $this->assertEquals(300000.0, (float) $inst->principal_amount);
+            $this->assertEquals(33750.0, (float) $inst->interest_amount);
+            $this->assertEquals(10000.0, (float) $inst->fee_amount);
+            $this->assertEquals(343750.0, (float) $inst->total_amount);
+        }
+
+        $tx = $plan->purchaseTransaction;
+        $this->assertSame('Pembelian Kredit: Laptop Kerja Pro (BCA Everyday Card)', $tx->description);
+        $this->assertSame('2026-11-05', $tx->transaction_date->toDateString());
+        $this->assertSame($secondCategory->id, $tx->category_id);
+        $this->assertSame($member->id, $tx->member_id);
+        $this->assertEquals(-1500000.0, (float) $tx->entries->first()->amount_signed);
+
+        $this->creditCard->refresh();
+        $this->assertEquals(1500000.0, $this->creditCard->currentLiability());
+        $this->assertEquals(8500000.0, $this->creditCard->availableLimit());
+        $this->assertEquals(0.0, $this->creditCard->nonInstallmentLiability());
+
+        // 2. Turunkan nominal & tenor sekaligus hapus bunga/admin
+        $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->put(route('credit.plans.update', $plan), [
+                'name' => 'Laptop Kerja Pro',
+                'category_id' => $secondCategory->id,
+                'member_id' => '',
+                'total_amount' => 1000000,
+                'tenor' => 2,
+                'interest_rate' => 0,
+                'admin_fee' => 0,
+                'start_date' => '2026-11-05',
+            ])
+            ->assertRedirect(route('credit.plans.show', $plan))
+            ->assertSessionHasNoErrors();
+
+        $plan->refresh();
+        $plan->load(['installments', 'purchaseTransaction.entries']);
+        $this->assertNull($plan->member_id);
+        $this->assertCount(2, $plan->installments);
+        $this->assertEquals(500000.0, (float) $plan->installments[0]->principal_amount);
+        $this->assertEquals(0.0, (float) $plan->installments[0]->interest_amount);
+        $this->assertEquals(0.0, (float) $plan->installments[0]->fee_amount);
+        $this->assertEquals(-1000000.0, (float) $plan->purchaseTransaction->entries->first()->amount_signed);
+
+        $this->creditCard->refresh();
+        $this->assertEquals(1000000.0, $this->creditCard->currentLiability());
+        $this->assertEquals(9000000.0, $this->creditCard->availableLimit());
+        $this->assertEquals(0.0, $this->creditCard->nonInstallmentLiability());
+
+        // 3. Kenaikan nominal melebihi sisa limit kartu ditolak
+        $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->put(route('credit.plans.update', $plan), [
+                'name' => 'Laptop Kerja Pro',
+                'category_id' => $secondCategory->id,
+                'total_amount' => 10500000,
+                'tenor' => 2,
+                'interest_rate' => 0,
+                'admin_fee' => 0,
+                'start_date' => '2026-11-05',
+            ])
+            ->assertSessionHasErrors('total_amount');
+    }
+
+    public function test_editing_plan_with_paid_installments_preserves_paid_rows_and_recalculates_pending(): void
+    {
+        $loanAccount = $this->creditService->createCreditAccount($this->space, [
+            'name' => 'Kredivo Tunai',
+            'type' => 'loan',
+        ]);
+
+        $plan = $this->creditService->recordCreditPurchase($this->space, $this->user, [
+            'credit_account_id' => $loanAccount->id,
+            'category_id' => $this->category->id,
+            'name' => 'Pinjaman Tunai KrediFazz',
+            'total_amount' => 530000,
+            'tenor' => 4,
+            'interest_rate' => 1.99162,
+            'admin_fee' => 20000,
+            'start_date' => '2026-11-01',
+        ]);
+
+        $firstInstallment = $plan->installments()->where('installment_number', 1)->firstOrFail();
+        $this->creditService->payInstallment($this->space, $this->user, $firstInstallment, [
+            'source_account_id' => $this->bankAccount->id,
+            'amount' => $firstInstallment->principal_amount,
+            'payment_date' => '2026-12-01',
+        ]);
+
+        $firstInstallment->refresh();
+        $paidPrincipal = (float) $firstInstallment->principal_amount;
+        $paidInterest = (float) $firstInstallment->interest_amount;
+        $paidFee = (float) $firstInstallment->fee_amount;
+
+        // Pokok lebih kecil dari yang sudah dibayar ditolak
+        $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->put(route('credit.plans.update', $plan), [
+                'name' => 'Pinjaman Tunai KrediFazz',
+                'category_id' => $this->category->id,
+                'total_amount' => 100000,
+                'tenor' => 4,
+                'interest_rate' => 1.99162,
+                'admin_fee' => 20000,
+                'start_date' => '2026-11-01',
+            ])
+            ->assertSessionHasErrors('total_amount');
+
+        // Biaya admin lebih kecil dari yang sudah dibayar ditolak
+        $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->put(route('credit.plans.update', $plan), [
+                'name' => 'Pinjaman Tunai KrediFazz',
+                'category_id' => $this->category->id,
+                'total_amount' => 530000,
+                'tenor' => 4,
+                'interest_rate' => 1.99162,
+                'admin_fee' => 2000,
+                'start_date' => '2026-11-01',
+            ])
+            ->assertSessionHasErrors('admin_fee');
+
+        // Tenor terlalu kecil ketika masih ada sisa pokok pending ditolak
+        $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->put(route('credit.plans.update', $plan), [
+                'name' => 'Pinjaman Tunai KrediFazz',
+                'category_id' => $this->category->id,
+                'total_amount' => 530000,
+                'tenor' => 1,
+                'interest_rate' => 1.99162,
+                'admin_fee' => 20000,
+                'start_date' => '2026-11-01',
+            ])
+            ->assertSessionHasErrors('tenor');
+
+        // Edit valid: perbarui pokok jadi 600rb, tenor 5, bunga 2.5%, admin jadi 45rb
+        $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->put(route('credit.plans.update', $plan), [
+                'name' => 'Pinjaman Tunai KrediFazz',
+                'category_id' => $this->category->id,
+                'total_amount' => 600000,
+                'tenor' => 5,
+                'interest_rate' => 2.5,
+                'admin_fee' => 45000,
+                'start_date' => '2026-11-01',
+            ])
+            ->assertRedirect(route('credit.plans.show', $plan))
+            ->assertSessionHasNoErrors();
+
+        $firstInstallment->refresh();
+        $this->assertTrue($firstInstallment->isPaid());
+        $this->assertEquals($paidPrincipal, (float) $firstInstallment->principal_amount);
+        $this->assertEquals($paidInterest, (float) $firstInstallment->interest_amount);
+        $this->assertEquals($paidFee, (float) $firstInstallment->fee_amount);
+
+        $plan->refresh();
+        $pending = $plan->pendingInstallments()->get();
+        $this->assertCount(4, $pending);
+        $this->assertEquals(round(600000 - $paidPrincipal, 2), round((float) $pending->sum('principal_amount'), 2));
+        $this->assertEquals(round(45000 - $paidFee, 2), round((float) $pending->sum('fee_amount'), 2));
+        $this->assertEquals(15000.0, (float) $pending->first()->interest_amount);
+
+        $loanAccount->refresh();
+        $this->assertEquals(round(600000 - $paidPrincipal, 2), $loanAccount->currentLiability());
+        $this->assertEquals(0.0, $loanAccount->nonInstallmentLiability());
+    }
+
+    public function test_update_plan_details_rejects_cancelled_plan_and_unauthorized_user(): void
+    {
+        $plan = $this->creditService->recordCreditPurchase($this->space, $this->user, [
+            'credit_account_id' => $this->creditCard->id,
+            'category_id' => $this->category->id,
+            'name' => 'Rencana Nonaktif',
+            'total_amount' => 600000,
+            'tenor' => 2,
+            'start_date' => '2026-11-01',
+        ]);
+
+        $otherUser = User::factory()->create();
+        $otherSpace = Space::create([
+            'name' => 'Ruang Asing',
+            'type' => 'personal',
+            'owner_id' => $otherUser->id,
+            'timezone' => 'Asia/Jakarta',
+        ]);
+        $otherSpace->spaceMembers()->create([
+            'user_id' => $otherUser->id,
+            'role' => 'owner',
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($otherUser)
+            ->withSession(['active_space_id' => $otherSpace->id])
+            ->put(route('credit.plans.update', $plan), [
+                'name' => 'Diretas',
+                'category_id' => $this->category->id,
+                'total_amount' => 600000,
+                'tenor' => 2,
+                'start_date' => '2026-11-01',
+            ])
+            ->assertForbidden();
+
+        $this->creditService->voidCreditPurchase($this->space, $this->user, $plan);
+
+        $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->put(route('credit.plans.update', $plan), [
+                'name' => 'Rencana Nonaktif',
+                'category_id' => $this->category->id,
+                'total_amount' => 600000,
+                'tenor' => 2,
+                'start_date' => '2026-11-01',
+            ])
+            ->assertSessionHasErrors('plan');
     }
 }
