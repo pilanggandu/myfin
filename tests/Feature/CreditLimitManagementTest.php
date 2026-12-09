@@ -381,4 +381,219 @@ class CreditLimitManagementTest extends TestCase
             ])
             ->assertForbidden();
     }
+
+    public function test_limit_backed_loan_supports_limit_enforcement_management_and_ui_displays(): void
+    {
+        $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->post(route('credit.accounts.store'), [
+                'name' => 'Kredivo Limit Tunai',
+                'type' => 'loan',
+                'has_limit' => '1',
+            ])
+            ->assertSessionHasErrors('credit_limit');
+
+        $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->post(route('credit.accounts.store'), [
+                'name' => 'Kredivo Limit Tunai',
+                'type' => 'loan',
+                'has_limit' => '1',
+                'credit_limit' => '5.000.000',
+                'billing_cycle_day' => 25,
+                'due_day' => 10,
+            ])
+            ->assertRedirect(route('credit.index', ['tab' => 'accounts']))
+            ->assertSessionHasNoErrors();
+
+        $loanWithLimit = CreditAccount::where('name', 'Kredivo Limit Tunai')->firstOrFail();
+
+        $this->assertTrue($loanWithLimit->has_limit);
+        $this->assertTrue($loanWithLimit->usesCreditLimit());
+        $this->assertFalse($loanWithLimit->isNonLimitLoan());
+        $this->assertEquals(5000000.0, $loanWithLimit->effectiveLimit());
+        $this->assertEquals(5000000.0, $loanWithLimit->availableLimit());
+        $this->assertTrue($loanWithLimit->ledgerAccount->usesCreditLimit());
+        $this->assertEquals(5000000.0, $loanWithLimit->ledgerAccount->availableLimit());
+
+        $this->space->refresh();
+        $this->assertEquals(15000000.0, $this->space->totalCreditLimit());
+
+        // Pembelian melebihi plafon limit pinjaman (6jt > 5jt) ditolak
+        $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->post(route('credit.purchases.store'), [
+                'credit_account_id' => $loanWithLimit->id,
+                'category_id' => $this->expenseCategory->id,
+                'name' => 'Pencairan Tunai Over Limit',
+                'total_amount' => 6000000,
+                'tenor' => 3,
+                'start_date' => '2026-12-01',
+            ])
+            ->assertSessionHasErrors('total_amount');
+
+        // Pembelian dalam limit (2jt) berhasil
+        $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->post(route('credit.purchases.store'), [
+                'credit_account_id' => $loanWithLimit->id,
+                'category_id' => $this->expenseCategory->id,
+                'name' => 'Dana Darurat 2 Juta',
+                'total_amount' => 2000000,
+                'tenor' => 2,
+                'start_date' => '2026-12-01',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $loanWithLimit->refresh();
+        $this->assertEquals(2000000.0, $loanWithLimit->currentLiability());
+        $this->assertEquals(3000000.0, $loanWithLimit->availableLimit());
+        $this->assertEquals(2000000.0, $this->space->fresh()->creditLimitLiabilities());
+
+        // Extra Limit dan New Limit (Upgrade) diizinkan untuk pinjaman dengan limit
+        $today = $this->space->now()->toDateString();
+        $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->post(route('credit.accounts.extraLimit', $loanWithLimit), [
+                'input_mode' => 'delta',
+                'extra_limit_amount' => '1.000.000',
+                'starts_at' => $today,
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->post(route('credit.accounts.newLimit', $loanWithLimit), [
+                'action_type' => 'upgrade',
+                'input_mode' => 'target',
+                'new_limit' => '7.000.000',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $loanWithLimit->refresh();
+        $this->assertEquals(8000000.0, $loanWithLimit->effectiveLimit());
+        $this->assertEquals(6000000.0, $loanWithLimit->availableLimit());
+
+        $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->get(route('credit.index', ['tab' => 'accounts']))
+            ->assertOk()
+            ->assertSee('Pinjaman (Dengan Limit)')
+            ->assertSee('2 akun berlimit aktif')
+            ->assertSee('Kelola Limit');
+
+        $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->get(route('credit.purchases.create'))
+            ->assertOk()
+            ->assertSee('Kredivo Limit Tunai (Sisa Limit:')
+            ->assertSee('data-is-loan="0"', false);
+
+        $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->get(route('credit.accounts.statement', $loanWithLimit))
+            ->assertOk()
+            ->assertSee('Sisa Limit Pinjaman')
+            ->assertDontSee('Pinjaman tanpa limit');
+
+        $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->get(route('accounts.index'))
+            ->assertOk()
+            ->assertSee('Sisa Limit');
+
+        $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Sisa Limit');
+    }
+
+    public function test_loan_can_toggle_between_non_limit_and_limit_backed_via_update(): void
+    {
+        $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->post(route('credit.accounts.store'), [
+                'name' => 'Pinjaman Fleksibel',
+                'type' => 'loan',
+                'has_limit' => '0',
+                'billing_cycle_day' => 15,
+                'due_day' => 28,
+            ])
+            ->assertSessionHasNoErrors();
+
+        $loan = CreditAccount::where('name', 'Pinjaman Fleksibel')->firstOrFail();
+        $this->assertFalse($loan->has_limit);
+        $this->assertTrue($loan->isNonLimitLoan());
+        $this->assertEquals(0.0, (float) $loan->credit_limit);
+
+        $this->creditService->recordCreditPurchase($this->space, $this->user, [
+            'credit_account_id' => $loan->id,
+            'category_id' => $this->expenseCategory->id,
+            'name' => 'Cicilan Awal',
+            'total_amount' => 1500000,
+            'tenor' => 3,
+            'start_date' => '2026-12-01',
+        ]);
+
+        // Aktifkan plafon limit lewat edit akun
+        $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->put(route('credit.accounts.update', $loan), [
+                'name' => 'Pinjaman Fleksibel',
+                'type' => 'loan',
+                'has_limit' => '1',
+                'credit_limit' => '4.000.000',
+                'billing_cycle_day' => 15,
+                'due_day' => 28,
+            ])
+            ->assertSessionHasNoErrors();
+
+        $loan->refresh();
+        $this->assertTrue($loan->has_limit);
+        $this->assertTrue($loan->usesCreditLimit());
+        $this->assertEquals(4000000.0, (float) $loan->credit_limit);
+        $this->assertEquals(2500000.0, $loan->availableLimit());
+
+        // Tambah Extra Limit lalu matikan opsi limit kembali ke Non-Limit
+        $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->post(route('credit.accounts.extraLimit', $loan), [
+                'input_mode' => 'delta',
+                'extra_limit_amount' => '1.000.000',
+                'starts_at' => $this->space->now()->toDateString(),
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->put(route('credit.accounts.update', $loan), [
+                'name' => 'Pinjaman Fleksibel',
+                'type' => 'loan',
+                'has_limit' => '0',
+                'billing_cycle_day' => 15,
+                'due_day' => 28,
+            ])
+            ->assertSessionHasNoErrors();
+
+        $loan->refresh();
+        $this->assertFalse($loan->has_limit);
+        $this->assertTrue($loan->isNonLimitLoan());
+        $this->assertEquals(0.0, (float) $loan->credit_limit);
+        $this->assertEquals(0.0, (float) $loan->temporary_limit);
+        $this->assertEquals(0.0, $loan->availableLimit());
+
+        $this->assertDatabaseHas('credit_limit_histories', [
+            'credit_account_id' => $loan->id,
+            'change_type' => 'downgrade',
+            'previous_limit' => 4000000,
+            'new_limit' => 0,
+        ]);
+        $this->assertDatabaseHas('credit_limit_histories', [
+            'credit_account_id' => $loan->id,
+            'change_type' => 'extra_limit_removed',
+            'previous_limit' => 1000000,
+            'new_limit' => 0,
+        ]);
+    }
 }

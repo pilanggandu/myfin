@@ -52,16 +52,18 @@ class StoreCreditAccountRequest extends FormRequest
     public function rules(): array
     {
         $type = (string) $this->input('type', 'credit_card');
+        $hasLimit = $type !== 'loan' || $this->boolean('has_limit');
 
         return [
             'name' => ['required', 'string', 'max:255'],
             'type' => ['required', 'in:credit_card,paylater,loan'],
+            'has_limit' => ['nullable', 'boolean'],
             'credit_facility_id' => ['nullable', 'integer'],
             'credit_limit' => [
                 'nullable',
                 'numeric',
                 'min:0',
-                Rule::requiredIf(fn (): bool => $type !== 'loan' && empty($this->input('credit_facility_id'))),
+                Rule::requiredIf(fn (): bool => $hasLimit && empty($this->input('credit_facility_id'))),
             ],
             'sub_limit' => ['nullable', 'numeric', 'min:0'],
             'temporary_limit' => ['nullable', 'numeric', 'min:0'],

@@ -217,9 +217,14 @@ class Account extends Model
         return in_array($this->type, ['credit_card', 'paylater', 'loan'], true);
     }
 
+    public function usesCreditLimit(): bool
+    {
+        return (bool) $this->creditAccount?->usesCreditLimit();
+    }
+
     public function availableLimit(): ?float
     {
-        if ($this->isCreditSpendAccount() && $this->creditAccount) {
+        if ($this->creditAccount && $this->creditAccount->usesCreditLimit()) {
             return $this->creditAccount->availableLimit();
         }
 

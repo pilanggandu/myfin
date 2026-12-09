@@ -54,7 +54,7 @@
     @endphp
 
     <div data-privacy-scope="account-detail-metrics" class="privacy-scope grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-        @if ($account->isCreditSpendAccount() && $availableLimit !== null)
+        @if ($account->usesCreditLimit() && $availableLimit !== null)
             @php
                 $effLimit = (float) ($account->creditAccount?->effectiveLimit() ?? 0);
                 $availDec = fmod((float) $availableLimit, 1.0) == 0.0 ? 0 : 2;

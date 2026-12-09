@@ -256,7 +256,7 @@
                                         <div class="flex items-center gap-2 flex-wrap">
                                             <span class="font-bold text-base text-charcoal line-clamp-2">{{ $account->name }}</span>
                                             <x-badge variant="default">{{ $typeLabel }}</x-badge>
-                                            @if ($account->isCreditSpendAccount() && $availableLimit !== null)
+                                            @if ($account->usesCreditLimit() && $availableLimit !== null)
                                                 <span class="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full uppercase tracking-wider">
                                                     Sisa Limit
                                                 </span>
@@ -289,7 +289,7 @@
                             </div>
 
                             <div class="p-3 rounded-lg bg-sidebar/50 border border-line flex items-center justify-between gap-2">
-                                @if ($account->isCreditSpendAccount() && $availableLimit !== null)
+                                @if ($account->usesCreditLimit() && $availableLimit !== null)
                                     @php
                                         $mobileAvailDec = fmod((float) $availableLimit, 1.0) == 0.0 ? 0 : 2;
                                         $mobileUsed = $account->liabilityAmount();
@@ -457,7 +457,7 @@
                                             <div>
                                                 <div class="flex items-center gap-2 flex-wrap">
                                                     <span class="font-bold text-sm text-charcoal">{{ $account->name }}</span>
-                                                    @if ($account->isCreditSpendAccount() && $availableLimit !== null)
+                                                    @if ($account->usesCreditLimit() && $availableLimit !== null)
                                                         <span class="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full uppercase tracking-wider">
                                                             Sisa Limit
                                                         </span>
@@ -495,7 +495,7 @@
                                         @endif
                                     </td>
                                     <td class="py-4 px-4 whitespace-nowrap text-right font-mono">
-                                        @if ($account->isCreditSpendAccount() && $availableLimit !== null)
+                                        @if ($account->usesCreditLimit() && $availableLimit !== null)
                                             @php
                                                 $tableAvailDec = fmod((float) $availableLimit, 1.0) == 0.0 ? 0 : 2;
                                                 $tableUsed = $account->liabilityAmount();

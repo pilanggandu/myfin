@@ -474,7 +474,7 @@ class AccountController extends Controller
             $archivedItems = $items->filter(fn (Account $a): bool => $a->isArchived())->values();
             $orderedItems = $activeItems->concat($archivedItems)->values();
 
-            if (in_array($type, ['credit_card', 'paylater'], true) && $orderedItems->contains(fn (Account $a): bool => $a->availableLimit() !== null)) {
+            if (in_array($type, ['credit_card', 'paylater', 'loan'], true) && $orderedItems->contains(fn (Account $a): bool => $a->availableLimit() !== null)) {
                 $totalAmount = $this->sumGroupAvailableLimit($orderedItems);
                 $summaryLabel = 'Total Sisa Limit';
             } elseif (in_array($type, ['loan', 'paylater'], true)) {

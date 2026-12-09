@@ -107,7 +107,7 @@ class NetWorthAnalysisService
             $liab = round((float) $ca->currentLiability(), 2);
             $limit = round((float) $ca->effectiveLimit(), 2);
             $creditCardDebt += $liab;
-            if (! $ca->isLoan()) {
+            if ($ca->usesCreditLimit()) {
                 $revolvingCreditDebt += $liab;
             }
 

@@ -128,7 +128,7 @@
                 </div>
             </div>
             <div class="mt-2.5 text-xs text-muted">
-                Dari {{ $revolvingAccountsCount }} kartu &amp; paylater aktif
+                Dari {{ $revolvingAccountsCount }} akun berlimit aktif
             </div>
         </div>
 
@@ -404,11 +404,13 @@
                 @foreach ($creditAccounts as $account)
                     @php
                         $isLoanAccount = $account->isLoan();
+                        $usesCreditLimit = $account->usesCreditLimit();
+                        $isNonLimitLoan = $account->isNonLimitLoan();
                         $liability = $account->currentLiability();
                         $limit = $account->effectiveLimit();
                         $available = $account->availableLimit();
                         $usagePercent = $limit > 0 ? min(100, round(($liability / $limit) * 100)) : 0;
-                        $loanSummary = $isLoanAccount ? $account->loanProgressSummary() : null;
+                        $loanSummary = $isNonLimitLoan ? $account->loanProgressSummary() : null;
                     @endphp
                     <div class="panel-card p-5 flex flex-col justify-between {{ $account->isArchived() ? 'opacity-60 bg-cream/40' : '' }}">
                         <div>
@@ -421,7 +423,11 @@
                                         @endif
                                     </div>
                                     <span class="text-[11px] text-muted capitalize">
-                                        {{ $isLoanAccount ? 'Pinjaman / Cicilan Tunai' : str_replace('_', ' ', $account->type) }}
+                                        @if ($isLoanAccount)
+                                            {{ $usesCreditLimit ? 'Pinjaman (Dengan Limit)' : 'Pinjaman (Non-Limit)' }}
+                                        @else
+                                            {{ str_replace('_', ' ', $account->type) }}
+                                        @endif
                                     </span>
                                     @if ($account->isSharedFacility())
                                         <div class="mt-1">
@@ -435,7 +441,7 @@
                                     @endif
                                 </div>
                                 <div class="flex items-center gap-1.5 flex-shrink-0">
-                                    @if ($isLoanAccount && $loanSummary)
+                                    @if ($isNonLimitLoan && $loanSummary)
                                         <span class="text-xs px-2 py-0.5 rounded font-bold bg-forest/10 text-forest">
                                             {{ $loanSummary['progress_percentage'] }}% Lunas
                                         </span>
@@ -457,7 +463,7 @@
 
                             <!-- Progress Bar Limit / Pelunasan -->
                             <div class="w-full bg-cream rounded-full h-2 mb-4 overflow-hidden border border-line/40">
-                                @if ($isLoanAccount && $loanSummary)
+                                @if ($isNonLimitLoan && $loanSummary)
                                     <div class="h-full rounded-full transition-all duration-300 bg-forest" style="width: {{ min(100, $loanSummary['progress_percentage']) }}%"></div>
                                 @else
                                     <div class="h-full rounded-full transition-all duration-300 {{ $usagePercent > 80 ? 'bg-red' : 'bg-forest' }}" style="width: {{ $usagePercent }}%"></div>
@@ -466,7 +472,7 @@
 
                             <!-- Detail Angka -->
                             <div class="space-y-2 text-xs border-t border-line/60 pt-3">
-                                @if ($isLoanAccount && $loanSummary)
+                                @if ($isNonLimitLoan && $loanSummary)
                                     @php
                                         $decBorrowed = fmod($loanSummary['total_borrowed'], 1.0) == 0.0 ? 0 : 2;
                                         $decPaid = fmod($loanSummary['paid_principal'], 1.0) == 0.0 ? 0 : 2;
@@ -671,7 +677,7 @@
                                     >
                                         Edit
                                     </button>
-                                    @if (! $isLoanAccount && ! $account->isArchived())
+                                    @if ($usesCreditLimit && ! $account->isArchived())
                                         @php
                                             $isSharedNoSub = $account->isSharedFacility() && ($account->sub_limit === null || $account->sub_limit <= 0);
                                         @endphp
@@ -1060,8 +1066,28 @@
                     </select>
                 </div>
 
+                <div id="loanLimitOptionBox" class="hidden p-3 rounded-xl border border-line bg-cream/30 space-y-2">
+                    <label class="block text-xs font-bold text-charcoal">Opsi Limit Pinjaman</label>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <label for="loan_has_limit_0" class="flex items-start gap-2.5 p-2.5 rounded-lg border border-line bg-surface cursor-pointer hover:border-forest/50 transition min-h-[44px]">
+                            <input type="radio" id="loan_has_limit_0" name="has_limit" value="0" checked onchange="onLoanLimitOptionChange()" class="mt-0.5 text-forest focus:ring-forest">
+                            <span class="text-xs leading-snug">
+                                <span class="block font-bold text-charcoal">Non-Limit</span>
+                                <span class="text-[11px] text-muted">Tanpa plafon berulang. Fokus progres cicilan.</span>
+                            </span>
+                        </label>
+                        <label for="loan_has_limit_1" class="flex items-start gap-2.5 p-2.5 rounded-lg border border-line bg-surface cursor-pointer hover:border-forest/50 transition min-h-[44px]">
+                            <input type="radio" id="loan_has_limit_1" name="has_limit" value="1" onchange="onLoanLimitOptionChange()" class="mt-0.5 text-forest focus:ring-forest">
+                            <span class="text-xs leading-snug">
+                                <span class="block font-bold text-charcoal">Dengan Limit</span>
+                                <span class="text-[11px] text-muted">Menggunakan plafon kredit &amp; sisa limit.</span>
+                            </span>
+                        </label>
+                    </div>
+                </div>
+
                 <div id="loanNoLimitNotice" class="hidden p-3 rounded-xl border border-line bg-cream/40 text-xs text-muted">
-                    Akun pinjaman tidak menggunakan plafon limit belanja berulang. Anda dapat langsung mencatat rincian pinjaman dan jadwal angsurannya tanpa perlu mengisi batas limit.
+                    Akun pinjaman non-limit tidak menggunakan plafon belanja berulang. Anda dapat langsung mencatat rincian pinjaman dan jadwal angsurannya tanpa perlu mengisi batas limit.
                 </div>
 
                 <!-- Model Plafon Limit: Mandiri vs Fasilitas Gabungan -->
@@ -1802,14 +1828,43 @@
             document.getElementById('payBillModal').classList.add('hidden');
         }
 
+        function onLoanLimitOptionChange() {
+            const type = document.getElementById('credit_account_type')?.value || 'credit_card';
+            toggleCreditAccountTypeFields(type);
+        }
+
+        function loanUsesLimit() {
+            const type = document.getElementById('credit_account_type')?.value || 'credit_card';
+            if (type !== 'loan') {
+                return true;
+            }
+            return Boolean(document.getElementById('loan_has_limit_1')?.checked);
+        }
+
         function toggleCreditAccountTypeFields(type) {
             const isLoan = type === 'loan';
+            const loanOptionBox = document.getElementById('loanLimitOptionBox');
+            const hasLimitYes = document.getElementById('loan_has_limit_1');
+            const hasLimitNo = document.getElementById('loan_has_limit_0');
             const limitSection = document.getElementById('creditLimitConfigSection');
             const loanNotice = document.getElementById('loanNoLimitNotice');
             const limitInput = document.getElementById('credit_account_limit');
             const facilitySelect = document.getElementById('credit_account_facility_id');
 
-            if (isLoan) {
+            if (loanOptionBox) {
+                loanOptionBox.classList.toggle('hidden', !isLoan);
+            }
+            if (hasLimitYes && hasLimitNo) {
+                hasLimitYes.disabled = !isLoan;
+                hasLimitNo.disabled = !isLoan;
+                if (isLoan && !hasLimitYes.checked && !hasLimitNo.checked) {
+                    hasLimitNo.checked = true;
+                }
+            }
+
+            const isNonLimitLoan = isLoan && !loanUsesLimit();
+
+            if (isNonLimitLoan) {
                 limitSection?.classList.add('hidden');
                 loanNotice?.classList.remove('hidden');
                 limitInput?.removeAttribute('required');
@@ -1823,7 +1878,7 @@
         }
 
         function toggleLimitMode(mode) {
-            const type = document.getElementById('credit_account_type')?.value || 'credit_card';
+            const usesLimit = loanUsesLimit();
             const standaloneBox = document.getElementById('standalone_limit_container');
             const facilityBox = document.getElementById('facility_limit_container');
             const limitInput = document.getElementById('credit_account_limit');
@@ -1833,13 +1888,13 @@
                 standaloneBox.classList.add('hidden');
                 facilityBox.classList.remove('hidden');
                 limitInput.removeAttribute('required');
-                if (type !== 'loan') {
+                if (usesLimit) {
                     facilitySelect.setAttribute('required', 'required');
                 }
             } else {
                 facilityBox.classList.add('hidden');
                 standaloneBox.classList.remove('hidden');
-                if (type !== 'loan') {
+                if (usesLimit) {
                     limitInput.setAttribute('required', 'required');
                 }
                 facilitySelect.removeAttribute('required');
@@ -1854,6 +1909,12 @@
             document.getElementById('formMethod').value = 'POST';
             document.getElementById('credit_account_name').value = '';
             document.getElementById('credit_account_type').value = 'credit_card';
+            const defaultHasLimitNo = document.getElementById('loan_has_limit_0');
+            const defaultHasLimitYes = document.getElementById('loan_has_limit_1');
+            if (defaultHasLimitNo && defaultHasLimitYes) {
+                defaultHasLimitNo.checked = true;
+                defaultHasLimitYes.checked = false;
+            }
             document.getElementById('limit_mode_standalone').checked = true;
             toggleLimitMode('standalone');
             toggleCreditAccountTypeFields('credit_card');
@@ -1879,6 +1940,13 @@
             document.getElementById('formMethod').value = 'PUT';
             document.getElementById('credit_account_name').value = account.name;
             document.getElementById('credit_account_type').value = account.type;
+            const editHasLimitYes = document.getElementById('loan_has_limit_1');
+            const editHasLimitNo = document.getElementById('loan_has_limit_0');
+            if (editHasLimitYes && editHasLimitNo) {
+                const accountHasLimit = Boolean(account.has_limit) || Number(account.credit_limit || 0) > 0 || Boolean(account.credit_facility_id);
+                editHasLimitYes.checked = account.type === 'loan' && accountHasLimit;
+                editHasLimitNo.checked = account.type !== 'loan' || !accountHasLimit;
+            }
 
             if (account.credit_facility_id) {
                 document.getElementById('limit_mode_facility').checked = true;

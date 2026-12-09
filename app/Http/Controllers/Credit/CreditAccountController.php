@@ -89,12 +89,13 @@ class CreditAccountController extends Controller
 
         $totalCreditLimit = $space->totalCreditLimit();
         $revolvingLiability = $space->revolvingCreditLiabilities();
+        $limitUsingLiability = $space->creditLimitLiabilities();
         $loanLiability = $space->loanLiabilities();
         $totalLiability = $space->creditLiabilities();
         $totalAvailableLimit = $space->totalAvailableLimit();
-        $revolvingAccountsCount = $creditAccounts->whereNull('archived_at')->filter(fn (CreditAccount $c): bool => ! $c->isLoan())->count();
-        $loanAccountsCount = $creditAccounts->whereNull('archived_at')->filter(fn (CreditAccount $c): bool => $c->isLoan())->count();
-        $totalUtilizationRate = $totalCreditLimit > 0 ? round(($revolvingLiability / $totalCreditLimit) * 100, 1) : 0.0;
+        $revolvingAccountsCount = $creditAccounts->whereNull('archived_at')->filter(fn (CreditAccount $c): bool => $c->usesCreditLimit())->count();
+        $loanAccountsCount = $creditAccounts->whereNull('archived_at')->filter(fn (CreditAccount $c): bool => $c->isNonLimitLoan())->count();
+        $totalUtilizationRate = $totalCreditLimit > 0 ? round(($limitUsingLiability / $totalCreditLimit) * 100, 1) : 0.0;
         $utilizationStatus = $totalUtilizationRate <= 30.0 ? 'safe' : ($totalUtilizationRate <= 70.0 ? 'moderate' : 'high');
 
         $categories = $space->categories()->expense()->active()->orderBy('name')->get();

@@ -55,7 +55,7 @@
         </div>
 
         <div class="mt-4 p-3.5 rounded-lg bg-sidebar/50 border border-line">
-            @if ($account->isCreditSpendAccount() && $availableLimit !== null)
+            @if ($account->usesCreditLimit() && $availableLimit !== null)
                 @php
                     $creditLimit = (float) ($account->creditAccount?->effectiveLimit() ?? 0);
                     $usedAmount = $account->liabilityAmount();

@@ -109,14 +109,14 @@
             </div>
 
             <div>
-                @if ($creditAccount->isLoan())
+                @if (! $creditAccount->usesCreditLimit())
                     <span class="text-xs text-muted block">Total Sisa Hutang</span>
                     <span class="text-xl font-serif font-bold text-amber-600 dark:text-amber-400 mt-1 block">
                         <span class="privacy-balance" data-raw-value="{{ $creditAccount->formatted_liability }}">{{ $creditAccount->formatted_liability }}</span>
                     </span>
                     <span class="text-[11px] text-muted">Pinjaman tanpa limit</span>
                 @else
-                    <span class="text-xs text-muted block">Sisa Limit Kartu</span>
+                    <span class="text-xs text-muted block">Sisa Limit {{ $creditAccount->isLoan() ? 'Pinjaman' : 'Kartu' }}</span>
                     <span class="text-xl font-serif font-bold text-forest mt-1 block">
                         <span class="privacy-balance" data-raw-value="{{ $creditAccount->formatted_available_limit }}">{{ $creditAccount->formatted_available_limit }}</span>
                     </span>

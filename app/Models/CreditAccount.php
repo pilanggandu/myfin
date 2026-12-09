@@ -23,6 +23,7 @@ class CreditAccount extends Model
         'credit_facility_id',
         'name',
         'type',
+        'has_limit',
         'credit_limit',
         'sub_limit',
         'temporary_limit',
@@ -40,6 +41,7 @@ class CreditAccount extends Model
     protected function casts(): array
     {
         return [
+            'has_limit' => 'boolean',
             'credit_limit' => 'float',
             'sub_limit' => 'float',
             'temporary_limit' => 'float',
@@ -65,12 +67,26 @@ class CreditAccount extends Model
 
     public function isSharedFacility(): bool
     {
-        return ! $this->isLoan() && $this->credit_facility_id !== null;
+        return $this->usesCreditLimit() && $this->credit_facility_id !== null;
     }
 
     public function isLoan(): bool
     {
         return $this->type === 'loan';
+    }
+
+    public function usesCreditLimit(): bool
+    {
+        if (! $this->isLoan()) {
+            return true;
+        }
+
+        return (bool) $this->has_limit;
+    }
+
+    public function isNonLimitLoan(): bool
+    {
+        return $this->isLoan() && ! $this->usesCreditLimit();
     }
 
     public function isRevolving(): bool
@@ -80,12 +96,12 @@ class CreditAccount extends Model
 
     public function hasTemporaryLimitConfigured(): bool
     {
-        return ! $this->isLoan() && (float) ($this->temporary_limit ?? 0) > 0;
+        return $this->usesCreditLimit() && (float) ($this->temporary_limit ?? 0) > 0;
     }
 
     public function permanentLimit(): float
     {
-        if ($this->isLoan()) {
+        if (! $this->usesCreditLimit()) {
             return 0.0;
         }
 
@@ -102,7 +118,7 @@ class CreditAccount extends Model
 
     public function effectiveLimit(): float
     {
-        if ($this->isLoan()) {
+        if (! $this->usesCreditLimit()) {
             return 0.0;
         }
 
@@ -252,7 +268,7 @@ class CreditAccount extends Model
 
     public function availableLimit(): float
     {
-        if ($this->isLoan()) {
+        if (! $this->usesCreditLimit()) {
             return 0.0;
         }
 
@@ -312,7 +328,7 @@ class CreditAccount extends Model
 
     public function utilizationRate(): float
     {
-        if ($this->isLoan()) {
+        if (! $this->usesCreditLimit()) {
             return 0.0;
         }
 

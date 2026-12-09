@@ -337,7 +337,7 @@ class AdvancedAnalyticsService
         foreach ($creditAccounts as $ca) {
             $liab = (int) round($ca->currentLiability());
             $creditLiabilities += $liab;
-            if (! $ca->isLoan()) {
+            if ($ca->usesCreditLimit()) {
                 $revolvingLiabilities += $liab;
             }
         }

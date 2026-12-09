@@ -310,7 +310,7 @@
                                             <a href="{{ route('accounts.show', $acc) }}" class="text-xs font-bold text-charcoal hover:text-forest truncate">
                                                 {{ $acc->name }}
                                             </a>
-                                            @if ($acc->isCreditCard() && $availableLimit !== null)
+                                            @if ($acc->usesCreditLimit() && $availableLimit !== null)
                                                 <span class="text-[9.5px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.2 rounded uppercase">
                                                     Sisa Limit
                                                 </span>
@@ -333,7 +333,7 @@
                                 </div>
 
                                 <div class="text-left min-[420px]:text-right pl-10.5 min-[420px]:pl-0 shrink-0">
-                                    @if ($acc->isCreditCard() && $availableLimit !== null)
+                                    @if ($acc->usesCreditLimit() && $availableLimit !== null)
                                         <span class="text-xs font-bold font-mono text-emerald-600 dark:text-emerald-400 block privacy-balance" data-raw-value="{{ 'Rp ' . number_format($availableLimit, 0, ',', '.') }}">
                                             Rp {{ number_format($availableLimit, 0, ',', '.') }}
                                         </span>

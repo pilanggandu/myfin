@@ -91,7 +91,7 @@
                                         @foreach ($accounts as $acc)
                                             <option 
                                                 value="{{ $acc->id }}" 
-                                                data-is-loan="{{ $acc->isLoan() ? '1' : '0' }}"
+                                                data-is-loan="{{ $acc->isNonLimitLoan() ? '1' : '0' }}"
                                                 data-available="{{ $acc->availableLimit() }}"
                                                 data-limit="{{ $acc->effectiveLimit() }}"
                                                 data-liability="{{ $acc->currentLiability() }}"
@@ -101,7 +101,7 @@
                                                 data-due-day="{{ $acc->due_day ?? '' }}"
                                                 {{ (old('credit_account_id', request('credit_account_id')) == $acc->id) ? 'selected' : '' }}
                                             >
-                                                @if ($acc->isLoan())
+                                                @if ($acc->isNonLimitLoan())
                                                     {{ $acc->name }} (Pinjaman • Sisa Hutang: {{ $acc->formatted_liability }})
                                                 @else
                                                     {{ $acc->name }} (Sisa Limit: {{ $acc->formatted_available_limit }})
