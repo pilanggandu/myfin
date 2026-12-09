@@ -580,35 +580,17 @@
                     </div>
                 </div>
 
-                <div id="recurringIndexLateInterestBox" class="hidden p-3 rounded-xl border border-amber-500/30 bg-amber-50/60 dark:bg-amber-950/20 space-y-2.5">
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="text-xs font-bold text-amber-800 dark:text-amber-300">Bunga Keterlambatan</span>
-                        <label class="inline-flex items-center gap-1.5 text-[11px] text-charcoal cursor-pointer">
-                            <input type="checkbox" name="waive_late_interest" id="recurringIndexWaiveLate" value="1" onchange="toggleRecurringIndexWaiveLate(this.checked)" class="rounded border-line text-forest focus:ring-forest">
-                            <span>Bebaskan (Rp 0)</span>
-                        </label>
-                    </div>
-                    <div id="recurringIndexLateNotice" class="text-[11px] text-muted"></div>
-                    <div>
-                        <label for="recurringIndexLateAmount" class="block text-[11px] font-semibold text-charcoal mb-1">
-                            Nominal Bunga Keterlambatan (Rp)
-                        </label>
-                        <input
-                            type="number"
-                            name="late_interest_amount"
-                            id="recurringIndexLateAmount"
-                            min="0"
-                            step="any"
-                            value="0"
-                            oninput="updateRecurringIndexSummary()"
-                            class="field-input w-full text-xs font-mono font-bold"
-                        >
-                    </div>
-                    <div class="pt-1.5 border-t border-amber-500/20 flex items-center justify-between text-xs">
-                        <span class="text-muted font-semibold">Total Dicatat / Keluar Kas:</span>
-                        <span id="recurringIndexTotalOutflow" class="font-mono font-bold text-charcoal">Rp 0</span>
-                    </div>
-                </div>
+                @include('partials._late-interest-payment-box', [
+                    'key' => 'recurringIndex',
+                    'boxId' => 'recurringIndexLateInterestBox',
+                    'noticeId' => 'recurringIndexLateNotice',
+                    'inputId' => 'recurringIndexLateAmount',
+                    'waiveId' => 'recurringIndexWaiveLate',
+                    'totalOutflowId' => 'recurringIndexTotalOutflow',
+                    'title' => 'Denda / Bunga Keterlambatan',
+                    'outflowLabel' => 'Total Dicatat / Keluar Kas:',
+                    'recalculateFn' => 'recalculateRecurringIndexLateInterest',
+                ])
 
                 <div>
                     <label for="modalNotes" class="block text-xs font-bold text-charcoal mb-1">
@@ -646,6 +628,18 @@
     <script>
         let currentRecurringIndexLateConfig = { type: 'none', rate: 0, graceDays: 0 };
 
+        window.ArusLateInterest.registerPanel('recurringIndex', {
+            boxId: 'recurringIndexLateInterestBox',
+            toggleWrapId: 'recurringIndexLateToggleWrap',
+            toggleBtnId: 'recurringIndexLateToggleBtn',
+            closeBtnId: 'recurringIndexLateCloseBtn',
+            noticeId: 'recurringIndexLateNotice',
+            inputId: 'recurringIndexLateAmount',
+            waiveId: 'recurringIndexWaiveLate',
+            totalOutflowId: 'recurringIndexTotalOutflow',
+            getBaseAmount: () => Number(document.getElementById('modalAmount')?.value) || 0,
+        });
+
         function openConfirmModal(id, name, dueDate, amount, isVariable, type, sourceAccountId = null, suggestedAmount = 0, lateType = 'none', lateRate = 0, lateGraceDays = 0) {
             const modal = document.getElementById('confirmOccurrenceModal');
             const form = document.getElementById('confirmOccurrenceForm');
@@ -657,10 +651,7 @@
                 graceDays: parseInt(lateGraceDays, 10) || 0,
             };
 
-            const waiveBox = document.getElementById('recurringIndexWaiveLate');
-            if (waiveBox) waiveBox.checked = false;
-            const lateInput = document.getElementById('recurringIndexLateAmount');
-            if (lateInput) lateInput.disabled = false;
+            window.ArusLateInterest.resetPanel('recurringIndex');
 
             document.getElementById('modalScheduleName').textContent = name;
             document.getElementById('modalDueDate').value = dueDate;
@@ -734,14 +725,9 @@
         }
 
         function recalculateRecurringIndexLateInterest() {
-            const box = document.getElementById('recurringIndexLateInterestBox');
-            const notice = document.getElementById('recurringIndexLateNotice');
-            const lateInput = document.getElementById('recurringIndexLateAmount');
-            const waiveBox = document.getElementById('recurringIndexWaiveLate');
             const dueDate = document.getElementById('modalDueDate')?.value || '';
             const txDate = document.getElementById('modalTxDate')?.value || '';
             const amount = Number(document.getElementById('modalAmount')?.value) || 0;
-            if (!box || !lateInput) return;
 
             const res = window.ArusLateInterest.calculate(
                 amount,
@@ -752,46 +738,19 @@
                 currentRecurringIndexLateConfig.graceDays
             );
 
-            if (res.daysOverdue > 0 && currentRecurringIndexLateConfig.type !== 'none' && currentRecurringIndexLateConfig.rate > 0) {
-                box.classList.remove('hidden');
-                if (notice) {
-                    notice.textContent = res.chargeableDays > 0
-                        ? 'Terlambat ' + res.daysOverdue + ' hari (' + res.chargeableDays + ' hari kena bunga). Estimasi otomatis: ' + window.ArusLateInterest.formatCurrency(res.amount) + '.'
-                        : 'Terlambat ' + res.daysOverdue + ' hari (masih dalam masa tenggang ' + currentRecurringIndexLateConfig.graceDays + ' hari).';
-                }
-                if (!waiveBox || !waiveBox.checked) {
-                    lateInput.value = res.amount;
-                }
-            } else {
-                box.classList.add('hidden');
-                if (!waiveBox || !waiveBox.checked) {
-                    lateInput.value = 0;
-                }
+            let notice = '';
+            if (res.amount > 0) {
+                notice = currentRecurringIndexLateConfig.type === 'fixed_amount'
+                    ? 'Terlambat ' + res.daysOverdue + ' hari (' + res.chargeableDays + ' hari melewati tenggang). Denda tetap otomatis: ' + window.ArusLateInterest.formatCurrency(res.amount) + '.'
+                    : 'Terlambat ' + res.daysOverdue + ' hari (' + res.chargeableDays + ' hari kena bunga). Estimasi otomatis: ' + window.ArusLateInterest.formatCurrency(res.amount) + '.';
+            } else if (res.daysOverdue > 0 && currentRecurringIndexLateConfig.type !== 'none' && currentRecurringIndexLateConfig.rate > 0) {
+                notice = 'Terlambat ' + res.daysOverdue + ' hari (masih dalam masa tenggang ' + currentRecurringIndexLateConfig.graceDays + ' hari).';
             }
-            updateRecurringIndexSummary();
-        }
 
-        function toggleRecurringIndexWaiveLate(checked) {
-            const lateInput = document.getElementById('recurringIndexLateAmount');
-            if (!lateInput) return;
-            if (checked) {
-                lateInput.value = 0;
-                lateInput.disabled = true;
-            } else {
-                lateInput.disabled = false;
-                recalculateRecurringIndexLateInterest();
-            }
-            updateRecurringIndexSummary();
-        }
-
-        function updateRecurringIndexSummary() {
-            const amount = Number(document.getElementById('modalAmount')?.value) || 0;
-            const waive = document.getElementById('recurringIndexWaiveLate')?.checked;
-            const late = waive ? 0 : (Number(document.getElementById('recurringIndexLateAmount')?.value) || 0);
-            const totalEl = document.getElementById('recurringIndexTotalOutflow');
-            if (totalEl) {
-                totalEl.textContent = window.ArusLateInterest.formatCurrency(amount + late);
-            }
+            window.ArusLateInterest.syncPanel('recurringIndex', {
+                autoTotal: res.amount,
+                autoNotice: notice,
+            });
         }
 
         function closeConfirmModal() {

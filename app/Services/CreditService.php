@@ -795,8 +795,10 @@ class CreditService
                 'temporary_limit_expires_at' => 'Kedaluwarsa Limit Sementara',
                 'billing_cycle_day' => 'Tanggal Cetak Tagihan',
                 'due_day' => 'Tanggal Jatuh Tempo',
-                'late_interest_type' => 'Tipe Bunga Keterlambatan',
-                'late_interest_rate' => 'Tarif Bunga Keterlambatan (%)',
+                'late_interest_type' => 'Tipe Bunga/Denda Keterlambatan',
+                'late_interest_rate' => $lateType === 'fixed_amount'
+                    ? 'Nominal Denda Keterlambatan (Rp)'
+                    : 'Tarif Bunga Keterlambatan (%)',
                 'late_grace_days' => 'Masa Tenggang (Hari)',
             ]);
 
@@ -1295,14 +1297,9 @@ class CreditService
             $totalRemainingPrincipal = round((float) $pendingInstallments->sum('principal_amount'), 2);
             $creditAccount = $lockedPlan->creditAccount;
 
-            $autoLateInterest = 0.0;
-            $perInstallmentLate = [];
-            foreach ($pendingInstallments as $inst) {
-                $calc = $creditAccount->calculateLateInterestFor((float) $inst->principal_amount, $inst->due_date, $data['payment_date']);
-                $perInstallmentLate[$inst->id] = $calc['late_interest_amount'];
-                $autoLateInterest += $calc['late_interest_amount'];
-            }
-            $autoLateInterest = round($autoLateInterest, 2);
+            $lateSummary = $creditAccount->calculateLateInterestForInstallments($pendingInstallments, $data['payment_date']);
+            $autoLateInterest = $lateSummary['total'];
+            $perInstallmentLate = $lateSummary['per_installment'];
             $lateInterestAmount = $this->lateInterest->resolveEffectiveAmount($data, $autoLateInterest);
             $totalCashOutflow = round($totalRemainingPrincipal + $lateInterestAmount, 2);
             $feeCategoryId = $lateInterestAmount > 0
@@ -1871,14 +1868,13 @@ class CreditService
                 $diff = round($ledgerCreditAmount - $targetPrincipal, 2);
                 $settledInstallments = $targetInstallments;
 
-                foreach ($targetInstallments as $inst) {
-                    $calc = $creditAccount->calculateLateInterestFor((float) $inst->principal_amount, $inst->due_date, $data['payment_date']);
-                    $perInstallmentLate[$inst->id] = $calc['late_interest_amount'];
-                    $autoLateInterest += $calc['late_interest_amount'];
-                }
+                $lateSummary = $creditAccount->calculateLateInterestForInstallments($targetInstallments, $data['payment_date']);
+                $perInstallmentLate = $lateSummary['per_installment'];
+                $autoLateInterest = $lateSummary['total'];
             } elseif ($pendingInstallments->isNotEmpty()) {
                 $remainingToAllocate = $paymentAmount;
                 $allocatedPrincipal = 0.0;
+                $allocatedBases = [];
                 foreach ($pendingInstallments as $inst) {
                     if ($remainingToAllocate <= 0) {
                         break;
@@ -1891,16 +1887,21 @@ class CreditService
 
                     if ($remainingToAllocate + 0.001 >= $instContractual) {
                         $settledInstallments->push($inst);
+                        $allocatedBases[(int) $inst->id] = $instPrincipal;
                         $allocatedPrincipal = round($allocatedPrincipal + $instPrincipal, 2);
                         $appliedInterest = round($appliedInterest + $instInterest, 2);
                         $appliedFee = round($appliedFee + $instFee, 2);
                         $remainingToAllocate = max(0.0, round($remainingToAllocate - $instContractual, 2));
-
-                        $calc = $creditAccount->calculateLateInterestFor($instPrincipal, $inst->due_date, $data['payment_date']);
-                        $perInstallmentLate[$inst->id] = $calc['late_interest_amount'];
-                        $autoLateInterest += $calc['late_interest_amount'];
                     }
                 }
+
+                $lateSummary = $creditAccount->calculateLateInterestForInstallments(
+                    $settledInstallments,
+                    $data['payment_date'],
+                    fn (Installment $inst): float => $allocatedBases[(int) $inst->id] ?? 0.0
+                );
+                $perInstallmentLate = $lateSummary['per_installment'];
+                $autoLateInterest = $lateSummary['total'];
 
                 $appliedCharges = round($appliedInterest + $appliedFee, 2);
                 $ledgerCreditAmount = round($allocatedPrincipal + $remainingToAllocate, 2);

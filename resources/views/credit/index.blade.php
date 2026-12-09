@@ -1574,35 +1574,17 @@
                     >
                 </div>
 
-                <div id="payBillLateInterestBox" class="hidden p-3 rounded-xl border border-amber-500/30 bg-amber-50/60 dark:bg-amber-950/20 space-y-2.5">
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="text-xs font-bold text-amber-800 dark:text-amber-300">Bunga Keterlambatan</span>
-                        <label class="inline-flex items-center gap-1.5 text-[11px] text-charcoal cursor-pointer">
-                            <input type="checkbox" name="waive_late_interest" id="pay_bill_waive_late" value="1" onchange="togglePayBillWaiveLate(this.checked)" class="rounded border-line text-forest focus:ring-forest">
-                            <span>Bebaskan (Rp 0)</span>
-                        </label>
-                    </div>
-                    <div id="payBillLateNotice" class="text-[11px] text-muted"></div>
-                    <div>
-                        <label for="pay_bill_late_interest_amount" class="block text-[11px] font-semibold text-charcoal mb-1">
-                            Nominal Bunga Keterlambatan (Rp)
-                        </label>
-                        <input
-                            type="number"
-                            name="late_interest_amount"
-                            id="pay_bill_late_interest_amount"
-                            min="0"
-                            step="any"
-                            value="0"
-                            oninput="updatePayBillSummary()"
-                            class="w-full px-3 py-2 text-xs border border-line rounded-lg bg-panel text-charcoal font-mono font-bold focus:outline-none focus:ring-1 focus:ring-forest"
-                        >
-                    </div>
-                    <div class="pt-1.5 border-t border-amber-500/20 flex items-center justify-between text-xs">
-                        <span class="text-muted font-semibold">Total Keluar dari Rekening:</span>
-                        <span id="payBillTotalOutflowText" class="font-mono font-bold text-charcoal">Rp 0</span>
-                    </div>
-                </div>
+                @include('partials._late-interest-payment-box', [
+                    'key' => 'payBill',
+                    'boxId' => 'payBillLateInterestBox',
+                    'noticeId' => 'payBillLateNotice',
+                    'inputId' => 'pay_bill_late_interest_amount',
+                    'waiveId' => 'pay_bill_waive_late',
+                    'totalOutflowId' => 'payBillTotalOutflowText',
+                    'title' => 'Denda / Bunga Keterlambatan',
+                    'outflowLabel' => 'Total Keluar dari Rekening:',
+                    'recalculateFn' => 'recalculatePayBillLateInterest',
+                ])
 
                 <div>
                     <label for="pay_bill_notes" class="block text-xs font-semibold text-charcoal mb-1">Catatan (Opsional)</label>
@@ -1643,6 +1625,18 @@
         let currentModalLateConfig = { type: 'none', rate: 0, graceDays: 0, installments: [] };
         let currentModalPayMode = 'statement';
 
+        window.ArusLateInterest.registerPanel('payBill', {
+            boxId: 'payBillLateInterestBox',
+            toggleWrapId: 'payBillLateToggleWrap',
+            toggleBtnId: 'payBillLateToggleBtn',
+            closeBtnId: 'payBillLateCloseBtn',
+            noticeId: 'payBillLateNotice',
+            inputId: 'pay_bill_late_interest_amount',
+            waiveId: 'pay_bill_waive_late',
+            totalOutflowId: 'payBillTotalOutflowText',
+            getBaseAmount: () => Number(document.getElementById('pay_bill_amount')?.value) || 0,
+        });
+
         function openPayBillModal(id, name, statementAmount, formattedStatementAmount, totalLiability, formattedTotalLiability, pendingIds = [], lateType = 'none', lateRate = 0, lateGraceDays = 0, pendingInstallments = []) {
             document.getElementById('payBillModalTitle').textContent = 'Bayar Tagihan ' + name;
             document.getElementById('payBillForm').action = "/credit/accounts/" + id + "/pay-bill";
@@ -1657,13 +1651,7 @@
                 installments: Array.isArray(pendingInstallments) ? pendingInstallments : [],
             };
 
-            const waiveBox = document.getElementById('pay_bill_waive_late');
-            if (waiveBox) waiveBox.checked = false;
-            const lateInput = document.getElementById('pay_bill_late_interest_amount');
-            if (lateInput) {
-                lateInput.disabled = false;
-                lateInput.value = 0;
-            }
+            window.ArusLateInterest.resetPanel('payBill');
 
             document.getElementById('quickStatementAmountText').textContent = formattedStatementAmount || 'Rp 0';
             document.getElementById('quickTotalAmountText').textContent = formattedTotalLiability || 'Rp 0';
@@ -1709,95 +1697,48 @@
         }
 
         function recalculatePayBillLateInterest() {
-            const box = document.getElementById('payBillLateInterestBox');
-            const notice = document.getElementById('payBillLateNotice');
-            const lateInput = document.getElementById('pay_bill_late_interest_amount');
-            const waiveBox = document.getElementById('pay_bill_waive_late');
             const payDate = document.getElementById('pay_bill_payment_date')?.value || '';
             const amount = Number(document.getElementById('pay_bill_amount')?.value) || 0;
 
-            if (!box || !lateInput) return;
+            const items = currentModalPayMode === 'statement' && currentModalPendingIds.length > 0
+                ? currentModalLateConfig.installments.filter(i => currentModalPendingIds.includes(i.id))
+                : currentModalLateConfig.installments;
 
-            let autoTotal = 0;
-            let overdueCount = 0;
-            if (currentModalLateConfig.type !== 'none' && currentModalLateConfig.rate > 0 && payDate) {
-                const items = currentModalPayMode === 'statement' && currentModalPendingIds.length > 0
-                    ? currentModalLateConfig.installments.filter(i => currentModalPendingIds.includes(i.id))
-                    : currentModalLateConfig.installments;
-
-                let remaining = amount;
-                for (const inst of items) {
+            let remaining = amount;
+            const calc = window.ArusLateInterest.calculateForItems(
+                items,
+                payDate,
+                currentModalLateConfig.type,
+                currentModalLateConfig.rate,
+                currentModalLateConfig.graceDays,
+                (inst) => {
                     const instPrincipal = Number(inst.principal_amount) || 0;
+                    if (currentModalPayMode === 'statement') {
+                        return instPrincipal;
+                    }
                     const instContractual = Number(inst.contractual_total || instPrincipal);
-                    const base = currentModalPayMode === 'statement'
-                        ? instPrincipal
-                        : (remaining + 0.001 >= instContractual ? instPrincipal : 0);
-                    if (base <= 0) break;
-                    const res = window.ArusLateInterest.calculate(
-                        base,
-                        inst.due_date,
-                        payDate,
-                        currentModalLateConfig.type,
-                        currentModalLateConfig.rate,
-                        currentModalLateConfig.graceDays
-                    );
-                    if (res.amount > 0) {
-                        autoTotal += res.amount;
-                        overdueCount++;
-                    }
-                    if (currentModalPayMode !== 'statement') {
+                    if (remaining + 0.001 >= instContractual) {
                         remaining -= instContractual;
+                        return instPrincipal;
                     }
+                    remaining = 0;
+                    return 0;
                 }
+            );
+
+            let notice = '';
+            if (calc.total > 0) {
+                notice = currentModalLateConfig.type === 'fixed_amount'
+                    ? calc.overdueCount + ' item tagihan melewati jatuh tempo. Denda tetap otomatis: ' + window.ArusLateInterest.formatCurrency(calc.total) + '.'
+                    : calc.overdueCount + ' item tagihan melewati jatuh tempo pada tanggal bayar ini. Estimasi bunga otomatis: ' + window.ArusLateInterest.formatCurrency(calc.total) + '.';
+            } else if (calc.anyInGrace && currentModalLateConfig.type !== 'none') {
+                notice = 'Terlambat ' + calc.maxDaysOverdue + ' hari (masih dalam masa tenggang ' + currentModalLateConfig.graceDays + ' hari).';
             }
 
-            autoTotal = Math.round(autoTotal * 100) / 100;
-
-            if (autoTotal > 0 || currentModalLateConfig.type !== 'none') {
-                const hasOverdue = autoTotal > 0;
-                if (hasOverdue) {
-                    box.classList.remove('hidden');
-                    if (notice) {
-                        notice.textContent = overdueCount + ' item tagihan melewati jatuh tempo pada tanggal bayar ini. Estimasi bunga otomatis: ' + window.ArusLateInterest.formatCurrency(autoTotal) + '.';
-                    }
-                    if (!waiveBox || !waiveBox.checked) {
-                        lateInput.value = autoTotal;
-                    }
-                } else {
-                    box.classList.add('hidden');
-                    if (!waiveBox || !waiveBox.checked) {
-                        lateInput.value = 0;
-                    }
-                }
-            } else {
-                box.classList.add('hidden');
-                lateInput.value = 0;
-            }
-
-            updatePayBillSummary();
-        }
-
-        function togglePayBillWaiveLate(checked) {
-            const lateInput = document.getElementById('pay_bill_late_interest_amount');
-            if (!lateInput) return;
-            if (checked) {
-                lateInput.value = 0;
-                lateInput.disabled = true;
-            } else {
-                lateInput.disabled = false;
-                recalculatePayBillLateInterest();
-            }
-            updatePayBillSummary();
-        }
-
-        function updatePayBillSummary() {
-            const amount = Number(document.getElementById('pay_bill_amount')?.value) || 0;
-            const waive = document.getElementById('pay_bill_waive_late')?.checked;
-            const late = waive ? 0 : (Number(document.getElementById('pay_bill_late_interest_amount')?.value) || 0);
-            const totalEl = document.getElementById('payBillTotalOutflowText');
-            if (totalEl) {
-                totalEl.textContent = window.ArusLateInterest.formatCurrency(amount + late);
-            }
+            window.ArusLateInterest.syncPanel('payBill', {
+                autoTotal: calc.total,
+                autoNotice: notice,
+            });
         }
 
         function closePayBillModal() {

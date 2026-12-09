@@ -8,13 +8,14 @@ use Carbon\Carbon;
 
 class LateInterestService
 {
-    public const VALID_TYPES = ['none', 'daily', 'monthly', 'fixed_once'];
+    public const VALID_TYPES = ['none', 'daily', 'monthly', 'fixed_once', 'fixed_amount'];
 
     public const TYPE_LABELS = [
         'none' => 'Tanpa Bunga Keterlambatan',
         'daily' => '% per Hari Keterlambatan',
         'monthly' => '% per Bulan Keterlambatan',
         'fixed_once' => '% Flat Sekali Telat',
+        'fixed_amount' => 'Rp Tetap Sekali Telat',
     ];
 
     /**
@@ -75,6 +76,8 @@ class LateInterestService
             $amount = round($baseAmount * ($normalizedRate / 100) * $monthsCharged, 2);
         } elseif ($normalizedType === 'fixed_once') {
             $amount = round($baseAmount * ($normalizedRate / 100), 2);
+        } elseif ($normalizedType === 'fixed_amount') {
+            $amount = round($normalizedRate, 2);
         }
 
         return [
@@ -85,6 +88,60 @@ class LateInterestService
             'type' => $normalizedType,
             'rate' => $normalizedRate,
             'grace_days' => $normalizedGrace,
+        ];
+    }
+
+    /**
+     * Hitung total estimasi bunga/denda keterlambatan untuk kumpulan cicilan/tagihan sekaligus.
+     * Skema nominal tetap rupiah (fixed_amount) hanya dikenakan satu kali per pembayaran jika
+     * minimal terdapat satu item yang melewati jatuh tempo dan masa tenggang.
+     *
+     * @param  iterable<int, mixed>  $installments
+     * @param  callable(mixed): float|null  $baseAmountResolver
+     * @return array{total: float, per_installment: array<int, float>, overdue_count: int}
+     */
+    public function calculateForInstallments(
+        iterable $installments,
+        Carbon|string $paymentDate,
+        ?string $type,
+        float $rate,
+        int $graceDays = 0,
+        ?callable $baseAmountResolver = null
+    ): array {
+        $perInstallment = [];
+        $total = 0.0;
+        $overdueCount = 0;
+
+        foreach ($installments as $inst) {
+            $baseAmount = $baseAmountResolver
+                ? (float) $baseAmountResolver($inst)
+                : (float) $inst->principal_amount;
+
+            $calc = $this->calculate($baseAmount, $inst->due_date, $paymentDate, $type, $rate, $graceDays);
+            $instId = (int) $inst->id;
+
+            if ($calc['late_interest_amount'] > 0) {
+                $overdueCount++;
+                if ($type === 'fixed_amount') {
+                    if ($total <= 0.0) {
+                        $perInstallment[$instId] = $calc['late_interest_amount'];
+                        $total = $calc['late_interest_amount'];
+                    } else {
+                        $perInstallment[$instId] = 0.0;
+                    }
+                } else {
+                    $perInstallment[$instId] = $calc['late_interest_amount'];
+                    $total += $calc['late_interest_amount'];
+                }
+            } else {
+                $perInstallment[$instId] = 0.0;
+            }
+        }
+
+        return [
+            'total' => round($total, 2),
+            'per_installment' => $perInstallment,
+            'overdue_count' => $overdueCount,
         ];
     }
 
@@ -117,12 +174,21 @@ class LateInterestService
     }
 
     /**
-     * Deskripsi singkat aturan bunga keterlambatan untuk ditampilkan di antarmuka.
+     * Deskripsi singkat aturan bunga/denda keterlambatan untuk ditampilkan di antarmuka.
      */
     public function describeRule(?string $type, float $rate, int $graceDays = 0): ?string
     {
-        if (! in_array($type, ['daily', 'monthly', 'fixed_once'], true) || $rate <= 0) {
+        if (! in_array($type, ['daily', 'monthly', 'fixed_once', 'fixed_amount'], true) || $rate <= 0) {
             return null;
+        }
+
+        $graceLabel = $graceDays > 0 ? " (tenggang {$graceDays} hr)" : '';
+
+        if ($type === 'fixed_amount') {
+            $decimals = fmod($rate, 1.0) == 0.0 ? 0 : 2;
+            $amountLabel = 'Rp '.number_format($rate, $decimals, ',', '.');
+
+            return "Denda telat {$amountLabel} sekali telat{$graceLabel}";
         }
 
         $rateLabel = $this->formatRate($rate);
@@ -131,8 +197,6 @@ class LateInterestService
             'monthly' => 'per bulan',
             'fixed_once' => 'flat sekali telat',
         };
-
-        $graceLabel = $graceDays > 0 ? " (tenggang {$graceDays} hr)" : '';
 
         return "Bunga telat {$rateLabel} {$unitLabel}{$graceLabel}";
     }

@@ -299,7 +299,8 @@ class RecurringSchedule extends Model
 
     public function hasLateInterest(): bool
     {
-        return in_array($this->late_interest_type, ['daily', 'monthly', 'fixed_once'], true)
+        return in_array($this->late_interest_type, LateInterestService::VALID_TYPES, true)
+            && $this->late_interest_type !== 'none'
             && (float) $this->late_interest_rate > 0;
     }
 

@@ -471,7 +471,10 @@ class CreditAccount extends Model
 
         $pendingCount = $installments->where('status', 'pending')->count();
         $isFullyPaid = $installments->isNotEmpty() && $pendingCount === 0;
-        $estimatedLateInterest = round((float) $installments->where('status', 'pending')->sum(fn (Installment $inst): float => $inst->estimatedLateInterest()), 2);
+        $estimatedLateInterest = $this->calculateLateInterestForInstallments(
+            $installments->where('status', 'pending'),
+            $spaceNow->toDateString()
+        )['total'];
         $totalPendingWithLate = round($totalPending + $estimatedLateInterest, 2);
 
         return [
@@ -554,7 +557,8 @@ class CreditAccount extends Model
 
     public function hasLateInterest(): bool
     {
-        return in_array($this->late_interest_type, ['daily', 'monthly', 'fixed_once'], true)
+        return in_array($this->late_interest_type, LateInterestService::VALID_TYPES, true)
+            && $this->late_interest_type !== 'none'
             && (float) $this->late_interest_rate > 0;
     }
 
@@ -564,6 +568,26 @@ class CreditAccount extends Model
             $this->late_interest_type,
             (float) ($this->late_interest_rate ?? 0),
             (int) ($this->late_grace_days ?? 0)
+        );
+    }
+
+    /**
+     * @param  iterable<int, Installment>  $installments
+     * @param  callable(Installment): float|null  $baseAmountResolver
+     * @return array{total: float, per_installment: array<int, float>, overdue_count: int}
+     */
+    public function calculateLateInterestForInstallments(
+        iterable $installments,
+        Carbon|string $paymentDate,
+        ?callable $baseAmountResolver = null
+    ): array {
+        return app(LateInterestService::class)->calculateForInstallments(
+            $installments,
+            $paymentDate,
+            $this->late_interest_type,
+            (float) ($this->late_interest_rate ?? 0),
+            (int) ($this->late_grace_days ?? 0),
+            $baseAmountResolver
         );
     }
 

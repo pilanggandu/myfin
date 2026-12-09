@@ -38,7 +38,10 @@ class StoreCreditAccountRequest extends FormRequest
         }
 
         if ($this->has('late_interest_rate')) {
-            $merged['late_interest_rate'] = $this->normalizeRateInput($this->input('late_interest_rate'), 5);
+            $merged['late_interest_rate'] = $this->normalizeLateInterestRateInput(
+                $this->input('late_interest_rate'),
+                $this->input('late_interest_type')
+            );
         }
 
         if ($merged !== []) {
@@ -67,15 +70,14 @@ class StoreCreditAccountRequest extends FormRequest
             'temporary_limit_notes' => ['nullable', 'string', 'max:500'],
             'billing_cycle_day' => ['nullable', 'integer', 'between:1,31'],
             'due_day' => ['nullable', 'integer', 'between:1,31'],
-            'late_interest_type' => ['nullable', 'string', 'in:none,daily,monthly,fixed_once'],
-            'late_interest_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
-            'late_grace_days' => ['nullable', 'integer', 'min:0', 'max:365'],
+            ...$this->lateInterestValidationRules($this->input('late_interest_type')),
         ];
     }
 
     public function messages(): array
     {
         return [
+            ...$this->lateInterestValidationMessages($this->input('late_interest_type')),
             'name.required' => 'Nama kartu atau paylater wajib diisi.',
             'type.required' => 'Tipe kredit wajib dipilih.',
             'type.in' => 'Tipe kredit harus berupa Kartu Kredit, PayLater, atau Pinjaman.',

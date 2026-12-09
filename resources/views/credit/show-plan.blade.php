@@ -697,35 +697,17 @@
                     >
                 </div>
 
-                <div id="installmentLateInterestBox" class="hidden p-3 rounded-xl border border-amber-500/30 bg-amber-50/60 dark:bg-amber-950/20 space-y-2.5">
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="text-xs font-bold text-amber-800 dark:text-amber-300">Bunga Keterlambatan</span>
-                        <label class="inline-flex items-center gap-1.5 text-[11px] text-charcoal cursor-pointer">
-                            <input type="checkbox" name="waive_late_interest" id="payment_waive_late" value="1" onchange="toggleInstallmentWaiveLate(this.checked)" class="rounded border-line text-forest focus:ring-forest">
-                            <span>Bebaskan (Rp 0)</span>
-                        </label>
-                    </div>
-                    <div id="installmentLateNotice" class="text-[11px] text-muted"></div>
-                    <div>
-                        <label for="payment_late_interest_amount" class="block text-[11px] font-semibold text-charcoal mb-1">
-                            Nominal Bunga Keterlambatan (Rp)
-                        </label>
-                        <input
-                            type="number"
-                            name="late_interest_amount"
-                            id="payment_late_interest_amount"
-                            min="0"
-                            step="any"
-                            value="0"
-                            oninput="updateInstallmentPaymentSummary()"
-                            class="w-full px-3 py-2 text-xs border border-line rounded-lg bg-panel text-charcoal font-mono font-bold focus:outline-none focus:ring-1 focus:ring-forest"
-                        >
-                    </div>
-                    <div class="pt-1.5 border-t border-amber-500/20 flex items-center justify-between text-xs">
-                        <span class="text-muted font-semibold">Total Keluar dari Rekening:</span>
-                        <span id="installmentTotalOutflowText" class="font-mono font-bold text-charcoal">Rp 0</span>
-                    </div>
-                </div>
+                @include('partials._late-interest-payment-box', [
+                    'key' => 'installment',
+                    'boxId' => 'installmentLateInterestBox',
+                    'noticeId' => 'installmentLateNotice',
+                    'inputId' => 'payment_late_interest_amount',
+                    'waiveId' => 'payment_waive_late',
+                    'totalOutflowId' => 'installmentTotalOutflowText',
+                    'title' => 'Denda / Bunga Keterlambatan',
+                    'outflowLabel' => 'Total Keluar dari Rekening:',
+                    'recalculateFn' => 'recalculateInstallmentLateInterest',
+                ])
 
                 <div>
                     <label for="payment_notes" class="block text-xs font-semibold text-charcoal mb-1">Catatan Pembayaran (Opsional)</label>
@@ -866,35 +848,17 @@
                     >
                 </div>
 
-                <div id="payoffLateInterestBox" class="hidden p-3 rounded-xl border border-amber-500/30 bg-amber-50/60 dark:bg-amber-950/20 space-y-2.5">
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="text-xs font-bold text-amber-800 dark:text-amber-300">Bunga Keterlambatan</span>
-                        <label class="inline-flex items-center gap-1.5 text-[11px] text-charcoal cursor-pointer">
-                            <input type="checkbox" name="waive_late_interest" id="payoff_waive_late" value="1" onchange="togglePayoffWaiveLate(this.checked)" class="rounded border-line text-forest focus:ring-forest">
-                            <span>Bebaskan (Rp 0)</span>
-                        </label>
-                    </div>
-                    <div id="payoffLateNotice" class="text-[11px] text-muted"></div>
-                    <div>
-                        <label for="payoff_late_interest_amount" class="block text-[11px] font-semibold text-charcoal mb-1">
-                            Nominal Bunga Keterlambatan (Rp)
-                        </label>
-                        <input
-                            type="number"
-                            name="late_interest_amount"
-                            id="payoff_late_interest_amount"
-                            min="0"
-                            step="any"
-                            value="0"
-                            oninput="updatePayoffSummary()"
-                            class="w-full px-3 py-2 text-xs border border-line rounded-lg bg-panel text-charcoal font-mono font-bold focus:outline-none focus:ring-1 focus:ring-forest"
-                        >
-                    </div>
-                    <div class="pt-1.5 border-t border-amber-500/20 flex items-center justify-between text-xs">
-                        <span class="text-muted font-semibold">Total Pelunasan Keluar Kas:</span>
-                        <span id="payoffTotalOutflowText" class="font-mono font-bold text-charcoal">Rp 0</span>
-                    </div>
-                </div>
+                @include('partials._late-interest-payment-box', [
+                    'key' => 'payoff',
+                    'boxId' => 'payoffLateInterestBox',
+                    'noticeId' => 'payoffLateNotice',
+                    'inputId' => 'payoff_late_interest_amount',
+                    'waiveId' => 'payoff_waive_late',
+                    'totalOutflowId' => 'payoffTotalOutflowText',
+                    'title' => 'Denda / Bunga Keterlambatan',
+                    'outflowLabel' => 'Total Pelunasan Keluar Kas:',
+                    'recalculateFn' => 'recalculatePayoffLateInterest',
+                ])
 
                 <div>
                     <label for="payoff_notes" class="block text-xs font-semibold text-charcoal mb-1">Catatan (Opsional)</label>
@@ -1394,11 +1358,36 @@
             }
         }
 
+        window.ArusLateInterest.registerPanel('installment', {
+            boxId: 'installmentLateInterestBox',
+            toggleWrapId: 'installmentLateToggleWrap',
+            toggleBtnId: 'installmentLateToggleBtn',
+            closeBtnId: 'installmentLateCloseBtn',
+            noticeId: 'installmentLateNotice',
+            inputId: 'payment_late_interest_amount',
+            waiveId: 'payment_waive_late',
+            totalOutflowId: 'installmentTotalOutflowText',
+            getBaseAmount: () => {
+                const amount = Number(document.getElementById('payment_amount')?.value) || 0;
+                const charges = (Number(currentPayingInstallment?.interest_amount) || 0) + (Number(currentPayingInstallment?.fee_amount) || 0);
+                return amount + charges;
+            },
+        });
+
+        window.ArusLateInterest.registerPanel('payoff', {
+            boxId: 'payoffLateInterestBox',
+            toggleWrapId: 'payoffLateToggleWrap',
+            toggleBtnId: 'payoffLateToggleBtn',
+            closeBtnId: 'payoffLateCloseBtn',
+            noticeId: 'payoffLateNotice',
+            inputId: 'payoff_late_interest_amount',
+            waiveId: 'payoff_waive_late',
+            totalOutflowId: 'payoffTotalOutflowText',
+            getBaseAmount: () => planLateConfig.remainingPrincipal,
+        });
+
         function openPayoffModal() {
-            const waiveBox = document.getElementById('payoff_waive_late');
-            if (waiveBox) waiveBox.checked = false;
-            const lateInput = document.getElementById('payoff_late_interest_amount');
-            if (lateInput) lateInput.disabled = false;
+            window.ArusLateInterest.resetPanel('payoff');
             recalculatePayoffLateInterest();
             document.getElementById('payoffModal').classList.remove('hidden');
             setTimeout(() => document.getElementById('payoff_source_account_id').focus(), 50);
@@ -1409,80 +1398,35 @@
         }
 
         function recalculatePayoffLateInterest() {
-            const box = document.getElementById('payoffLateInterestBox');
-            const notice = document.getElementById('payoffLateNotice');
-            const lateInput = document.getElementById('payoff_late_interest_amount');
-            const waiveBox = document.getElementById('payoff_waive_late');
             const payDate = document.getElementById('payoff_payment_date')?.value || '';
-            if (!box || !lateInput) return;
+            const calc = window.ArusLateInterest.calculateForItems(
+                planLateConfig.pendingInstallments,
+                payDate,
+                planLateConfig.type,
+                planLateConfig.rate,
+                planLateConfig.graceDays
+            );
 
-            let autoTotal = 0;
-            let overdueCount = 0;
-            if (planLateConfig.type !== 'none' && planLateConfig.rate > 0 && payDate) {
-                for (const inst of planLateConfig.pendingInstallments) {
-                    const res = window.ArusLateInterest.calculate(
-                        inst.principal_amount,
-                        inst.due_date,
-                        payDate,
-                        planLateConfig.type,
-                        planLateConfig.rate,
-                        planLateConfig.graceDays
-                    );
-                    if (res.amount > 0) {
-                        autoTotal += res.amount;
-                        overdueCount++;
-                    }
-                }
+            let notice = '';
+            if (calc.total > 0) {
+                notice = planLateConfig.type === 'fixed_amount'
+                    ? calc.overdueCount + ' cicilan melewati jatuh tempo. Denda tetap otomatis: ' + window.ArusLateInterest.formatCurrency(calc.total) + '.'
+                    : calc.overdueCount + ' cicilan melewati jatuh tempo. Estimasi bunga keterlambatan: ' + window.ArusLateInterest.formatCurrency(calc.total) + '.';
+            } else if (calc.anyInGrace && planLateConfig.type !== 'none') {
+                notice = 'Terlambat ' + calc.maxDaysOverdue + ' hari (masih dalam masa tenggang ' + planLateConfig.graceDays + ' hari).';
             }
-            autoTotal = Math.round(autoTotal * 100) / 100;
 
-            if (autoTotal > 0) {
-                box.classList.remove('hidden');
-                if (notice) {
-                    notice.textContent = overdueCount + ' cicilan melewati jatuh tempo. Estimasi bunga keterlambatan: ' + window.ArusLateInterest.formatCurrency(autoTotal) + '.';
-                }
-                if (!waiveBox || !waiveBox.checked) {
-                    lateInput.value = autoTotal;
-                }
-            } else {
-                box.classList.add('hidden');
-                if (!waiveBox || !waiveBox.checked) {
-                    lateInput.value = 0;
-                }
-            }
-            updatePayoffSummary();
-        }
-
-        function togglePayoffWaiveLate(checked) {
-            const lateInput = document.getElementById('payoff_late_interest_amount');
-            if (!lateInput) return;
-            if (checked) {
-                lateInput.value = 0;
-                lateInput.disabled = true;
-            } else {
-                lateInput.disabled = false;
-                recalculatePayoffLateInterest();
-            }
-            updatePayoffSummary();
-        }
-
-        function updatePayoffSummary() {
-            const waive = document.getElementById('payoff_waive_late')?.checked;
-            const late = waive ? 0 : (Number(document.getElementById('payoff_late_interest_amount')?.value) || 0);
-            const totalEl = document.getElementById('payoffTotalOutflowText');
-            if (totalEl) {
-                totalEl.textContent = window.ArusLateInterest.formatCurrency(planLateConfig.remainingPrincipal + late);
-            }
+            window.ArusLateInterest.syncPanel('payoff', {
+                autoTotal: calc.total,
+                autoNotice: notice,
+            });
         }
 
         function openPaymentModal(installment) {
             currentPayingInstallment = installment;
             document.getElementById('paymentModalTitle').textContent = 'Bayar Cicilan #' + installment.installment_number;
             document.getElementById('payment_without_cash').checked = false;
-            const waiveBox = document.getElementById('payment_waive_late');
-            if (waiveBox) waiveBox.checked = false;
-            const lateInput = document.getElementById('payment_late_interest_amount');
-            if (lateInput) lateInput.disabled = false;
+            window.ArusLateInterest.resetPanel('installment');
 
             const chargesBox = document.getElementById('installmentChargesNotice');
             const chargesText = document.getElementById('installmentChargesText');
@@ -1507,16 +1451,12 @@
         }
 
         function recalculateInstallmentLateInterest() {
-            const box = document.getElementById('installmentLateInterestBox');
-            const notice = document.getElementById('installmentLateNotice');
-            const lateInput = document.getElementById('payment_late_interest_amount');
-            const waiveBox = document.getElementById('payment_waive_late');
             const payDate = document.getElementById('payment_date')?.value || '';
             const amount = Number(document.getElementById('payment_amount')?.value) || 0;
-            const withoutCash = document.getElementById('payment_without_cash')?.checked;
+            const withoutCash = Boolean(document.getElementById('payment_without_cash')?.checked);
 
-            if (!box || !lateInput || !currentPayingInstallment || withoutCash) {
-                if (box) box.classList.add('hidden');
+            if (!currentPayingInstallment || withoutCash) {
+                window.ArusLateInterest.syncPanel('installment', { suppressed: true });
                 return;
             }
 
@@ -1530,53 +1470,24 @@
                 planLateConfig.graceDays
             );
 
-            if (res.daysOverdue > 0 && planLateConfig.type !== 'none' && planLateConfig.rate > 0) {
-                box.classList.remove('hidden');
-                if (notice) {
-                    notice.textContent = res.chargeableDays > 0
-                        ? 'Terlambat ' + res.daysOverdue + ' hari (' + res.chargeableDays + ' hari kena bunga). Estimasi otomatis: ' + window.ArusLateInterest.formatCurrency(res.amount) + '.'
-                        : 'Terlambat ' + res.daysOverdue + ' hari (masih dalam masa tenggang ' + planLateConfig.graceDays + ' hari).';
-                }
-                if (!waiveBox || !waiveBox.checked) {
-                    lateInput.value = res.amount;
-                }
-            } else {
-                box.classList.add('hidden');
-                if (!waiveBox || !waiveBox.checked) {
-                    lateInput.value = 0;
-                }
+            let notice = '';
+            if (res.amount > 0) {
+                notice = planLateConfig.type === 'fixed_amount'
+                    ? 'Terlambat ' + res.daysOverdue + ' hari (' + res.chargeableDays + ' hari melewati tenggang). Denda tetap otomatis: ' + window.ArusLateInterest.formatCurrency(res.amount) + '.'
+                    : 'Terlambat ' + res.daysOverdue + ' hari (' + res.chargeableDays + ' hari kena bunga). Estimasi otomatis: ' + window.ArusLateInterest.formatCurrency(res.amount) + '.';
+            } else if (res.daysOverdue > 0 && planLateConfig.type !== 'none' && planLateConfig.rate > 0) {
+                notice = 'Terlambat ' + res.daysOverdue + ' hari (masih dalam masa tenggang ' + planLateConfig.graceDays + ' hari).';
             }
-            updateInstallmentPaymentSummary();
-        }
 
-        function toggleInstallmentWaiveLate(checked) {
-            const lateInput = document.getElementById('payment_late_interest_amount');
-            if (!lateInput) return;
-            if (checked) {
-                lateInput.value = 0;
-                lateInput.disabled = true;
-            } else {
-                lateInput.disabled = false;
-                recalculateInstallmentLateInterest();
-            }
-            updateInstallmentPaymentSummary();
-        }
-
-        function updateInstallmentPaymentSummary() {
-            const amount = Number(document.getElementById('payment_amount')?.value) || 0;
-            const charges = (Number(currentPayingInstallment?.interest_amount) || 0) + (Number(currentPayingInstallment?.fee_amount) || 0);
-            const waive = document.getElementById('payment_waive_late')?.checked;
-            const late = waive ? 0 : (Number(document.getElementById('payment_late_interest_amount')?.value) || 0);
-            const totalEl = document.getElementById('installmentTotalOutflowText');
-            if (totalEl) {
-                totalEl.textContent = window.ArusLateInterest.formatCurrency(amount + charges + late);
-            }
+            window.ArusLateInterest.syncPanel('installment', {
+                autoTotal: res.amount,
+                autoNotice: notice,
+            });
         }
 
         function toggleWithoutCashMode(isChecked) {
             const srcWrap = document.getElementById('sourceAccountWrapper');
             const amtWrap = document.getElementById('paymentAmountWrapper');
-            const lateBox = document.getElementById('installmentLateInterestBox');
             const srcInput = document.getElementById('source_account_id');
             const amtInput = document.getElementById('payment_amount');
             const btnText = document.getElementById('btnSubmitPaymentText');
@@ -1586,7 +1497,7 @@
                 srcInput.required = false;
                 amtWrap.classList.add('hidden');
                 amtInput.required = false;
-                if (lateBox) lateBox.classList.add('hidden');
+                window.ArusLateInterest.syncPanel('installment', { suppressed: true });
                 btnText.textContent = 'Konfirmasi Lunas Tanpa Kas';
                 if (currentPayingInstallment) {
                     document.getElementById('paymentForm').action = "/credit/installments/" + currentPayingInstallment.id + "/mark-paid";

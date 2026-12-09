@@ -6,6 +6,7 @@ use App\Models\Account;
 use App\Models\Category;
 use App\Models\CreditAccount;
 use App\Models\FinancialTransaction;
+use App\Models\RecurringSchedule;
 use App\Models\Space;
 use App\Models\User;
 use App\Services\CreditService;
@@ -461,6 +462,228 @@ class LateInterestTest extends TestCase
         $this->actingAs($this->user)->withSession(['active_space_id' => $this->space->id])
             ->get(route('recurring.show', $schedule))
             ->assertOk()
-            ->assertSee('Aturan Bunga Keterlambatan');
+            ->assertSee('Aturan Bunga Keterlambatan')
+            ->assertSee('Tambah Denda / Bunga Telat Manual');
+    }
+
+    public function test_credit_account_and_recurring_schedule_accept_fixed_amount_with_indonesian_formatting_and_validate_limits(): void
+    {
+        $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->post(route('credit.accounts.store'), [
+                'name' => 'Kartu Kredit Denda Tetap',
+                'type' => 'credit_card',
+                'credit_limit' => '10.000.000',
+                'billing_cycle_day' => 20,
+                'due_day' => 5,
+                'late_interest_type' => 'fixed_amount',
+                'late_interest_rate' => '50.000',
+                'late_grace_days' => 2,
+            ])
+            ->assertRedirect(route('credit.index', ['tab' => 'accounts']));
+
+        $creditAccount = CreditAccount::where('name', 'Kartu Kredit Denda Tetap')->firstOrFail();
+        $this->assertSame('fixed_amount', $creditAccount->late_interest_type);
+        $this->assertSame(50000.0, $creditAccount->late_interest_rate);
+        $this->assertSame(2, $creditAccount->late_grace_days);
+        $this->assertSame('Denda telat Rp 50.000 sekali telat (tenggang 2 hr)', $creditAccount->lateInterestRuleLabel());
+
+        // Percentage scheme still enforces max 100%
+        $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->post(route('credit.accounts.store'), [
+                'name' => 'Kartu Tarif Terlalu Tinggi',
+                'type' => 'credit_card',
+                'credit_limit' => 5000000,
+                'late_interest_type' => 'daily',
+                'late_interest_rate' => '150',
+                'late_grace_days' => 0,
+            ])
+            ->assertSessionHasErrors('late_interest_rate');
+
+        $recurringResp = $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->post(route('recurring.store'), [
+                'type' => 'expense',
+                'name' => 'IPL Kompleks Denda Tetap',
+                'category_id' => $this->expenseCategory->id,
+                'source_account_id' => $this->bankAccount->id,
+                'frequency' => 'monthly',
+                'start_date' => '2026-11-01',
+                'amount' => 300000,
+                'late_interest_type' => 'fixed_amount',
+                'late_interest_rate' => '25.000',
+                'late_grace_days' => 0,
+            ]);
+
+        $createdSchedule = RecurringSchedule::where('name', 'IPL Kompleks Denda Tetap')->firstOrFail();
+        $recurringResp->assertRedirect(route('recurring.show', $createdSchedule));
+        $this->assertSame('fixed_amount', $createdSchedule->late_interest_type);
+        $this->assertSame(25000.0, $createdSchedule->late_interest_rate);
+        $this->assertSame('Denda telat Rp 25.000 sekali telat', $createdSchedule->lateInterestRuleLabel());
+    }
+
+    public function test_fixed_amount_charges_once_per_overdue_statement_or_payoff_and_not_per_item(): void
+    {
+        $creditAccount = $this->creditService->createCreditAccount($this->space, [
+            'name' => 'BCA Denda Rp',
+            'type' => 'credit_card',
+            'credit_limit' => 10000000,
+            'billing_cycle_day' => 20,
+            'due_day' => 10,
+            'late_interest_type' => 'fixed_amount',
+            'late_interest_rate' => 50000,
+            'late_grace_days' => 1,
+        ]);
+
+        $planA = $this->creditService->recordCreditPurchase($this->space, $this->user, [
+            'credit_account_id' => $creditAccount->id,
+            'category_id' => $this->expenseCategory->id,
+            'name' => 'Belanja 1',
+            'total_amount' => 300000,
+            'tenor' => 1,
+            'start_date' => '2026-10-15',
+            'first_due_date' => '2026-11-10',
+        ]);
+
+        $planB = $this->creditService->recordCreditPurchase($this->space, $this->user, [
+            'credit_account_id' => $creditAccount->id,
+            'category_id' => $this->expenseCategory->id,
+            'name' => 'Belanja 2',
+            'total_amount' => 200000,
+            'tenor' => 1,
+            'start_date' => '2026-10-18',
+            'first_due_date' => '2026-11-10',
+        ]);
+
+        $this->travelTo('2026-11-15');
+        $statement = $creditAccount->getStatementBill('2026-11');
+        $this->assertSame(50000.0, $statement['estimated_late_interest']);
+        $this->travelBack();
+
+        // Paying within grace period (1 day late) => Rp 0
+        // Paying 5 days late on 2026-11-15 => charged ONCE (Rp 50.000, not Rp 100.000)
+        $payment = $this->creditService->payCreditAccountBill($this->space, $this->user, $creditAccount, [
+            'source_account_id' => $this->bankAccount->id,
+            'amount' => 500000,
+            'payment_date' => '2026-11-15',
+            'installment_ids' => [
+                $planA->installments[0]->id,
+                $planB->installments[0]->id,
+            ],
+        ]);
+
+        $this->assertSame(50000.0, (float) $payment->late_interest_amount);
+        $this->assertSame(550000.0, (float) $payment->total_amount);
+        $this->assertSame(9450000.0, (float) $this->bankAccount->currentBalance());
+        $this->assertSame(0.0, (float) $creditAccount->currentLiability());
+
+        // Early payoff covering multiple overdue installments also charges fixed_amount once
+        $multiPlan = $this->creditService->recordCreditPurchase($this->space, $this->user, [
+            'credit_account_id' => $creditAccount->id,
+            'category_id' => $this->expenseCategory->id,
+            'name' => 'Cicilan Telat Ganda',
+            'total_amount' => 1000000,
+            'tenor' => 2,
+            'start_date' => '2026-08-01',
+            'first_due_date' => '2026-09-10',
+        ]);
+
+        $payoff = $this->creditService->payoffPlan($this->space, $this->user, $multiPlan, [
+            'source_account_id' => $this->bankAccount->id,
+            'payment_date' => '2026-11-15',
+        ]);
+
+        $this->assertSame(50000.0, (float) $payoff['late_interest_paid']);
+        $this->assertSame(1050000.0, (float) $payoff['total_paid']);
+        $this->assertSame(8400000.0, (float) $this->bankAccount->currentBalance());
+    }
+
+    public function test_manual_late_fee_works_via_http_even_when_account_and_schedule_type_is_none(): void
+    {
+        $creditAccount = $this->creditService->createCreditAccount($this->space, [
+            'name' => 'Kartu Tanpa Skema',
+            'type' => 'credit_card',
+            'credit_limit' => 5000000,
+            'late_interest_type' => 'none',
+            'late_interest_rate' => 0,
+            'late_grace_days' => 0,
+        ]);
+
+        $plan = $this->creditService->recordCreditPurchase($this->space, $this->user, [
+            'credit_account_id' => $creditAccount->id,
+            'category_id' => $this->expenseCategory->id,
+            'name' => 'Belanja Insidental',
+            'total_amount' => 500000,
+            'tenor' => 1,
+            'start_date' => '2026-10-01',
+            'first_due_date' => '2026-11-01',
+        ]);
+
+        $schedule = $this->recurringService->createSchedule($this->space, $this->user, [
+            'type' => 'expense',
+            'name' => 'Tagihan Air Manual',
+            'category_id' => $this->expenseCategory->id,
+            'source_account_id' => $this->bankAccount->id,
+            'frequency' => 'monthly',
+            'start_date' => '2026-11-01',
+            'amount' => 100000,
+            'late_interest_type' => 'none',
+            'late_interest_rate' => 0,
+            'late_grace_days' => 0,
+        ]);
+
+        // All payment views expose the manual late fee trigger even with type='none'
+        foreach ([
+            route('credit.index'),
+            route('credit.accounts.statement', $creditAccount),
+            route('credit.plans.show', $plan),
+            route('recurring.index'),
+            route('recurring.show', $schedule),
+        ] as $url) {
+            $this->actingAs($this->user)
+                ->withSession(['active_space_id' => $this->space->id])
+                ->get($url)
+                ->assertOk()
+                ->assertSee('Tambah Denda / Bunga Telat Manual');
+        }
+
+        // Submitting manual late fee on 'none' credit account
+        $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->post(route('credit.accounts.payBill', $creditAccount), [
+                'source_account_id' => $this->bankAccount->id,
+                'amount' => '500000',
+                'late_interest_amount' => '35.000',
+                'payment_date' => '2026-11-01',
+            ])
+            ->assertRedirect(route('credit.index', ['tab' => 'accounts']));
+
+        $this->assertDatabaseHas('credit_payments', [
+            'credit_account_id' => $creditAccount->id,
+            'principal_amount' => 500000,
+            'late_interest_amount' => 35000,
+            'total_amount' => 535000,
+        ]);
+        $this->assertSame(9465000.0, (float) $this->bankAccount->currentBalance());
+
+        // Submitting manual late fee on 'none' recurring schedule
+        $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->post(route('recurring.confirm', $schedule), [
+                'due_date' => '2026-11-01',
+                'transaction_date' => '2026-11-01',
+                'late_interest_amount' => '15.000',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('recurring_occurrences', [
+            'recurring_schedule_id' => $schedule->id,
+            'due_date' => '2026-11-01',
+            'status' => 'confirmed',
+            'late_interest_amount' => 15000,
+            'amount' => 115000,
+        ]);
+        $this->assertSame(9350000.0, (float) $this->bankAccount->currentBalance());
     }
 }

@@ -264,41 +264,23 @@
                     </div>
                 </div>
 
-                <div id="statementLateInterestBox" class="{{ ($statement['estimated_late_interest'] ?? 0) > 0 ? '' : 'hidden' }} p-3.5 rounded-xl border border-amber-500/30 bg-amber-50/60 dark:bg-amber-950/20 space-y-2.5">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <span class="text-xs font-bold text-amber-800 dark:text-amber-300">Bunga Keterlambatan Lembar Tagihan</span>
-                        <label class="inline-flex items-center gap-1.5 text-[11px] text-charcoal cursor-pointer">
-                            <input type="checkbox" name="waive_late_interest" id="statement_waive_late" value="1" onchange="toggleStatementWaiveLate(this.checked)" class="rounded border-line text-forest focus:ring-forest">
-                            <span>Bebaskan (Rp 0)</span>
-                        </label>
-                    </div>
-                    <div id="statementLateNotice" class="text-[11px] text-muted">
-                        @if (($statement['estimated_late_interest'] ?? 0) > 0)
-                            Estimasi bunga keterlambatan untuk item yang lewat jatuh tempo: {{ $statement['formatted_estimated_late_interest'] }}.
-                        @endif
-                    </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
-                        <div>
-                            <label for="statement_late_interest_amount" class="block text-[11px] font-semibold text-charcoal mb-1">
-                                Nominal Bunga Keterlambatan (Rp)
-                            </label>
-                            <input
-                                type="number"
-                                name="late_interest_amount"
-                                id="statement_late_interest_amount"
-                                min="0"
-                                step="any"
-                                value="{{ $statement['estimated_late_interest'] ?? 0 }}"
-                                oninput="updateStatementSummary()"
-                                class="w-full px-3 py-2 text-xs border border-line rounded-lg bg-panel text-charcoal font-mono font-bold focus:outline-none focus:ring-1 focus:ring-forest"
-                            >
-                        </div>
-                        <div class="text-xs sm:text-right">
-                            <span class="text-muted block text-[11px]">Total Keluar dari Rekening:</span>
-                            <span id="statementTotalOutflowText" class="font-mono font-bold text-sm text-charcoal">{{ $statement['formatted_total_pending_with_late_interest'] ?? $statement['formatted_total_pending'] }}</span>
-                        </div>
-                    </div>
-                </div>
+                @include('partials._late-interest-payment-box', [
+                    'key' => 'statement',
+                    'boxId' => 'statementLateInterestBox',
+                    'noticeId' => 'statementLateNotice',
+                    'inputId' => 'statement_late_interest_amount',
+                    'waiveId' => 'statement_waive_late',
+                    'totalOutflowId' => 'statementTotalOutflowText',
+                    'title' => 'Bunga Keterlambatan Lembar Tagihan',
+                    'outflowLabel' => 'Total Keluar dari Rekening:',
+                    'initialOpen' => ($statement['estimated_late_interest'] ?? 0) > 0,
+                    'initialNotice' => ($statement['estimated_late_interest'] ?? 0) > 0
+                        ? 'Estimasi denda/bunga keterlambatan untuk item yang lewat jatuh tempo: '.$statement['formatted_estimated_late_interest'].'.'
+                        : '',
+                    'initialAmount' => $statement['estimated_late_interest'] ?? 0,
+                    'initialTotalOutflowText' => $statement['formatted_total_pending_with_late_interest'] ?? $statement['formatted_total_pending'],
+                    'recalculateFn' => 'recalculateStatementLateInterest',
+                ])
 
                 <div>
                     <label for="notes" class="block text-xs font-semibold text-charcoal mb-1">Catatan Pembayaran (Opsional)</label>
@@ -343,72 +325,41 @@
                 installments: @json($statementPendingJson),
             };
 
+            window.ArusLateInterest.registerPanel('statement', {
+                boxId: 'statementLateInterestBox',
+                toggleWrapId: 'statementLateToggleWrap',
+                toggleBtnId: 'statementLateToggleBtn',
+                closeBtnId: 'statementLateCloseBtn',
+                noticeId: 'statementLateNotice',
+                inputId: 'statement_late_interest_amount',
+                waiveId: 'statement_waive_late',
+                totalOutflowId: 'statementTotalOutflowText',
+                getBaseAmount: () => Number(document.getElementById('amount')?.value) || 0,
+            });
+
             function recalculateStatementLateInterest() {
-                const box = document.getElementById('statementLateInterestBox');
-                const notice = document.getElementById('statementLateNotice');
-                const lateInput = document.getElementById('statement_late_interest_amount');
-                const waiveBox = document.getElementById('statement_waive_late');
                 const payDate = document.getElementById('payment_date')?.value || '';
-                if (!box || !lateInput) return;
+                const calc = window.ArusLateInterest.calculateForItems(
+                    statementLateConfig.installments,
+                    payDate,
+                    statementLateConfig.type,
+                    statementLateConfig.rate,
+                    statementLateConfig.graceDays
+                );
 
-                let autoTotal = 0;
-                let overdueCount = 0;
-                if (statementLateConfig.type !== 'none' && statementLateConfig.rate > 0 && payDate) {
-                    for (const inst of statementLateConfig.installments) {
-                        const res = window.ArusLateInterest.calculate(
-                            inst.principal_amount,
-                            inst.due_date,
-                            payDate,
-                            statementLateConfig.type,
-                            statementLateConfig.rate,
-                            statementLateConfig.graceDays
-                        );
-                        if (res.amount > 0) {
-                            autoTotal += res.amount;
-                            overdueCount++;
-                        }
-                    }
+                let notice = '';
+                if (calc.total > 0) {
+                    notice = statementLateConfig.type === 'fixed_amount'
+                        ? calc.overdueCount + ' item tagihan melewati jatuh tempo. Denda tetap otomatis: ' + window.ArusLateInterest.formatCurrency(calc.total) + '.'
+                        : calc.overdueCount + ' item tagihan melewati jatuh tempo pada tanggal bayar ini. Estimasi bunga: ' + window.ArusLateInterest.formatCurrency(calc.total) + '.';
+                } else if (calc.anyInGrace && statementLateConfig.type !== 'none') {
+                    notice = 'Terlambat ' + calc.maxDaysOverdue + ' hari (masih dalam masa tenggang ' + statementLateConfig.graceDays + ' hari).';
                 }
-                autoTotal = Math.round(autoTotal * 100) / 100;
 
-                if (autoTotal > 0) {
-                    box.classList.remove('hidden');
-                    if (notice) {
-                        notice.textContent = overdueCount + ' item tagihan melewati jatuh tempo pada tanggal bayar ini. Estimasi bunga: ' + window.ArusLateInterest.formatCurrency(autoTotal) + '.';
-                    }
-                    if (!waiveBox || !waiveBox.checked) {
-                        lateInput.value = autoTotal;
-                    }
-                } else {
-                    box.classList.add('hidden');
-                    if (!waiveBox || !waiveBox.checked) {
-                        lateInput.value = 0;
-                    }
-                }
-                updateStatementSummary();
-            }
-
-            function toggleStatementWaiveLate(checked) {
-                const lateInput = document.getElementById('statement_late_interest_amount');
-                if (!lateInput) return;
-                if (checked) {
-                    lateInput.value = 0;
-                    lateInput.disabled = true;
-                } else {
-                    lateInput.disabled = false;
-                    recalculateStatementLateInterest();
-                }
-                updateStatementSummary();
-            }
-
-            function updateStatementSummary() {
-                const amount = Number(document.getElementById('amount')?.value) || 0;
-                const waive = document.getElementById('statement_waive_late')?.checked;
-                const late = waive ? 0 : (Number(document.getElementById('statement_late_interest_amount')?.value) || 0);
-                const totalEl = document.getElementById('statementTotalOutflowText');
-                if (totalEl) {
-                    totalEl.textContent = window.ArusLateInterest.formatCurrency(amount + late);
-                }
+                window.ArusLateInterest.syncPanel('statement', {
+                    autoTotal: calc.total,
+                    autoNotice: notice,
+                });
             }
 
             document.addEventListener('DOMContentLoaded', recalculateStatementLateInterest);

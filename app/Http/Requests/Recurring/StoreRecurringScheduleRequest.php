@@ -19,7 +19,10 @@ class StoreRecurringScheduleRequest extends FormRequest
     {
         if ($this->has('late_interest_rate')) {
             $this->merge([
-                'late_interest_rate' => $this->normalizeRateInput($this->input('late_interest_rate'), 5),
+                'late_interest_rate' => $this->normalizeLateInterestRateInput(
+                    $this->input('late_interest_rate'),
+                    $this->input('late_interest_type')
+                ),
             ]);
         }
     }
@@ -69,9 +72,7 @@ class StoreRecurringScheduleRequest extends FormRequest
                 'integer',
                 'min:1',
             ],
-            'late_interest_type' => ['nullable', 'string', Rule::in(['none', 'daily', 'monthly', 'fixed_once'])],
-            'late_interest_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
-            'late_grace_days' => ['nullable', 'integer', 'min:0', 'max:365'],
+            ...$this->lateInterestValidationRules($this->input('late_interest_type')),
             'description' => ['nullable', 'string', 'max:500'],
         ];
 
@@ -126,6 +127,7 @@ class StoreRecurringScheduleRequest extends FormRequest
     public function messages(): array
     {
         return [
+            ...$this->lateInterestValidationMessages($this->input('late_interest_type')),
             'type.required' => 'Jenis jadwal berulang wajib dipilih.',
             'name.required' => 'Nama jadwal tagihan atau transfer wajib diisi.',
             'source_account_id.required' => 'Rekening sumber wajib dipilih.',
