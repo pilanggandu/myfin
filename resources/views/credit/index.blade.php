@@ -1,45 +1,51 @@
 <x-layouts.app title="Kredit & Cicilan">
     <!-- Page Heading -->
-    <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-6">
-        <div>
-            <div class="text-[11px] font-bold tracking-[1.5px] text-muted uppercase">ARUS / KEWAJIBAN & HUTANG</div>
-            <h1 class="font-serif text-3xl sm:text-4xl text-forest font-normal tracking-tight mt-1 mb-0.5">
-                Kredit & Cicilan
+    <div class="flex flex-col xl:flex-row xl:items-end xl:justify-between gap-4 xl:gap-6 mb-6">
+        <div class="min-w-0 flex-1 xl:max-w-lg">
+            <div class="text-[11px] font-bold tracking-[1.5px] text-muted uppercase">ARUS / KEWAJIBAN &amp; HUTANG</div>
+            <h1 class="font-serif text-3xl sm:text-4xl text-forest font-normal tracking-tight mt-1 mb-1">
+                Kredit &amp; Cicilan
             </h1>
-            <p class="text-xs text-muted">
-                Kelola seluruh belanja, cicilan, dan lembar tagihan <strong>Kartu Kredit / PayLater</strong> secara terisolasi dari saldo kas. Untuk langganan berulang otomatis atau pengingat bayar tagihan bulanan, gunakan <a href="{{ route('recurring.index') }}" class="text-forest font-semibold hover:underline">Jadwal Berulang</a>.
+            <p class="text-xs text-muted leading-relaxed">
+                Kelola belanja, cicilan, dan tagihan <strong>Kartu Kredit / PayLater</strong> terpisah dari saldo kas. Untuk tagihan rutin, gunakan <a href="{{ route('recurring.index') }}" class="text-forest font-semibold hover:underline">Jadwal Berulang</a>.
             </p>
         </div>
-        <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-            <button 
-                type="button" 
-                onclick="toggleCardPrivacy(this, '[data-privacy-scope=\'credit-metrics\']')" 
-                class="privacy-card-toggle inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-lg border border-line bg-panel hover:bg-cream dark:hover:bg-line/40 text-xs font-semibold text-charcoal shadow-sm transition-colors cursor-pointer"
+        <div class="grid grid-cols-2 sm:flex sm:flex-wrap xl:flex-nowrap items-center gap-2 w-full sm:w-auto xl:justify-end xl:shrink-0">
+            <button
+                type="button"
+                onclick="toggleCardPrivacy(this, '[data-privacy-scope=\'credit-metrics\']')"
+                class="privacy-card-toggle btn-arus-secondary col-span-1 sm:w-auto whitespace-nowrap shadow-xs cursor-pointer"
                 title="Sembunyikan / Tampilkan Nominal Ringkasan Kredit"
             >
                 <span class="privacy-toggle-icon text-muted"></span>
                 <span class="privacy-toggle-text">Nominal Ringkasan</span>
             </button>
-            <button 
-                type="button" 
-                onclick="openCreditFacilityModal()" 
-                class="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-2 border border-line rounded-lg text-xs font-bold text-charcoal bg-panel hover:bg-cream transition cursor-pointer shadow-xs"
+            <button
+                type="button"
+                onclick="openCreditFacilityModal()"
+                class="btn-arus-secondary col-span-1 sm:w-auto whitespace-nowrap shadow-xs cursor-pointer"
                 title="Kelola Fasilitas Limit Gabungan (Shared Limit)"
             >
-                <span>🔗 Limit Gabungan</span>
+                <svg class="w-3.5 h-3.5 text-muted shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 0 1 1.242 7.244l-4.5 4.5a4.5 4.5 0 0 1-6.364-6.364l1.757-1.757m13.35-.622 1.757-1.757a4.5 4.5 0 0 0-6.364-6.364l-4.5 4.5a4.5 4.5 0 0 0 1.242 7.244" />
+                </svg>
+                <span>Limit Gabungan</span>
             </button>
-            <button 
-                type="button" 
-                onclick="openCreditAccountModal()" 
-                class="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 border border-line rounded-lg text-xs font-bold text-charcoal bg-panel hover:bg-cream transition cursor-pointer shadow-xs"
+            <button
+                type="button"
+                onclick="openCreditAccountModal()"
+                class="btn-arus-secondary col-span-2 sm:w-auto whitespace-nowrap shadow-xs cursor-pointer"
             >
-                <span>+ Tambah Kartu / Kredit</span>
+                <svg class="w-3.5 h-3.5 text-muted shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                </svg>
+                <span>Akun Kredit</span>
             </button>
-            <a 
-                href="{{ route('credit.purchases.create') }}" 
-                class="min-h-[44px] sm:min-h-[38px] w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 border border-forest/30 bg-forest text-white rounded-lg text-xs font-bold hover:bg-forest-hover transition cursor-pointer shadow-xs"
+            <a
+                href="{{ route('credit.purchases.create') }}"
+                class="btn-arus-primary col-span-2 sm:w-auto whitespace-nowrap shadow-xs cursor-pointer"
             >
-                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
                 </svg>
                 <span>Catat Belanja Cicilan</span>
@@ -108,31 +114,39 @@
     <!-- Metric Overview Cards -->
     <div data-privacy-scope="credit-metrics" class="privacy-scope grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <!-- Total Limit Kredit -->
-        <div class="panel-card p-5">
-            <div class="flex items-center justify-between text-muted text-xs mb-2">
-                <span class="font-semibold uppercase tracking-wider text-[11px]">Total Limit Kredit</span>
-                <span class="text-base">💳</span>
+        <div class="panel-card p-5 flex flex-col justify-between">
+            <div>
+                <div class="flex items-center justify-between text-muted text-xs mb-2">
+                    <span class="font-semibold uppercase tracking-wider text-[11px]">Total Limit Kredit</span>
+                    <svg class="w-4 h-4 text-muted shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 0 0 2.25-2.25V6.75A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25v10.5A2.25 2.25 0 0 0 4.5 19.5Z" />
+                    </svg>
+                </div>
+                <div class="font-serif text-2xl font-medium text-charcoal">
+                    @php $decLim = fmod((float) $totalCreditLimit, 1.0) == 0.0 ? 0 : 2; @endphp
+                    <span class="privacy-balance" data-raw-value="Rp {{ number_format($totalCreditLimit, $decLim, ',', '.') }}">Rp {{ number_format($totalCreditLimit, $decLim, ',', '.') }}</span>
+                </div>
             </div>
-            <div class="font-serif text-2xl font-medium text-charcoal">
-                @php $decLim = fmod((float) $totalCreditLimit, 1.0) == 0.0 ? 0 : 2; @endphp
-                <span class="privacy-balance" data-raw-value="Rp {{ number_format($totalCreditLimit, $decLim, ',', '.') }}">Rp {{ number_format($totalCreditLimit, $decLim, ',', '.') }}</span>
-            </div>
-            <div class="mt-2 text-xs text-muted">
+            <div class="mt-2.5 text-xs text-muted">
                 Dari {{ $revolvingAccountsCount }} kartu &amp; paylater aktif
             </div>
         </div>
 
         <!-- Total Kewajiban Aktif -->
-        <div class="panel-card p-5 border-amber-500/35">
-            <div class="flex items-center justify-between text-muted text-xs mb-2">
-                <span class="font-semibold uppercase tracking-wider text-[11px]">Total Kewajiban</span>
-                <span class="text-base">⏳</span>
+        <div class="panel-card p-5 border-amber-500/35 flex flex-col justify-between">
+            <div>
+                <div class="flex items-center justify-between text-muted text-xs mb-2">
+                    <span class="font-semibold uppercase tracking-wider text-[11px]">Total Kewajiban</span>
+                    <svg class="w-4 h-4 text-amber-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                    </svg>
+                </div>
+                <div class="font-serif text-2xl font-medium text-amber-600 dark:text-amber-400">
+                    @php $decLiab = fmod((float) $totalLiability, 1.0) == 0.0 ? 0 : 2; @endphp
+                    <span class="privacy-balance" data-raw-value="Rp {{ number_format($totalLiability, $decLiab, ',', '.') }}">Rp {{ number_format($totalLiability, $decLiab, ',', '.') }}</span>
+                </div>
             </div>
-            <div class="font-serif text-2xl font-medium text-amber-600 dark:text-amber-400">
-                @php $decLiab = fmod((float) $totalLiability, 1.0) == 0.0 ? 0 : 2; @endphp
-                <span class="privacy-balance" data-raw-value="Rp {{ number_format($totalLiability, $decLiab, ',', '.') }}">Rp {{ number_format($totalLiability, $decLiab, ',', '.') }}</span>
-            </div>
-            <div class="mt-2 text-xs text-muted">
+            <div class="mt-2.5 text-xs text-muted">
                 {{ $activePlans->count() }} rencana cicilan berjalan
                 @if ($loanLiability > 0)
                     @php $decLoanLiab = fmod((float) $loanLiability, 1.0) == 0.0 ? 0 : 2; @endphp
@@ -142,32 +156,38 @@
         </div>
 
         <!-- Sisa Limit Tersedia -->
-        <div class="panel-card p-5 border-forest/35">
-            <div class="flex items-center justify-between text-muted text-xs mb-2">
-                <span class="font-semibold uppercase tracking-wider text-[11px]">Limit Tersedia</span>
-                <span class="text-base">✨</span>
+        <div class="panel-card p-5 border-forest/35 flex flex-col justify-between">
+            <div>
+                <div class="flex items-center justify-between text-muted text-xs mb-2">
+                    <span class="font-semibold uppercase tracking-wider text-[11px]">Limit Tersedia</span>
+                    <svg class="w-4 h-4 text-forest shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                    </svg>
+                </div>
+                <div class="font-serif text-2xl font-medium text-forest">
+                    @php $decAvail = fmod((float) $totalAvailableLimit, 1.0) == 0.0 ? 0 : 2; @endphp
+                    <span class="privacy-balance" data-raw-value="Rp {{ number_format($totalAvailableLimit, $decAvail, ',', '.') }}">Rp {{ number_format($totalAvailableLimit, $decAvail, ',', '.') }}</span>
+                </div>
             </div>
-            <div class="font-serif text-2xl font-medium text-forest">
-                @php $decAvail = fmod((float) $totalAvailableLimit, 1.0) == 0.0 ? 0 : 2; @endphp
-                <span class="privacy-balance" data-raw-value="Rp {{ number_format($totalAvailableLimit, $decAvail, ',', '.') }}">Rp {{ number_format($totalAvailableLimit, $decAvail, ',', '.') }}</span>
-            </div>
-            <div class="mt-2 text-xs text-muted">
+            <div class="mt-2.5 text-xs text-muted">
                 Dapat digunakan belanja
             </div>
         </div>
 
         <!-- Rasio Utilisasi Kredit -->
-        <div class="panel-card p-5 {{ $utilizationStatus === 'safe' ? 'border-emerald-500/35' : ($utilizationStatus === 'moderate' ? 'border-amber-500/35' : 'border-red/35') }}">
-            <div class="flex items-center justify-between text-muted text-xs mb-2">
-                <span class="font-semibold uppercase tracking-wider text-[11px]">Utilisasi Limit</span>
-                <span class="text-[10px] font-bold px-2 py-0.5 rounded {{ $utilizationStatus === 'safe' ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : ($utilizationStatus === 'moderate' ? 'bg-amber-500/10 text-amber-600' : 'bg-red/10 text-red') }}">
-                    {{ $utilizationStatus === 'safe' ? 'Aman (<30%)' : ($utilizationStatus === 'moderate' ? 'Waspada' : 'Tinggi') }}
-                </span>
+        <div class="panel-card p-5 flex flex-col justify-between {{ $utilizationStatus === 'safe' ? 'border-emerald-500/35' : ($utilizationStatus === 'moderate' ? 'border-amber-500/35' : 'border-red/35') }}">
+            <div>
+                <div class="flex items-center justify-between text-muted text-xs mb-2">
+                    <span class="font-semibold uppercase tracking-wider text-[11px]">Utilisasi Limit</span>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded {{ $utilizationStatus === 'safe' ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : ($utilizationStatus === 'moderate' ? 'bg-amber-500/10 text-amber-600' : 'bg-red/10 text-red') }}">
+                        {{ $utilizationStatus === 'safe' ? 'Aman (<30%)' : ($utilizationStatus === 'moderate' ? 'Waspada' : 'Tinggi') }}
+                    </span>
+                </div>
+                <div class="font-serif text-2xl font-medium text-charcoal">
+                    {{ $totalUtilizationRate }}%
+                </div>
             </div>
-            <div class="font-serif text-2xl font-medium text-charcoal">
-                {{ $totalUtilizationRate }}%
-            </div>
-            <div class="w-full bg-cream rounded-full h-1.5 mt-2.5 overflow-hidden border border-line/40">
+            <div class="w-full bg-cream rounded-full h-1.5 mt-3 overflow-hidden border border-line/40">
                 <div class="h-full rounded-full transition-all duration-300 {{ $utilizationStatus === 'safe' ? 'bg-forest' : ($utilizationStatus === 'moderate' ? 'bg-amber-500' : 'bg-red') }}" style="width: {{ min(100, $totalUtilizationRate) }}%"></div>
             </div>
         </div>
