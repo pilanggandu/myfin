@@ -891,9 +891,29 @@
                                         </span>
                                     @endif
                                 </div>
-                                <h3 class="font-serif text-lg text-charcoal font-medium truncate">
-                                    {{ $plan->name }}
-                                </h3>
+                                <div class="flex items-center gap-1.5 min-w-0">
+                                    <h3 class="font-serif text-lg text-charcoal font-medium truncate">
+                                        {{ $plan->name }}
+                                    </h3>
+                                    <button
+                                        type="button"
+                                        data-plan-id="{{ $plan->id }}"
+                                        data-plan-name="{{ $plan->name }}"
+                                        data-plan-notes="{{ $plan->notes ?? '' }}"
+                                        data-redirect-to="index"
+                                        data-tab="plans"
+                                        data-q="{{ $planSearch ?? '' }}"
+                                        data-account-id="{{ $selectedAccountFilter ?? '' }}"
+                                        onclick="window.openEditPlanNameModal(this)"
+                                        class="w-11 h-11 sm:w-7 sm:h-7 -my-1.5 sm:my-0 rounded-lg border border-transparent hover:border-line text-muted hover:text-forest hover:bg-cream transition inline-flex items-center justify-center shrink-0 cursor-pointer"
+                                        title="Edit nama cicilan"
+                                        aria-label="Edit nama {{ $plan->name }}"
+                                    >
+                                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125" />
+                                        </svg>
+                                    </button>
+                                </div>
                                 <div class="text-xs text-muted mt-1 flex flex-wrap items-center gap-3">
                                     <span>Mulai: {{ $plan->start_date->format('d M Y') }}</span>
                                     <span>•</span>
@@ -964,10 +984,26 @@
                     <div class="panel-card p-4 flex items-center justify-between gap-4">
                         <div class="min-w-0">
                             <div class="flex items-center gap-2">
-                                <span class="text-xs px-2 py-0.5 rounded font-bold {{ $plan->isCompleted() ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'bg-muted/20 text-muted' }}">
+                                <span class="text-xs px-2 py-0.5 rounded font-bold shrink-0 {{ $plan->isCompleted() ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'bg-muted/20 text-muted' }}">
                                     {{ $plan->isCompleted() ? 'Lunas' : 'Dibatalkan' }}
                                 </span>
                                 <h4 class="font-semibold text-sm text-charcoal truncate">{{ $plan->name }}</h4>
+                                <button
+                                    type="button"
+                                    data-plan-id="{{ $plan->id }}"
+                                    data-plan-name="{{ $plan->name }}"
+                                    data-plan-notes="{{ $plan->notes ?? '' }}"
+                                    data-redirect-to="index"
+                                    data-tab="history"
+                                    onclick="window.openEditPlanNameModal(this)"
+                                    class="w-11 h-11 sm:w-7 sm:h-7 -my-1.5 sm:my-0 rounded-lg border border-transparent hover:border-line text-muted hover:text-forest hover:bg-cream transition inline-flex items-center justify-center shrink-0 cursor-pointer"
+                                    title="Edit nama cicilan"
+                                    aria-label="Edit nama {{ $plan->name }}"
+                                >
+                                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125" />
+                                    </svg>
+                                </button>
                             </div>
                             <div class="text-xs text-muted mt-1">
                                 {{ $plan->creditAccount->name }} • {{ $plan->tenor }} bulan • Total <span class="privacy-balance" data-raw-value="{{ $plan->formatted_total_amount }}">{{ $plan->formatted_total_amount }}</span>
@@ -1637,6 +1673,7 @@
         </div>
     </div>
 
+    @include('partials._edit-plan-name-modal')
     @include('partials._late-interest-js')
     <script>
         let currentModalStatementAmount = 0;

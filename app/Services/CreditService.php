@@ -2043,6 +2043,83 @@ class CreditService
         });
     }
 
+    public function updatePlanName(Space $space, User $actor, InstallmentPlan $plan, array $data): InstallmentPlan
+    {
+        if ($plan->space_id !== $space->id) {
+            throw ValidationException::withMessages([
+                'plan' => 'Rencana cicilan bukan milik ruang aktif.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($space, $actor, $plan, $data) {
+            $lockedPlan = InstallmentPlan::where('id', $plan->id)
+                ->with(['creditAccount', 'purchaseTransaction'])
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $oldName = (string) $lockedPlan->name;
+            $newName = trim((string) $data['name']);
+            $hasNotesKey = array_key_exists('notes', $data);
+            $oldNotes = $lockedPlan->notes;
+            $newNotes = $hasNotesKey
+                ? ($data['notes'] !== null && trim((string) $data['notes']) !== '' ? trim((string) $data['notes']) : null)
+                : $oldNotes;
+
+            if ($oldName === $newName && $oldNotes === $newNotes) {
+                return $lockedPlan;
+            }
+
+            $lockedPlan->update([
+                'name' => $newName,
+                'notes' => $newNotes,
+            ]);
+
+            if ($oldName !== $newName && $lockedPlan->purchaseTransaction && ! $lockedPlan->purchaseTransaction->isVoid()) {
+                $tx = $lockedPlan->purchaseTransaction;
+                $currentDesc = (string) $tx->description;
+                $creditName = (string) ($lockedPlan->creditAccount?->name ?? '');
+                $autoPrefix = 'Pembelian Kredit: '.$oldName;
+                $newDescription = null;
+
+                if ($currentDesc === $oldName) {
+                    $newDescription = $newName;
+                } elseif ($currentDesc === $autoPrefix.' ('.$creditName.')' || str_starts_with($currentDesc, $autoPrefix.' (')) {
+                    $newDescription = 'Pembelian Kredit: '.$newName.substr($currentDesc, strlen($autoPrefix));
+                }
+
+                if ($newDescription !== null && $newDescription !== $currentDesc) {
+                    $tx->update([
+                        'description' => $newDescription,
+                        'updated_by' => $actor->id,
+                    ]);
+                }
+            }
+
+            $changes = [];
+            if ($oldName !== $newName) {
+                $changes['name'] = ['from' => $oldName, 'to' => $newName];
+            }
+            if ($oldNotes !== $newNotes) {
+                $changes['notes'] = ['from' => $oldNotes, 'to' => $newNotes];
+            }
+
+            $this->activityLog->log(
+                module: 'credit',
+                action: 'updated',
+                description: $oldName !== $newName
+                    ? "Mengubah nama rencana cicilan \"{$oldName}\" menjadi \"{$newName}\""
+                    : "Memperbarui catatan rencana cicilan \"{$newName}\"",
+                space: $space,
+                actor: $actor,
+                subject: $lockedPlan,
+                subjectLabel: $newName,
+                properties: $changes,
+            );
+
+            return $lockedPlan->fresh(['creditAccount', 'purchaseTransaction']) ?? $lockedPlan;
+        });
+    }
+
     public function updatePlanDates(Space $space, User $actor, InstallmentPlan $plan, array $data): InstallmentPlan
     {
         if ($plan->space_id !== $space->id) {

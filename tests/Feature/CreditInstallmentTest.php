@@ -1351,4 +1351,120 @@ class CreditInstallmentTest extends TestCase
         $response->assertSessionHasErrors('principal_amount');
         $this->assertEquals(200000.0, (float) $inst1->fresh()->principal_amount);
     }
+
+    public function test_user_can_rename_installment_plan_and_sync_purchase_transaction_from_plans_tab_and_detail_page(): void
+    {
+        $plan = $this->creditService->recordCreditPurchase($this->space, $this->user, [
+            'credit_account_id' => $this->creditCard->id,
+            'category_id' => $this->category->id,
+            'name' => 'OPEN AI *CHATGPT SUBSCRIPTIONS',
+            'total_amount' => 350000,
+            'tenor' => 1,
+            'start_date' => now()->toDateString(),
+            'notes' => 'Tagihan awal impor',
+        ]);
+
+        // Pastikan halaman daftar cicilan & detail menampilkan modal edit nama
+        $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->get(route('credit.index', ['tab' => 'plans']))
+            ->assertOk()
+            ->assertSee('id="editPlanNameModal"', false)
+            ->assertSee('Edit nama OPEN AI *CHATGPT SUBSCRIPTIONS');
+
+        $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->get(route('credit.plans.show', $plan))
+            ->assertOk()
+            ->assertSee('id="editPlanNameModal"', false);
+
+        // Edit nama dari daftar cicilan sambil mempertahankan filter
+        $fromIndex = $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->put(route('credit.plans.updateName', $plan), [
+                'name' => 'ChatGPT Plus',
+                'notes' => 'Langganan AI bulanan',
+                'redirect_to' => 'index',
+                'tab' => 'plans',
+                'q' => 'ChatGPT',
+            ]);
+
+        $fromIndex->assertRedirect(route('credit.index', ['tab' => 'plans', 'q' => 'ChatGPT']));
+        $fromIndex->assertSessionHas('status', 'Nama rencana cicilan berhasil diperbarui menjadi "ChatGPT Plus".');
+
+        $plan->refresh();
+        $this->assertSame('ChatGPT Plus', $plan->name);
+        $this->assertSame('Langganan AI bulanan', $plan->notes);
+        $this->assertSame(
+            'Pembelian Kredit: ChatGPT Plus ('.$this->creditCard->name.')',
+            $plan->purchaseTransaction->description
+        );
+
+        // Edit nama dari halaman detail tanpa mengubah notes (notes tetap terjaga)
+        $fromShow = $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->put(route('credit.plans.updateName', $plan), [
+                'name' => 'ChatGPT Plus (Desember)',
+                'redirect_to' => 'show',
+            ]);
+
+        $fromShow->assertRedirect(route('credit.plans.show', $plan));
+        $plan->refresh();
+        $this->assertSame('ChatGPT Plus (Desember)', $plan->name);
+        $this->assertSame('Langganan AI bulanan', $plan->notes);
+        $this->assertSame(
+            'Pembelian Kredit: ChatGPT Plus (Desember) ('.$this->creditCard->name.')',
+            $plan->purchaseTransaction->description
+        );
+
+        $this->assertDatabaseHas('activity_logs', [
+            'space_id' => $this->space->id,
+            'module' => 'credit',
+            'action' => 'updated',
+            'subject_label' => 'ChatGPT Plus (Desember)',
+        ]);
+    }
+
+    public function test_installment_plan_rename_enforces_validation_and_space_authorization(): void
+    {
+        $plan = $this->creditService->recordCreditPurchase($this->space, $this->user, [
+            'credit_account_id' => $this->creditCard->id,
+            'category_id' => $this->category->id,
+            'name' => 'AUTOPAY PLN NOP 514570202816 ID',
+            'total_amount' => 250000,
+            'tenor' => 1,
+            'start_date' => now()->toDateString(),
+        ]);
+
+        // Nama kosong / spasi saja ditolak
+        $this->actingAs($this->user)
+            ->withSession(['active_space_id' => $this->space->id])
+            ->put(route('credit.plans.updateName', $plan), [
+                'name' => '   ',
+            ])
+            ->assertSessionHasErrors('name');
+
+        // User ruang lain dilarang mengubah nama (403)
+        $otherUser = User::factory()->create();
+        $otherSpace = Space::create([
+            'name' => 'Ruang Lain',
+            'type' => 'personal',
+            'owner_id' => $otherUser->id,
+            'timezone' => 'Asia/Jakarta',
+        ]);
+        $otherSpace->spaceMembers()->create([
+            'user_id' => $otherUser->id,
+            'role' => 'owner',
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($otherUser)
+            ->withSession(['active_space_id' => $otherSpace->id])
+            ->put(route('credit.plans.updateName', $plan), [
+                'name' => 'Listrik PLN',
+            ])
+            ->assertForbidden();
+
+        $this->assertSame('AUTOPAY PLN NOP 514570202816 ID', $plan->fresh()->name);
+    }
 }

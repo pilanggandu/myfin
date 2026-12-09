@@ -10,6 +10,7 @@ use App\Http\Requests\Credit\StoreCreditPurchaseRequest;
 use App\Http\Requests\Credit\UpdateInstallmentAmountsRequest;
 use App\Http\Requests\Credit\UpdateInstallmentDueDateRequest;
 use App\Http\Requests\Credit\UpdateInstallmentPlanDatesRequest;
+use App\Http\Requests\Credit\UpdateInstallmentPlanNameRequest;
 use App\Models\Installment;
 use App\Models\InstallmentPlan;
 use App\Services\CreditService;
@@ -70,6 +71,28 @@ class InstallmentController extends Controller
         $cashAccounts = $space->accounts()->whereNull('archived_at')->whereIn('type', ['bank', 'cash', 'e-wallet'])->orderBy('name')->get();
 
         return view('credit.show-plan', compact('plan', 'cashAccounts'));
+    }
+
+    public function updateName(UpdateInstallmentPlanNameRequest $request, InstallmentPlan $plan): RedirectResponse
+    {
+        Gate::authorize('update', $plan);
+        $space = app('currentSpace');
+
+        $updated = $this->creditService->updatePlanName($space, auth()->user(), $plan, $request->validated());
+
+        if ($request->input('redirect_to') === 'index') {
+            $query = array_filter([
+                'tab' => $request->input('tab', $updated->isActive() ? 'plans' : 'history'),
+                'q' => $request->input('q'),
+                'account_id' => $request->input('account_id'),
+            ], fn (mixed $val): bool => $val !== null && $val !== '');
+
+            return redirect()->route('credit.index', $query)
+                ->with('status', "Nama rencana cicilan berhasil diperbarui menjadi \"{$updated->name}\".");
+        }
+
+        return redirect()->route('credit.plans.show', $updated)
+            ->with('status', "Nama rencana cicilan berhasil diperbarui menjadi \"{$updated->name}\".");
     }
 
     public function updateDates(UpdateInstallmentPlanDatesRequest $request, InstallmentPlan $plan): RedirectResponse
