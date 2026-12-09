@@ -633,7 +633,7 @@ class LateInterestTest extends TestCase
             'late_grace_days' => 0,
         ]);
 
-        // All payment views expose the manual late fee trigger even with type='none'
+        // All payment views expose the manual late fee trigger and two-way total input even with type='none'
         foreach ([
             route('credit.index'),
             route('credit.accounts.statement', $creditAccount),
@@ -645,7 +645,8 @@ class LateInterestTest extends TestCase
                 ->withSession(['active_space_id' => $this->space->id])
                 ->get($url)
                 ->assertOk()
-                ->assertSee('Tambah Denda / Bunga Telat Manual');
+                ->assertSee('Tambah Denda / Bunga Telat Manual')
+                ->assertSee('Total Dibayar / Keluar (Rp)');
         }
 
         // Submitting manual late fee on 'none' credit account

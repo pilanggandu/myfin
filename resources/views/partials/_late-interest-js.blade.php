@@ -78,6 +78,18 @@
 
         _panels: {},
 
+        _round2(value) {
+            return Math.round((Number(value) || 0) * 100) / 100;
+        },
+
+        _getTotalInput(key, panel) {
+            return document.getElementById(panel?.totalInputId || (key + '_late_total_amount'));
+        },
+
+        _getTotalWarn(key, panel) {
+            return document.getElementById(panel?.totalWarnId || (key + '_late_total_warn'));
+        },
+
         registerPanel(key, config) {
             this._panels[key] = {
                 ...config,
@@ -93,10 +105,20 @@
             panel.lastAutoTotal = 0;
             const waiveBox = document.getElementById(panel.waiveId);
             const input = document.getElementById(panel.inputId);
+            const totalInput = this._getTotalInput(key, panel);
+            const totalWarn = this._getTotalWarn(key, panel);
             if (waiveBox) waiveBox.checked = false;
             if (input) {
                 input.disabled = false;
                 input.value = 0;
+            }
+            if (totalInput) {
+                totalInput.disabled = false;
+                totalInput.value = this._round2(typeof panel.getBaseAmount === 'function' ? panel.getBaseAmount() : 0);
+            }
+            if (totalWarn) {
+                totalWarn.classList.add('hidden');
+                totalWarn.textContent = '';
             }
         },
 
@@ -114,6 +136,8 @@
             const closeBtn = document.getElementById(panel.closeBtnId);
             const notice = document.getElementById(panel.noticeId);
             const input = document.getElementById(panel.inputId);
+            const totalInput = this._getTotalInput(key, panel);
+            const totalWarn = this._getTotalWarn(key, panel);
             const waiveBox = document.getElementById(panel.waiveId);
             if (!box || !input) return;
 
@@ -122,6 +146,10 @@
                 if (toggleWrap) toggleWrap.classList.add('hidden');
                 if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
                 input.value = 0;
+                if (totalWarn) {
+                    totalWarn.classList.add('hidden');
+                    totalWarn.textContent = '';
+                }
                 this.updatePanelSummary(key);
                 return;
             }
@@ -140,6 +168,7 @@
                 if (!waiveBox || !waiveBox.checked) {
                     input.disabled = false;
                     input.value = autoTotal;
+                    if (totalInput) totalInput.disabled = false;
                 }
             } else if (panel.manualOpen) {
                 box.classList.remove('hidden');
@@ -157,6 +186,7 @@
                 if (!waiveBox || !waiveBox.checked) {
                     input.disabled = false;
                     input.value = 0;
+                    if (totalInput) totalInput.disabled = false;
                 }
             }
 
@@ -173,10 +203,12 @@
             const closeBtn = document.getElementById(panel.closeBtnId);
             const notice = document.getElementById(panel.noticeId);
             const input = document.getElementById(panel.inputId);
+            const totalInput = this._getTotalInput(key, panel);
             const waiveBox = document.getElementById(panel.waiveId);
 
             if (waiveBox) waiveBox.checked = false;
             if (input) input.disabled = false;
+            if (totalInput) totalInput.disabled = false;
             if (box) box.classList.remove('hidden');
             if (toggleWrap) toggleWrap.classList.add('hidden');
             if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'true');
@@ -202,12 +234,19 @@
             const toggleWrap = document.getElementById(panel.toggleWrapId);
             const toggleBtn = document.getElementById(panel.toggleBtnId);
             const input = document.getElementById(panel.inputId);
+            const totalInput = this._getTotalInput(key, panel);
+            const totalWarn = this._getTotalWarn(key, panel);
             const waiveBox = document.getElementById(panel.waiveId);
 
             if (waiveBox) waiveBox.checked = false;
             if (input) {
                 input.disabled = false;
                 input.value = 0;
+            }
+            if (totalInput) totalInput.disabled = false;
+            if (totalWarn) {
+                totalWarn.classList.add('hidden');
+                totalWarn.textContent = '';
             }
             if (box) box.classList.add('hidden');
             if (toggleWrap) toggleWrap.classList.remove('hidden');
@@ -222,12 +261,20 @@
             const panel = this._panels[key];
             if (!panel) return;
             const input = document.getElementById(panel.inputId);
+            const totalInput = this._getTotalInput(key, panel);
+            const totalWarn = this._getTotalWarn(key, panel);
             if (!input) return;
             if (checked) {
                 input.value = 0;
                 input.disabled = true;
+                if (totalInput) totalInput.disabled = true;
+                if (totalWarn) {
+                    totalWarn.classList.add('hidden');
+                    totalWarn.textContent = '';
+                }
             } else {
                 input.disabled = false;
+                if (totalInput) totalInput.disabled = false;
                 if (typeof recalculateFn === 'function') {
                     recalculateFn();
                 }
@@ -235,15 +282,98 @@
             this.updatePanelSummary(key);
         },
 
-        updatePanelSummary(key) {
+        onLateInputChanged(key) {
             const panel = this._panels[key];
             if (!panel) return;
-            const base = typeof panel.getBaseAmount === 'function' ? (Number(panel.getBaseAmount()) || 0) : 0;
+            const totalWarn = this._getTotalWarn(key, panel);
+            if (totalWarn) {
+                totalWarn.classList.add('hidden');
+                totalWarn.textContent = '';
+            }
+            this.updatePanelSummary(key, { source: 'late' });
+        },
+
+        onTotalInputChanged(key) {
+            const panel = this._panels[key];
+            if (!panel) return;
+            const input = document.getElementById(panel.inputId);
+            const totalInput = this._getTotalInput(key, panel);
+            const totalWarn = this._getTotalWarn(key, panel);
+            const waiveBox = document.getElementById(panel.waiveId);
+            if (!input || !totalInput) return;
+
+            if (waiveBox && waiveBox.checked) {
+                waiveBox.checked = false;
+                input.disabled = false;
+            }
+
+            const base = this._round2(typeof panel.getBaseAmount === 'function' ? panel.getBaseAmount() : 0);
+            const raw = totalInput.value;
+
+            if (raw === '' || isNaN(Number(raw))) {
+                input.value = 0;
+                if (totalWarn) {
+                    totalWarn.classList.remove('hidden');
+                    totalWarn.textContent = 'Minimal sebesar tagihan ' + this.formatCurrency(base) + '.';
+                }
+                this.updatePanelSummary(key, { source: 'total' });
+                return;
+            }
+
+            const totalVal = Number(raw);
+            if (totalVal < base) {
+                input.value = 0;
+                if (totalWarn) {
+                    totalWarn.classList.remove('hidden');
+                    totalWarn.textContent = 'Kurang dari tagihan pokok (' + this.formatCurrency(base) + '); ubah nominal di atas jika bayar sebagian.';
+                }
+            } else {
+                if (totalWarn) {
+                    totalWarn.classList.add('hidden');
+                    totalWarn.textContent = '';
+                }
+                input.value = this._round2(totalVal - base);
+            }
+
+            this.updatePanelSummary(key, { source: 'total' });
+        },
+
+        onTotalInputBlur(key) {
+            const panel = this._panels[key];
+            if (!panel) return;
+            const input = document.getElementById(panel.inputId);
+            const totalInput = this._getTotalInput(key, panel);
+            const totalWarn = this._getTotalWarn(key, panel);
             const waive = document.getElementById(panel.waiveId)?.checked;
-            const late = waive ? 0 : (Number(document.getElementById(panel.inputId)?.value) || 0);
+            if (!input || !totalInput) return;
+
+            const base = this._round2(typeof panel.getBaseAmount === 'function' ? panel.getBaseAmount() : 0);
+            const late = waive ? 0 : Math.max(0, this._round2(input.value));
+            totalInput.value = this._round2(base + late);
+            if (totalWarn) {
+                totalWarn.classList.add('hidden');
+                totalWarn.textContent = '';
+            }
+            this.updatePanelSummary(key, { source: 'late' });
+        },
+
+        updatePanelSummary(key, options = {}) {
+            const panel = this._panels[key];
+            if (!panel) return;
+            const base = this._round2(typeof panel.getBaseAmount === 'function' ? panel.getBaseAmount() : 0);
+            const waive = document.getElementById(panel.waiveId)?.checked;
+            const late = waive ? 0 : Math.max(0, this._round2(document.getElementById(panel.inputId)?.value));
+            const total = this._round2(base + late);
+
             const totalEl = document.getElementById(panel.totalOutflowId);
             if (totalEl) {
-                totalEl.textContent = this.formatCurrency(base + late);
+                totalEl.textContent = this.formatCurrency(total);
+            }
+
+            const totalInput = this._getTotalInput(key, panel);
+            if (totalInput && options.source !== 'total' && document.activeElement !== totalInput) {
+                totalInput.value = total;
+                totalInput.disabled = Boolean(waive);
             }
         },
 

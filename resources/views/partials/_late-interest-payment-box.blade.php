@@ -6,10 +6,13 @@
     $closeBtnId = $closeBtnId ?? ($key.'LateCloseBtn');
     $noticeId = $noticeId ?? ($key.'LateNotice');
     $inputId = $inputId ?? ($key.'_late_interest_amount');
+    $totalInputId = $totalInputId ?? ($key.'_late_total_amount');
+    $totalWarnId = $totalWarnId ?? ($key.'_late_total_warn');
     $waiveId = $waiveId ?? ($key.'_waive_late');
     $totalOutflowId = $totalOutflowId ?? ($key.'TotalOutflowText');
     $title = $title ?? 'Denda / Bunga Keterlambatan';
     $outflowLabel = $outflowLabel ?? 'Total Keluar dari Rekening:';
+    $outflowInputLabel = $outflowInputLabel ?? 'Total Dibayar / Keluar (Rp)';
     $initialOpen = (bool) ($initialOpen ?? false);
     $initialNotice = $initialNotice ?? '';
     $initialAmount = $initialAmount ?? 0;
@@ -65,21 +68,46 @@
 
     <div id="{{ $noticeId }}" class="text-[11px] text-charcoal/85 leading-relaxed">{{ $initialNotice }}</div>
 
-    <div>
-        <label for="{{ $inputId }}" class="block text-[11px] font-semibold text-charcoal mb-1">
-            Nominal Denda / Bunga Keterlambatan (Rp)
-        </label>
-        <input
-            type="number"
-            name="late_interest_amount"
-            id="{{ $inputId }}"
-            min="0"
-            step="any"
-            value="{{ $initialAmount }}"
-            oninput="window.ArusLateInterest.updatePanelSummary('{{ $key }}')"
-            class="field-input w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-xs font-mono font-bold focus-visible:outline-2 focus-visible:outline-forest"
-        >
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
+        <div>
+            <label for="{{ $inputId }}" class="block text-[11px] font-semibold text-charcoal mb-1">
+                Denda / Bunga Telat (Rp)
+            </label>
+            <input
+                type="number"
+                name="late_interest_amount"
+                id="{{ $inputId }}"
+                min="0"
+                step="any"
+                value="{{ $initialAmount }}"
+                oninput="window.ArusLateInterest.onLateInputChanged('{{ $key }}')"
+                onfocus="this.select()"
+                class="field-input w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-xs font-mono font-bold focus-visible:outline-2 focus-visible:outline-forest"
+            >
+        </div>
+
+        <div>
+            <label for="{{ $totalInputId }}" class="block text-[11px] font-semibold text-charcoal mb-1">
+                {{ $outflowInputLabel }}
+            </label>
+            <input
+                type="number"
+                id="{{ $totalInputId }}"
+                min="0"
+                step="any"
+                value="0"
+                oninput="window.ArusLateInterest.onTotalInputChanged('{{ $key }}')"
+                onblur="window.ArusLateInterest.onTotalInputBlur('{{ $key }}')"
+                onfocus="this.select()"
+                class="field-input w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-xs font-mono font-bold focus-visible:outline-2 focus-visible:outline-forest"
+            >
+            <div id="{{ $totalWarnId }}" class="hidden mt-1 text-[10.5px] font-medium text-red dark:text-red-300 leading-tight"></div>
+        </div>
     </div>
+
+    <p class="text-[10.5px] text-charcoal/75 leading-relaxed">
+        Isi nominal denda langsung, atau ketik total yang dibayarkan di kolom kanan untuk menghitung selisih dendanya otomatis.
+    </p>
 
     <div class="pt-2 border-t border-amber-500/25 flex items-center justify-between gap-2 text-xs">
         <span class="text-charcoal/85 font-semibold">{{ $outflowLabel }}</span>
