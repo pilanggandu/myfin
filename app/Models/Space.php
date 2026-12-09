@@ -212,6 +212,11 @@ class Space extends Model
         return $this->hasMany(CreditFacility::class);
     }
 
+    public function creditLimitHistories(): HasMany
+    {
+        return $this->hasMany(CreditLimitHistory::class);
+    }
+
     public function installmentPlans(): HasMany
     {
         return $this->hasMany(InstallmentPlan::class);

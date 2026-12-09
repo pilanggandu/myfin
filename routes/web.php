@@ -215,6 +215,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/credit/facilities', [CreditFacilityController::class, 'store'])->name('credit.facilities.store');
     Route::put('/credit/facilities/{facility}', [CreditFacilityController::class, 'update'])->name('credit.facilities.update');
     Route::delete('/credit/facilities/{facility}', [CreditFacilityController::class, 'destroy'])->name('credit.facilities.destroy');
+    Route::post('/credit/facilities/{facility}/extra-limit', [CreditFacilityController::class, 'applyExtraLimit'])->name('credit.facilities.extraLimit');
+    Route::delete('/credit/facilities/{facility}/extra-limit', [CreditFacilityController::class, 'removeExtraLimit'])->name('credit.facilities.extraLimit.destroy');
+    Route::post('/credit/facilities/{facility}/new-limit', [CreditFacilityController::class, 'applyNewLimit'])->name('credit.facilities.newLimit');
     Route::get('/credit/payoff-planner', [DebtPayoffController::class, 'index'])->name('credit.payoff.index');
     Route::post('/credit/payoff-planner/simulate', [DebtPayoffController::class, 'simulate'])->name('credit.payoff.simulate');
     Route::get('/credit/accounts/{creditAccount}/statement', [CreditAccountController::class, 'statement'])->name('credit.accounts.statement');
@@ -223,6 +226,9 @@ Route::middleware('auth')->group(function () {
     Route::put('/credit/accounts/{creditAccount}', [CreditAccountController::class, 'update'])->name('credit.accounts.update');
     Route::delete('/credit/accounts/{creditAccount}', [CreditAccountController::class, 'destroy'])->name('credit.accounts.destroy');
     Route::post('/credit/accounts/{creditAccount}/unarchive', [CreditAccountController::class, 'unarchive'])->name('credit.accounts.unarchive');
+    Route::post('/credit/accounts/{creditAccount}/extra-limit', [CreditAccountController::class, 'applyExtraLimit'])->name('credit.accounts.extraLimit');
+    Route::delete('/credit/accounts/{creditAccount}/extra-limit', [CreditAccountController::class, 'removeExtraLimit'])->name('credit.accounts.extraLimit.destroy');
+    Route::post('/credit/accounts/{creditAccount}/new-limit', [CreditAccountController::class, 'applyNewLimit'])->name('credit.accounts.newLimit');
 
     Route::get('/credit/purchases/create', [InstallmentController::class, 'create'])->name('credit.purchases.create');
     Route::post('/credit/purchases', [InstallmentController::class, 'store'])->name('credit.purchases.store');

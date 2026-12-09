@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Credit;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Credit\ApplyExtraLimitRequest;
+use App\Http\Requests\Credit\ApplyNewLimitRequest;
 use App\Http\Requests\Credit\PayCreditBillRequest;
 use App\Http\Requests\Credit\StoreCreditAccountRequest;
 use App\Http\Requests\Credit\UpdateCreditAccountRequest;
@@ -49,8 +51,14 @@ class CreditAccountController extends Controller
             ->get();
 
         $creditFacilities = $space->creditFacilities()
-            ->with(['creditAccounts' => fn ($q) => $q->active()])
+            ->with(['space', 'creditAccounts' => fn ($q) => $q->active()->with('space')])
             ->orderBy('name', 'asc')
+            ->get();
+
+        $limitHistories = $space->creditLimitHistories()
+            ->with(['creditAccount', 'creditFacility', 'creator'])
+            ->latestFirst()
+            ->take(15)
             ->get();
 
         $activePlansQuery = $space->installmentPlans()
@@ -142,6 +150,7 @@ class CreditAccountController extends Controller
         return view('credit.index', compact(
             'creditAccounts',
             'creditFacilities',
+            'limitHistories',
             'activePlans',
             'completedPlans',
             'totalCreditLimit',
@@ -286,6 +295,39 @@ class CreditAccountController extends Controller
 
         return redirect()->route('credit.index', ['tab' => 'accounts'])
             ->with('status', 'Akun kredit berhasil diaktifkan kembali.');
+    }
+
+    public function applyExtraLimit(ApplyExtraLimitRequest $request, CreditAccount $creditAccount): RedirectResponse
+    {
+        Gate::authorize('update', $creditAccount);
+        $space = app('currentSpace');
+
+        $updated = $this->creditService->applyExtraLimitToAccount($space, auth()->user(), $creditAccount, $request->validated());
+
+        return redirect()->route('credit.index', ['tab' => 'accounts'])
+            ->with('status', "Advanced Extra Limit untuk \"{$updated->name}\" berhasil disimpan.");
+    }
+
+    public function removeExtraLimit(Request $request, CreditAccount $creditAccount): RedirectResponse
+    {
+        Gate::authorize('update', $creditAccount);
+        $space = app('currentSpace');
+
+        $this->creditService->removeExtraLimitFromAccount($space, auth()->user(), $creditAccount, $request->input('notes'));
+
+        return redirect()->route('credit.index', ['tab' => 'accounts'])
+            ->with('status', "Extra Limit untuk \"{$creditAccount->name}\" telah dinonaktifkan.");
+    }
+
+    public function applyNewLimit(ApplyNewLimitRequest $request, CreditAccount $creditAccount): RedirectResponse
+    {
+        Gate::authorize('update', $creditAccount);
+        $space = app('currentSpace');
+
+        $this->creditService->applyNewLimitToAccount($space, auth()->user(), $creditAccount, $request->validated());
+
+        return redirect()->route('credit.index', ['tab' => 'accounts'])
+            ->with('status', "New Limit untuk \"{$creditAccount->name}\" berhasil diperbarui.");
     }
 
     private function constrainVisibleRecurringSchedules(mixed $query): mixed

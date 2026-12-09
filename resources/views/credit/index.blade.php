@@ -286,6 +286,14 @@
                                             <span class="text-[11px] px-2 py-0.5 rounded font-bold {{ $facPercent > 80 ? 'bg-red/10 text-red' : 'bg-forest/10 text-forest' }}">
                                                 {{ $facPercent }}% Terpakai
                                             </span>
+                                            <button
+                                                type="button"
+                                                onclick="openLimitManagerModal({ kind: 'facility', id: {{ $fac->id }}, name: '{{ addslashes($fac->name) }}', isSharedNoSub: false, permanentLimit: {{ $fac->permanentLimit() }}, temporaryLimit: {{ (float) ($fac->temporary_limit ?? 0) }}, hasActiveTemp: {{ $fac->hasActiveTemporaryLimit() ? 'true' : 'false' }}, startsAt: '{{ $fac->temporary_limit_starts_at?->toDateString() ?? '' }}', expiresAt: '{{ $fac->temporary_limit_expires_at?->toDateString() ?? '' }}', tempNotes: '{{ addslashes($fac->temporary_limit_notes ?? '') }}', currentLiability: {{ $facLiability }} })"
+                                                class="px-2 py-0.5 rounded border border-forest/30 bg-forest/10 text-forest hover:bg-forest hover:text-white transition inline-flex items-center justify-center cursor-pointer text-[11px] font-bold"
+                                                title="Kelola New Limit & Extra Limit Fasilitas"
+                                            >
+                                                Kelola Limit
+                                            </button>
                                             <button 
                                                 type="button" 
                                                 onclick="openEditCreditFacilityModal({{ json_encode($fac) }})" 
@@ -309,10 +317,10 @@
                                         <div class="h-full rounded-full transition-all duration-300 {{ $facPercent > 80 ? 'bg-red' : 'bg-forest' }}" style="width: {{ $facPercent }}%"></div>
                                     </div>
 
-                                    <div class="grid grid-cols-3 gap-2 text-xs border-t border-line/50 pt-2.5 mb-3">
+                                    <div class="grid grid-cols-3 gap-2 text-xs border-t border-line/50 pt-2.5 mb-2">
                                         <div>
                                             <span class="text-[10px] text-muted block">Total Plafon:</span>
-                                            <span class="font-bold text-charcoal privacy-balance" data-raw-value="{{ $fac->formatted_total_limit }}">{{ $fac->formatted_total_limit }}</span>
+                                            <span class="font-bold text-charcoal privacy-balance" data-raw-value="{{ $fac->formatted_effective_limit }}">{{ $fac->formatted_effective_limit }}</span>
                                         </div>
                                         <div>
                                             <span class="text-[10px] text-muted block">Total Terpakai:</span>
@@ -323,6 +331,29 @@
                                             <span class="font-bold text-forest privacy-balance" data-raw-value="{{ $fac->formatted_available_limit }}">{{ $fac->formatted_available_limit }}</span>
                                         </div>
                                     </div>
+                                    @if ($fac->hasActiveTemporaryLimit())
+                                        <div class="mb-2.5 text-[11px] flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-300">
+                                            <span>
+                                                Permanen {{ $fac->formatted_total_limit }} + Extra Limit <strong class="font-mono">+{{ $fac->formatted_temporary_limit }}</strong>
+                                                @if ($fac->temporary_limit_expires_at)
+                                                    (s.d. {{ $fac->temporary_limit_expires_at->format('d M Y') }})
+                                                @endif
+                                            </span>
+                                            <form method="POST" action="{{ route('credit.facilities.extraLimit.destroy', $fac) }}">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="text-[10px] font-bold underline hover:text-red cursor-pointer">Hapus Extra</button>
+                                            </form>
+                                        </div>
+                                    @elseif ($fac->isTemporaryLimitScheduled())
+                                        <div class="mb-2.5 text-[11px] px-2.5 py-1.5 rounded-lg bg-sky-500/10 border border-sky-500/20 text-sky-700 dark:text-sky-300">
+                                            Extra Limit terjadwal +Rp {{ number_format($fac->temporary_limit, fmod($fac->temporary_limit, 1.0) == 0.0 ? 0 : 2, ',', '.') }} mulai {{ $fac->temporary_limit_starts_at?->format('d M Y') }}
+                                        </div>
+                                    @elseif ($fac->isTemporaryLimitExpired())
+                                        <div class="mb-2.5 text-[10px] text-muted">
+                                            • Extra limit fasilitas berakhir {{ $fac->temporary_limit_expires_at?->format('d M Y') }}
+                                        </div>
+                                    @endif
 
                                     <!-- Kartu Anggota -->
                                     <div class="border-t border-dashed border-line/60 pt-2">
@@ -445,6 +476,16 @@
                                         <div class="flex justify-between items-center text-[11px] text-emerald-700 dark:text-emerald-400 -mt-1 pl-2">
                                             <span>• Temp. Limit{{ $account->temporary_limit_expires_at ? ' (s.d. '.$account->temporary_limit_expires_at->format('d M Y').')' : '' }}:</span>
                                             <span class="font-semibold privacy-balance" data-raw-value="+{{ $account->formatted_temporary_limit }}">+{{ $account->formatted_temporary_limit }}</span>
+                                        </div>
+                                        @if ($account->temporary_limit_notes)
+                                            <div class="text-[10px] text-muted -mt-1 pl-2 italic truncate" title="{{ $account->temporary_limit_notes }}">
+                                                • Catatan: {{ $account->temporary_limit_notes }}
+                                            </div>
+                                        @endif
+                                    @elseif ($account->isTemporaryLimitScheduled())
+                                        <div class="flex justify-between items-center text-[11px] text-sky-700 dark:text-sky-300 -mt-1 pl-2">
+                                            <span>• Extra Limit Terjadwal ({{ $account->temporary_limit_starts_at?->format('d M Y') }}):</span>
+                                            <span class="font-semibold">+Rp {{ number_format($account->temporary_limit, fmod($account->temporary_limit, 1.0) == 0.0 ? 0 : 2, ',', '.') }}</span>
                                         </div>
                                     @elseif ($account->isTemporaryLimitExpired())
                                         <div class="flex justify-between items-center text-[10px] text-muted -mt-1 pl-2">
@@ -600,9 +641,9 @@
                                 </div>
                             @endif
 
-                            <!-- Secondary Utilities (Edit, Jadwal, Arsip) -->
+                            <!-- Secondary Utilities (Edit, Kelola Limit, Jadwal, Arsip) -->
                             <div class="flex items-center justify-between gap-2 text-xs pt-0.5">
-                                <div class="flex items-center gap-2.5 text-muted">
+                                <div class="flex items-center gap-2.5 text-muted flex-wrap">
                                     <button 
                                         type="button" 
                                         onclick="openEditCreditAccountModal({{ json_encode($account) }})" 
@@ -610,6 +651,19 @@
                                     >
                                         Edit
                                     </button>
+                                    @if (! $isLoanAccount && ! $account->isArchived())
+                                        @php
+                                            $isSharedNoSub = $account->isSharedFacility() && ($account->sub_limit === null || $account->sub_limit <= 0);
+                                        @endphp
+                                        <span class="text-line select-none">•</span>
+                                        <button
+                                            type="button"
+                                            onclick="openLimitManagerModal({ kind: 'account', id: {{ $account->id }}, name: '{{ addslashes($account->name) }}', isSharedNoSub: {{ $isSharedNoSub ? 'true' : 'false' }}, facilityName: '{{ addslashes($account->creditFacility?->name ?? '') }}', permanentLimit: {{ $account->permanentLimit() }}, temporaryLimit: {{ (float) ($account->temporary_limit ?? 0) }}, hasActiveTemp: {{ $account->hasActiveTemporaryLimit() ? 'true' : 'false' }}, startsAt: '{{ $account->temporary_limit_starts_at?->toDateString() ?? '' }}', expiresAt: '{{ $account->temporary_limit_expires_at?->toDateString() ?? '' }}', tempNotes: '{{ addslashes($account->temporary_limit_notes ?? '') }}', currentLiability: {{ $liability }} })"
+                                            class="text-forest hover:underline font-semibold py-1 min-h-[36px] inline-flex items-center cursor-pointer transition focus:outline-none focus:underline"
+                                        >
+                                            Kelola Limit
+                                        </button>
+                                    @endif
                                     @if ($primaryPaymentSchedule)
                                         <span class="text-line select-none">•</span>
                                         <a 
@@ -652,6 +706,78 @@
                     </div>
                 @endforeach
             </div>
+
+            @if ($limitHistories->isNotEmpty())
+                <div class="mt-8 panel-card p-5">
+                    <div class="flex items-center justify-between gap-2 pb-3 border-b border-line mb-4">
+                        <div>
+                            <h3 class="font-serif text-base text-charcoal font-medium">Riwayat Perubahan Limit</h3>
+                            <p class="text-xs text-muted">Catatan Upgrade, Downgrade, dan Extra Limit akun kartu maupun plafon gabungan.</p>
+                        </div>
+                        <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-cream border border-line text-muted">{{ $limitHistories->count() }} Catatan Terbaru</span>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs border-collapse">
+                            <thead>
+                                <tr class="border-b border-line text-[11px] text-muted uppercase tracking-wider">
+                                    <th class="py-2 pr-3 font-semibold">Tanggal</th>
+                                    <th class="py-2 px-3 font-semibold">Akun / Fasilitas</th>
+                                    <th class="py-2 px-3 font-semibold">Jenis Perubahan</th>
+                                    <th class="py-2 px-3 font-semibold text-right">Limit Lama &rarr; Baru</th>
+                                    <th class="py-2 px-3 font-semibold text-right">Selisih</th>
+                                    <th class="py-2 pl-3 font-semibold">Keterangan / Masa Berlaku</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-line/60">
+                                @foreach ($limitHistories as $hist)
+                                    @php
+                                        $badgeCls = match ($hist->change_type) {
+                                            'upgrade' => 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20',
+                                            'downgrade' => 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20',
+                                            'extra_limit' => 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/20',
+                                            default => 'bg-muted/10 text-muted border-line',
+                                        };
+                                    @endphp
+                                    <tr class="hover:bg-cream/30 transition">
+                                        <td class="py-2.5 pr-3 whitespace-nowrap font-mono text-muted">{{ $hist->effective_date?->format('d M Y') }}</td>
+                                        <td class="py-2.5 px-3 font-semibold text-charcoal whitespace-nowrap">
+                                            {{ $hist->targetName() }}
+                                            @if ($hist->creditFacility && ! $hist->creditAccount)
+                                                <span class="text-[10px] text-muted font-normal">(Fasilitas)</span>
+                                            @endif
+                                        </td>
+                                        <td class="py-2.5 px-3 whitespace-nowrap">
+                                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border {{ $badgeCls }}">
+                                                {{ $hist->changeTypeLabel() }}
+                                            </span>
+                                        </td>
+                                        <td class="py-2.5 px-3 text-right whitespace-nowrap font-mono">
+                                            <span class="text-muted privacy-balance" data-raw-value="{{ $hist->formatted_previous_limit }}">{{ $hist->formatted_previous_limit }}</span>
+                                            <span class="mx-1 text-muted">&rarr;</span>
+                                            <span class="font-bold text-charcoal privacy-balance" data-raw-value="{{ $hist->formatted_new_limit }}">{{ $hist->formatted_new_limit }}</span>
+                                        </td>
+                                        <td class="py-2.5 px-3 text-right whitespace-nowrap font-mono font-bold {{ $hist->delta_amount >= 0 ? 'text-forest' : 'text-red' }}">
+                                            <span class="privacy-balance" data-raw-value="{{ $hist->formatted_delta_amount }}">{{ $hist->formatted_delta_amount }}</span>
+                                        </td>
+                                        <td class="py-2.5 pl-3 text-muted">
+                                            @if ($hist->change_type === 'extra_limit' && ($hist->starts_at || $hist->expires_at))
+                                                <span class="text-[11px] font-mono block text-charcoal">
+                                                    Berlaku: {{ $hist->starts_at?->format('d M Y') ?? 'Langsung' }} &ndash; {{ $hist->expires_at?->format('d M Y') ?? 'Tanpa batas' }}
+                                                </span>
+                                            @endif
+                                            @if ($hist->notes)
+                                                <span class="text-[11px]">{{ $hist->notes }}</span>
+                                            @elseif (! $hist->starts_at && ! $hist->expires_at)
+                                                <span class="text-[11px] text-muted/70">-</span>
+                                            @endif
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            @endif
         @endif
 
     <!-- Tab 2: Cicilan Berjalan -->
@@ -1133,6 +1259,226 @@
                     </button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- Modal Kelola Limit: New Limit (Upgrade / Downgrade) & Advanced Limit (Extra Limit) -->
+    <div id="limitManagerModal" role="dialog" aria-modal="true" aria-labelledby="limitManagerModalTitle" onclick="if (event.target === this) closeLimitManagerModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60 backdrop-blur-xs">
+        <div class="panel-card bg-panel w-full max-w-lg rounded-2xl border border-line shadow-2xl p-4 sm:p-6 relative my-3 sm:my-0 max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto">
+            <div class="flex items-center justify-between gap-2 pb-3 border-b border-line mb-4">
+                <div class="min-w-0">
+                    <h3 id="limitManagerModalTitle" class="font-serif text-lg text-charcoal font-medium truncate">Kelola Limit</h3>
+                    <p id="limitManagerSubtitle" class="text-xs text-muted truncate"></p>
+                </div>
+                <button type="button" onclick="closeLimitManagerModal()" class="w-11 h-11 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-muted hover:text-charcoal hover:bg-cream cursor-pointer shrink-0" aria-label="Tutup modal">✕</button>
+            </div>
+
+            <!-- Ringkasan Limit Saat Ini -->
+            <div class="grid grid-cols-3 gap-2 p-3 rounded-xl border border-line bg-cream/40 text-xs mb-4">
+                <div>
+                    <span class="text-[10px] text-muted uppercase font-bold block">Limit Permanen</span>
+                    <span id="lmCurrentPermanent" class="font-mono font-bold text-charcoal">Rp 0</span>
+                </div>
+                <div>
+                    <span class="text-[10px] text-muted uppercase font-bold block">Extra Limit</span>
+                    <span id="lmCurrentExtra" class="font-mono font-bold text-emerald-700 dark:text-emerald-400">Rp 0</span>
+                </div>
+                <div>
+                    <span class="text-[10px] text-muted uppercase font-bold block">Terpakai</span>
+                    <span id="lmCurrentLiability" class="font-mono font-bold text-amber-600 dark:text-amber-400">Rp 0</span>
+                </div>
+            </div>
+
+            <!-- Tab Switcher -->
+            <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-cream border border-line mb-4 text-xs font-bold">
+                <button type="button" id="lmTabNewBtn" onclick="switchLimitManagerTab('new')" class="py-2 px-3 rounded-lg bg-forest text-white transition cursor-pointer">
+                    New Limit (Upgrade/Downgrade)
+                </button>
+                <button type="button" id="lmTabExtraBtn" onclick="switchLimitManagerTab('extra')" class="py-2 px-3 rounded-lg text-muted hover:text-charcoal transition cursor-pointer">
+                    Advanced Limit (Extra)
+                </button>
+            </div>
+
+            <!-- TAB 1: NEW LIMIT (UPGRADE / DOWNGRADE) -->
+            <form id="newLimitForm" method="POST" action="" class="space-y-4">
+                @csrf
+                <input type="hidden" name="action_type" id="nl_action_type" value="upgrade">
+                <input type="hidden" name="input_mode" id="nl_input_mode" value="target">
+
+                <div id="nlSharedNotice" class="hidden p-2.5 rounded-lg border border-sky-500/30 bg-sky-50/70 dark:bg-sky-950/20 text-[11px] text-sky-800 dark:text-sky-300">
+                    Kartu ini memakai plafon Limit Gabungan tanpa sub-limit. Perubahan New Limit akan memperbarui total plafon fasilitas <strong id="nlSharedFacilityName"></strong>.
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 text-xs">
+                    <button type="button" id="nlBtnUpgrade" onclick="setNewLimitAction('upgrade')" class="p-2.5 rounded-lg border border-forest bg-forest/10 text-forest font-bold transition cursor-pointer text-left">
+                        <span class="block">↑ Upgrade Limit</span>
+                        <span class="text-[10px] font-normal text-muted">Naikkan limit permanen</span>
+                    </button>
+                    <button type="button" id="nlBtnDowngrade" onclick="setNewLimitAction('downgrade')" class="p-2.5 rounded-lg border border-line bg-panel text-charcoal font-bold transition cursor-pointer text-left">
+                        <span class="block">↓ Downgrade Limit</span>
+                        <span class="text-[10px] font-normal text-muted">Turunkan limit permanen</span>
+                    </button>
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                        <label id="nlAmountLabel" for="nl_amount_input" class="block text-xs font-semibold text-charcoal">
+                            Target Limit Baru Permanen (Rp) <span class="text-red">*</span>
+                        </label>
+                        <div class="inline-flex rounded-md border border-line overflow-hidden text-[10px] font-bold">
+                            <button type="button" id="nlModeTargetBtn" onclick="setNewLimitInputMode('target')" class="px-2 py-0.5 bg-forest text-white cursor-pointer">Target Baru</button>
+                            <button type="button" id="nlModeDeltaBtn" onclick="setNewLimitInputMode('delta')" class="px-2 py-0.5 bg-panel text-muted hover:text-charcoal cursor-pointer">Nominal +/-</button>
+                        </div>
+                    </div>
+                    <input
+                        type="number"
+                        id="nl_amount_input"
+                        required
+                        min="0"
+                        step="any"
+                        oninput="recalculateNewLimitPreview()"
+                        onfocus="this.select()"
+                        class="w-full px-3 py-2.5 text-sm border border-line rounded-lg bg-panel text-charcoal font-mono font-bold focus:outline-none focus:ring-1 focus:ring-forest"
+                    >
+                    <input type="hidden" name="new_limit" id="nl_hidden_new_limit" value="">
+                    <input type="hidden" name="adjustment_amount" id="nl_hidden_adjustment_amount" value="">
+                </div>
+
+                <!-- Live Preview New Limit -->
+                <div class="p-3 rounded-xl border border-line bg-cream/30 text-xs space-y-1.5">
+                    <div class="flex justify-between">
+                        <span class="text-muted">Perubahan Permanen:</span>
+                        <span id="nlPreviewTransition" class="font-mono font-bold text-charcoal">-</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-muted">Selisih (Delta):</span>
+                        <span id="nlPreviewDelta" class="font-mono font-bold text-forest">Rp 0</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-muted">Estimasi Sisa Limit Baru:</span>
+                        <span id="nlPreviewAvailable" class="font-mono font-bold text-forest">Rp 0</span>
+                    </div>
+                </div>
+
+                <div id="nlOverLimitWarning" class="hidden p-2.5 rounded-lg border border-amber-500/40 bg-amber-50/70 dark:bg-amber-950/20 text-[11px] text-amber-800 dark:text-amber-300">
+                    Limit permanen baru berada di bawah kewajiban terpakai saat ini. Sisa limit tersedia akan menjadi <strong>Rp 0 (Over-Limit)</strong>.
+                </div>
+
+                <label id="nlResetExtraWrapper" class="hidden items-start gap-2.5 p-2.5 rounded-lg border border-line bg-panel cursor-pointer text-xs">
+                    <input type="checkbox" name="reset_extra_limit" id="nl_reset_extra_limit" value="1" onchange="recalculateNewLimitPreview()" class="mt-0.5 rounded border-line text-forest focus:ring-forest">
+                    <span>
+                        <strong class="block text-charcoal">Reset Extra Limit saat ini (Rp <span id="nlResetExtraAmt">0</span>)</strong>
+                        <span class="text-[11px] text-muted">Centang jika kenaikan permanen ini menggantikan Extra Limit sementara yang sedang aktif.</span>
+                    </span>
+                </label>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="nl_effective_date" class="block text-xs font-semibold text-charcoal mb-1">Tanggal Berlaku</label>
+                        <input
+                            type="date"
+                            name="effective_date"
+                            id="nl_effective_date"
+                            value="{{ (app('currentSpace') ? app('currentSpace')->now() : now())->toDateString() }}"
+                            class="w-full px-3 py-2 text-xs border border-line rounded-lg bg-panel text-charcoal focus:outline-none focus:ring-1 focus:ring-forest"
+                        >
+                    </div>
+                    <div>
+                        <label for="nl_notes" class="block text-xs font-semibold text-charcoal mb-1">Catatan (Opsional)</label>
+                        <input
+                            type="text"
+                            name="notes"
+                            id="nl_notes"
+                            placeholder="Contoh: Disetujui naik via CS bank"
+                            class="w-full px-3 py-2 text-xs border border-line rounded-lg bg-panel text-charcoal focus:outline-none focus:ring-1 focus:ring-forest"
+                        >
+                    </div>
+                </div>
+
+                <div class="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2 pt-4 border-t border-line">
+                    <button type="button" onclick="closeLimitManagerModal()" class="w-full sm:w-auto min-h-[44px] px-4 py-2 border border-line rounded-lg text-xs font-bold text-muted hover:text-charcoal bg-panel transition cursor-pointer">Batal</button>
+                    <button type="submit" id="btnSubmitNewLimit" class="w-full sm:w-auto min-h-[44px] px-5 py-2 border border-forest/30 bg-forest text-white rounded-lg text-xs font-bold hover:bg-forest-hover transition cursor-pointer">
+                        Simpan New Limit
+                    </button>
+                </div>
+            </form>
+
+            <!-- TAB 2: ADVANCED LIMIT (EXTRA LIMIT) -->
+            <div id="extraLimitSection" class="hidden space-y-4">
+                <form id="extraLimitForm" method="POST" action="" class="space-y-4">
+                    @csrf
+                    <input type="hidden" name="input_mode" id="el_input_mode" value="delta">
+
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-1.5">
+                            <label id="elAmountLabel" for="el_amount_input" class="block text-xs font-semibold text-charcoal">
+                                Tambahan Extra Limit (+Rp) <span class="text-red">*</span>
+                            </label>
+                            <div class="inline-flex rounded-md border border-line overflow-hidden text-[10px] font-bold">
+                                <button type="button" id="elModeDeltaBtn" onclick="setExtraLimitInputMode('delta')" class="px-2 py-0.5 bg-forest text-white cursor-pointer">Tambah (+Rp)</button>
+                                <button type="button" id="elModeTotalBtn" onclick="setExtraLimitInputMode('total')" class="px-2 py-0.5 bg-panel text-muted hover:text-charcoal cursor-pointer">Target Total</button>
+                            </div>
+                        </div>
+                        <input
+                            type="number"
+                            id="el_amount_input"
+                            required
+                            min="0.01"
+                            step="any"
+                            placeholder="Contoh: 5000000"
+                            oninput="recalculateExtraLimitPreview()"
+                            onfocus="this.select()"
+                            class="w-full px-3 py-2.5 text-sm border border-line rounded-lg bg-panel text-charcoal font-mono font-bold focus:outline-none focus:ring-1 focus:ring-forest"
+                        >
+                        <input type="hidden" name="extra_limit_amount" id="el_hidden_extra_amount" value="">
+                        <input type="hidden" name="target_total_limit" id="el_hidden_target_total" value="">
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="el_starts_at" class="block text-xs font-semibold text-charcoal mb-1">Mulai Berlaku (Opsional)</label>
+                            <input type="date" name="starts_at" id="el_starts_at" class="w-full px-3 py-2 text-xs border border-line rounded-lg bg-panel text-charcoal focus:outline-none focus:ring-1 focus:ring-forest">
+                            <span class="text-[10px] text-muted">Kosongkan untuk aktif hari ini</span>
+                        </div>
+                        <div>
+                            <label for="el_expires_at" class="block text-xs font-semibold text-charcoal mb-1">Berakhir Tanggal (Opsional)</label>
+                            <input type="date" name="expires_at" id="el_expires_at" class="w-full px-3 py-2 text-xs border border-line rounded-lg bg-panel text-charcoal focus:outline-none focus:ring-1 focus:ring-forest">
+                            <span class="text-[10px] text-muted">Otomatis berakhir lewat tgl ini</span>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="el_notes" class="block text-xs font-semibold text-charcoal mb-1">Catatan Extra Limit (Opsional)</label>
+                        <input type="text" name="notes" id="el_notes" placeholder="Contoh: Extra limit liburan luar negeri" class="w-full px-3 py-2 text-xs border border-line rounded-lg bg-panel text-charcoal focus:outline-none focus:ring-1 focus:ring-forest">
+                    </div>
+
+                    <div class="p-3 rounded-xl border border-line bg-cream/30 text-xs space-y-1.5">
+                        <div class="flex justify-between">
+                            <span class="text-muted">Total Limit Efektif:</span>
+                            <span id="elPreviewEffective" class="font-mono font-bold text-charcoal">Rp 0</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-muted">Estimasi Sisa Limit Tersedia:</span>
+                            <span id="elPreviewAvailable" class="font-mono font-bold text-forest">Rp 0</span>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2 pt-4 border-t border-line">
+                        <button type="button" onclick="closeLimitManagerModal()" class="w-full sm:w-auto min-h-[44px] px-4 py-2 border border-line rounded-lg text-xs font-bold text-muted hover:text-charcoal bg-panel transition cursor-pointer">Batal</button>
+                        <button type="submit" id="btnSubmitExtraLimit" class="w-full sm:w-auto min-h-[44px] px-5 py-2 border border-forest/30 bg-forest text-white rounded-lg text-xs font-bold hover:bg-forest-hover transition cursor-pointer">
+                            Simpan Extra Limit
+                        </button>
+                    </div>
+                </form>
+
+                <form id="removeExtraLimitForm" method="POST" action="" class="hidden pt-2 border-t border-dashed border-line">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="w-full min-h-[40px] px-4 py-2 rounded-lg border border-red/30 bg-red/10 text-red text-xs font-bold hover:bg-red hover:text-white transition cursor-pointer">
+                        Nonaktifkan &amp; Hapus Extra Limit Saat Ini
+                    </button>
+                </form>
+            </div>
         </div>
     </div>
 
@@ -1627,8 +1973,226 @@
             txt.innerHTML = '<span class="inline-block animate-spin mr-1">⏳</span> Memproses Pembayaran...';
         });
 
+        let limitManagerState = null;
+
+        function openLimitManagerModal(state) {
+            limitManagerState = state;
+            const prefix = state.kind === 'facility'
+                ? '/credit/facilities/' + state.id
+                : '/credit/accounts/' + state.id;
+
+            document.getElementById('limitManagerModalTitle').textContent = 'Kelola Limit: ' + state.name;
+            document.getElementById('limitManagerSubtitle').textContent = state.kind === 'facility'
+                ? 'Fasilitas Limit Gabungan (Pool Bersama)'
+                : (state.isSharedNoSub ? 'Menggunakan Plafon Bersama (' + state.facilityName + ')' : 'Atur New Limit permanen atau Extra Limit sementara');
+
+            document.getElementById('lmCurrentPermanent').textContent = window.ArusLateInterest.formatCurrency(state.permanentLimit);
+            document.getElementById('lmCurrentExtra').textContent = state.temporaryLimit > 0
+                ? '+' + window.ArusLateInterest.formatCurrency(state.temporaryLimit)
+                : 'Rp 0';
+            document.getElementById('lmCurrentLiability').textContent = window.ArusLateInterest.formatCurrency(state.currentLiability);
+
+            document.getElementById('newLimitForm').action = prefix + '/new-limit';
+            document.getElementById('extraLimitForm').action = prefix + '/extra-limit';
+            document.getElementById('removeExtraLimitForm').action = prefix + '/extra-limit';
+
+            const sharedNotice = document.getElementById('nlSharedNotice');
+            if (state.isSharedNoSub) {
+                sharedNotice.classList.remove('hidden');
+                document.getElementById('nlSharedFacilityName').textContent = state.facilityName;
+            } else {
+                sharedNotice.classList.add('hidden');
+            }
+
+            const resetWrap = document.getElementById('nlResetExtraWrapper');
+            const resetChk = document.getElementById('nl_reset_extra_limit');
+            if (state.temporaryLimit > 0 && !state.isSharedNoSub) {
+                resetWrap.classList.remove('hidden');
+                resetWrap.classList.add('flex');
+                document.getElementById('nlResetExtraAmt').textContent = Number(state.temporaryLimit).toLocaleString('id-ID');
+                resetChk.checked = false;
+            } else {
+                resetWrap.classList.add('hidden');
+                resetWrap.classList.remove('flex');
+                resetChk.checked = false;
+            }
+
+            const removeExtraForm = document.getElementById('removeExtraLimitForm');
+            if (state.temporaryLimit > 0) {
+                removeExtraForm.classList.remove('hidden');
+            } else {
+                removeExtraForm.classList.add('hidden');
+            }
+
+            document.getElementById('nl_notes').value = '';
+            document.getElementById('el_starts_at').value = state.startsAt || '';
+            document.getElementById('el_expires_at').value = state.expiresAt || '';
+            document.getElementById('el_notes').value = state.tempNotes || '';
+
+            setNewLimitAction('upgrade');
+            setNewLimitInputMode('target');
+            document.getElementById('nl_amount_input').value = state.permanentLimit > 0 ? state.permanentLimit : '';
+            recalculateNewLimitPreview();
+
+            setExtraLimitInputMode('delta');
+            document.getElementById('el_amount_input').value = state.temporaryLimit > 0 ? state.temporaryLimit : '';
+            recalculateExtraLimitPreview();
+
+            switchLimitManagerTab('new');
+            document.getElementById('limitManagerModal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('nl_amount_input').focus(), 50);
+        }
+
+        function closeLimitManagerModal() {
+            document.getElementById('limitManagerModal').classList.add('hidden');
+        }
+
+        function switchLimitManagerTab(tab) {
+            const newForm = document.getElementById('newLimitForm');
+            const extraSec = document.getElementById('extraLimitSection');
+            const btnNew = document.getElementById('lmTabNewBtn');
+            const btnExtra = document.getElementById('lmTabExtraBtn');
+
+            if (tab === 'extra') {
+                newForm.classList.add('hidden');
+                extraSec.classList.remove('hidden');
+                btnExtra.className = 'py-2 px-3 rounded-lg bg-forest text-white transition cursor-pointer';
+                btnNew.className = 'py-2 px-3 rounded-lg text-muted hover:text-charcoal transition cursor-pointer';
+            } else {
+                extraSec.classList.add('hidden');
+                newForm.classList.remove('hidden');
+                btnNew.className = 'py-2 px-3 rounded-lg bg-forest text-white transition cursor-pointer';
+                btnExtra.className = 'py-2 px-3 rounded-lg text-muted hover:text-charcoal transition cursor-pointer';
+            }
+        }
+
+        function setNewLimitAction(action) {
+            document.getElementById('nl_action_type').value = action;
+            const btnUp = document.getElementById('nlBtnUpgrade');
+            const btnDown = document.getElementById('nlBtnDowngrade');
+
+            if (action === 'downgrade') {
+                btnDown.className = 'p-2.5 rounded-lg border border-amber-500 bg-amber-500/10 text-amber-700 dark:text-amber-300 font-bold transition cursor-pointer text-left';
+                btnUp.className = 'p-2.5 rounded-lg border border-line bg-panel text-charcoal font-bold transition cursor-pointer text-left';
+            } else {
+                btnUp.className = 'p-2.5 rounded-lg border border-forest bg-forest/10 text-forest font-bold transition cursor-pointer text-left';
+                btnDown.className = 'p-2.5 rounded-lg border border-line bg-panel text-charcoal font-bold transition cursor-pointer text-left';
+            }
+
+            setNewLimitInputMode(document.getElementById('nl_input_mode').value);
+            recalculateNewLimitPreview();
+        }
+
+        function setNewLimitInputMode(mode) {
+            document.getElementById('nl_input_mode').value = mode;
+            const action = document.getElementById('nl_action_type').value;
+            const btnTarget = document.getElementById('nlModeTargetBtn');
+            const btnDelta = document.getElementById('nlModeDeltaBtn');
+            const label = document.getElementById('nlAmountLabel');
+
+            if (mode === 'delta') {
+                btnDelta.className = 'px-2 py-0.5 bg-forest text-white cursor-pointer';
+                btnTarget.className = 'px-2 py-0.5 bg-panel text-muted hover:text-charcoal cursor-pointer';
+                label.innerHTML = (action === 'downgrade' ? 'Nominal Penurunan Limit (-Rp)' : 'Nominal Kenaikan Limit (+Rp)') + ' <span class="text-red">*</span>';
+            } else {
+                btnTarget.className = 'px-2 py-0.5 bg-forest text-white cursor-pointer';
+                btnDelta.className = 'px-2 py-0.5 bg-panel text-muted hover:text-charcoal cursor-pointer';
+                label.innerHTML = 'Target Limit Baru Permanen (Rp) <span class="text-red">*</span>';
+            }
+            recalculateNewLimitPreview();
+        }
+
+        function recalculateNewLimitPreview() {
+            if (!limitManagerState) return;
+            const action = document.getElementById('nl_action_type').value;
+            const mode = document.getElementById('nl_input_mode').value;
+            const rawVal = Number(document.getElementById('nl_amount_input')?.value) || 0;
+            const currentPerm = limitManagerState.permanentLimit;
+            const resetExtra = document.getElementById('nl_reset_extra_limit')?.checked;
+            const activeExtra = (!resetExtra && limitManagerState.hasActiveTemp && !limitManagerState.isSharedNoSub)
+                ? limitManagerState.temporaryLimit
+                : 0;
+
+            let computedNew = currentPerm;
+            if (mode === 'delta') {
+                computedNew = action === 'downgrade'
+                    ? Math.max(0, currentPerm - rawVal)
+                    : currentPerm + rawVal;
+                document.getElementById('nl_hidden_adjustment_amount').value = rawVal;
+                document.getElementById('nl_hidden_new_limit').value = '';
+            } else {
+                computedNew = Math.max(0, rawVal);
+                document.getElementById('nl_hidden_new_limit').value = computedNew;
+                document.getElementById('nl_hidden_adjustment_amount').value = '';
+            }
+
+            const delta = Math.round((computedNew - currentPerm) * 100) / 100;
+            const effectiveNew = computedNew + activeExtra;
+            const estAvailable = Math.max(0, effectiveNew - limitManagerState.currentLiability);
+
+            document.getElementById('nlPreviewTransition').textContent =
+                window.ArusLateInterest.formatCurrency(currentPerm) + ' → ' + window.ArusLateInterest.formatCurrency(computedNew);
+
+            const deltaEl = document.getElementById('nlPreviewDelta');
+            deltaEl.textContent = (delta >= 0 ? '+' : '-') + window.ArusLateInterest.formatCurrency(Math.abs(delta));
+            deltaEl.className = 'font-mono font-bold ' + (delta >= 0 ? 'text-forest' : 'text-red');
+
+            document.getElementById('nlPreviewAvailable').textContent = window.ArusLateInterest.formatCurrency(estAvailable);
+
+            const overWarn = document.getElementById('nlOverLimitWarning');
+            if (effectiveNew < limitManagerState.currentLiability) {
+                overWarn.classList.remove('hidden');
+            } else {
+                overWarn.classList.add('hidden');
+            }
+        }
+
+        function setExtraLimitInputMode(mode) {
+            document.getElementById('el_input_mode').value = mode;
+            const btnDelta = document.getElementById('elModeDeltaBtn');
+            const btnTotal = document.getElementById('elModeTotalBtn');
+            const label = document.getElementById('elAmountLabel');
+
+            if (mode === 'total') {
+                btnTotal.className = 'px-2 py-0.5 bg-forest text-white cursor-pointer';
+                btnDelta.className = 'px-2 py-0.5 bg-panel text-muted hover:text-charcoal cursor-pointer';
+                label.innerHTML = 'Target Total Limit Sementara (Rp) <span class="text-red">*</span>';
+            } else {
+                btnDelta.className = 'px-2 py-0.5 bg-forest text-white cursor-pointer';
+                btnTotal.className = 'px-2 py-0.5 bg-panel text-muted hover:text-charcoal cursor-pointer';
+                label.innerHTML = 'Tambahan Extra Limit (+Rp) <span class="text-red">*</span>';
+            }
+            recalculateExtraLimitPreview();
+        }
+
+        function recalculateExtraLimitPreview() {
+            if (!limitManagerState) return;
+            const mode = document.getElementById('el_input_mode').value;
+            const rawVal = Number(document.getElementById('el_amount_input')?.value) || 0;
+            const perm = limitManagerState.permanentLimit;
+
+            let extraAmt = 0;
+            if (mode === 'total') {
+                extraAmt = Math.max(0, rawVal - perm);
+                document.getElementById('el_hidden_target_total').value = rawVal;
+                document.getElementById('el_hidden_extra_amount').value = '';
+            } else {
+                extraAmt = Math.max(0, rawVal);
+                document.getElementById('el_hidden_extra_amount').value = extraAmt;
+                document.getElementById('el_hidden_target_total').value = '';
+            }
+
+            const effective = perm + extraAmt;
+            const avail = Math.max(0, effective - limitManagerState.currentLiability);
+            document.getElementById('elPreviewEffective').textContent = window.ArusLateInterest.formatCurrency(effective);
+            document.getElementById('elPreviewAvailable').textContent = window.ArusLateInterest.formatCurrency(avail);
+        }
+
         document.addEventListener('keydown', function(e) {
             if (e.key === 'Escape') {
+                if (!document.getElementById('limitManagerModal')?.classList.contains('hidden')) {
+                    closeLimitManagerModal();
+                }
                 if (!document.getElementById('creditAccountModal').classList.contains('hidden')) {
                     closeCreditAccountModal();
                 }

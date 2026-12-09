@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\CreditAccount;
 use App\Models\CreditDebitNote;
 use App\Models\CreditFacility;
+use App\Models\CreditLimitHistory;
 use App\Models\CreditPayment;
 use App\Models\FinancialTransaction;
 use App\Models\Installment;
@@ -54,17 +55,34 @@ class CreditService
     public function updateCreditFacility(CreditFacility $facility, array $data): CreditFacility
     {
         return DB::transaction(function () use ($facility, $data) {
+            $oldTotalLimit = (float) $facility->total_limit;
+            $newTotalLimit = round((float) ($data['total_limit'] ?? 0), 2);
             $before = [
                 'name' => $facility->name,
-                'total_limit' => $facility->total_limit,
+                'total_limit' => $oldTotalLimit,
                 'notes' => $facility->notes,
             ];
 
             $facility->update([
                 'name' => $data['name'],
-                'total_limit' => (float) ($data['total_limit'] ?? 0),
+                'total_limit' => $newTotalLimit,
                 'notes' => $data['notes'] ?? null,
             ]);
+
+            if (abs($newTotalLimit - $oldTotalLimit) >= 0.01) {
+                $this->recordLimitHistory(
+                    space: $facility->space,
+                    actor: auth()->user(),
+                    changeType: $newTotalLimit > $oldTotalLimit ? 'upgrade' : 'downgrade',
+                    previousLimit: $oldTotalLimit,
+                    newLimit: $newTotalLimit,
+                    startsAt: null,
+                    expiresAt: null,
+                    effectiveDate: $facility->space->now()->toDateString(),
+                    notes: $data['notes'] ?? null,
+                    creditFacility: $facility,
+                );
+            }
 
             $diff = $this->activityLog->buildDiff($before, [
                 'name' => $facility->name,
@@ -87,6 +105,428 @@ class CreditService
             );
 
             return $facility;
+        });
+    }
+
+    public function applyExtraLimitToAccount(Space $space, User $actor, CreditAccount $creditAccount, array $data): CreditAccount
+    {
+        if ($creditAccount->space_id !== $space->id) {
+            throw ValidationException::withMessages([
+                'credit_account' => 'Akun kredit bukan milik ruang aktif.',
+            ]);
+        }
+
+        if ($creditAccount->isLoan()) {
+            throw ValidationException::withMessages([
+                'credit_account' => 'Akun pinjaman tidak menggunakan limit kredit atau Extra Limit.',
+            ]);
+        }
+
+        if ($creditAccount->isArchived()) {
+            throw ValidationException::withMessages([
+                'credit_account' => 'Akun kredit yang diarsipkan tidak dapat diubah limitnya.',
+            ]);
+        }
+
+        $permanent = $creditAccount->permanentLimit();
+        $extraAmount = $this->resolveExtraLimitAmount($permanent, $data);
+
+        return DB::transaction(function () use ($space, $actor, $creditAccount, $extraAmount, $data) {
+            $locked = CreditAccount::where('id', $creditAccount->id)->lockForUpdate()->firstOrFail();
+            $oldTemp = round((float) ($locked->temporary_limit ?? 0), 2);
+            $startsAt = ! empty($data['starts_at']) ? Carbon::parse($data['starts_at'])->toDateString() : null;
+            $expiresAt = ! empty($data['expires_at']) ? Carbon::parse($data['expires_at'])->toDateString() : null;
+            $notes = $data['notes'] ?? null;
+
+            $locked->update([
+                'temporary_limit' => $extraAmount,
+                'temporary_limit_starts_at' => $startsAt,
+                'temporary_limit_expires_at' => $expiresAt,
+                'temporary_limit_notes' => $notes,
+            ]);
+
+            $this->recordLimitHistory(
+                space: $space,
+                actor: $actor,
+                changeType: 'extra_limit',
+                previousLimit: $oldTemp,
+                newLimit: $extraAmount,
+                startsAt: $startsAt,
+                expiresAt: $expiresAt,
+                effectiveDate: $startsAt ?? $space->now()->toDateString(),
+                notes: $notes,
+                creditAccount: $locked,
+            );
+
+            $this->activityLog->log(
+                module: 'credit',
+                action: 'updated',
+                description: "Mengatur Advanced Extra Limit \"{$locked->name}\" sebesar +".$this->activityLog->formatCurrency($extraAmount),
+                space: $space,
+                actor: $actor,
+                subject: $locked,
+                subjectLabel: $locked->name,
+                properties: [
+                    'extra_limit' => $extraAmount,
+                    'starts_at' => $startsAt,
+                    'expires_at' => $expiresAt,
+                    'notes' => $notes,
+                ],
+            );
+
+            return $locked->fresh();
+        });
+    }
+
+    public function removeExtraLimitFromAccount(Space $space, User $actor, CreditAccount $creditAccount, ?string $notes = null): CreditAccount
+    {
+        if ($creditAccount->space_id !== $space->id) {
+            throw ValidationException::withMessages([
+                'credit_account' => 'Akun kredit bukan milik ruang aktif.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($space, $actor, $creditAccount, $notes) {
+            $locked = CreditAccount::where('id', $creditAccount->id)->lockForUpdate()->firstOrFail();
+            $oldTemp = round((float) ($locked->temporary_limit ?? 0), 2);
+
+            if ($oldTemp <= 0) {
+                return $locked;
+            }
+
+            $locked->update([
+                'temporary_limit' => 0.0,
+                'temporary_limit_starts_at' => null,
+                'temporary_limit_expires_at' => null,
+                'temporary_limit_notes' => null,
+            ]);
+
+            $this->recordLimitHistory(
+                space: $space,
+                actor: $actor,
+                changeType: 'extra_limit_removed',
+                previousLimit: $oldTemp,
+                newLimit: 0.0,
+                startsAt: null,
+                expiresAt: null,
+                effectiveDate: $space->now()->toDateString(),
+                notes: $notes,
+                creditAccount: $locked,
+            );
+
+            $this->activityLog->log(
+                module: 'credit',
+                action: 'updated',
+                description: "Menonaktifkan Extra Limit \"{$locked->name}\" (sebelumnya ".$this->activityLog->formatCurrency($oldTemp).')',
+                space: $space,
+                actor: $actor,
+                subject: $locked,
+                subjectLabel: $locked->name,
+                properties: [
+                    'previous_extra_limit' => $oldTemp,
+                    'notes' => $notes,
+                ],
+            );
+
+            return $locked->fresh();
+        });
+    }
+
+    public function applyNewLimitToAccount(Space $space, User $actor, CreditAccount $creditAccount, array $data): CreditAccount
+    {
+        if ($creditAccount->space_id !== $space->id) {
+            throw ValidationException::withMessages([
+                'credit_account' => 'Akun kredit bukan milik ruang aktif.',
+            ]);
+        }
+
+        if ($creditAccount->isLoan()) {
+            throw ValidationException::withMessages([
+                'credit_account' => 'Akun pinjaman tidak menggunakan plafon limit.',
+            ]);
+        }
+
+        if ($creditAccount->isArchived()) {
+            throw ValidationException::withMessages([
+                'credit_account' => 'Akun kredit yang diarsipkan tidak dapat diubah limitnya.',
+            ]);
+        }
+
+        if ($creditAccount->isSharedFacility() && $creditAccount->creditFacility && ($creditAccount->sub_limit === null || $creditAccount->sub_limit <= 0)) {
+            $this->applyNewLimitToFacility($space, $actor, $creditAccount->creditFacility, $data);
+
+            return $creditAccount->fresh(['creditFacility']);
+        }
+
+        $isSubLimit = $creditAccount->isSharedFacility() && $creditAccount->sub_limit !== null && $creditAccount->sub_limit > 0;
+        $currentPermanent = $creditAccount->permanentLimit();
+        $newPermanent = $this->resolveNewLimitAmount($currentPermanent, $data);
+        $changeType = $newPermanent > $currentPermanent ? 'upgrade' : 'downgrade';
+
+        return DB::transaction(function () use ($space, $actor, $creditAccount, $isSubLimit, $currentPermanent, $newPermanent, $changeType, $data) {
+            $locked = CreditAccount::where('id', $creditAccount->id)->lockForUpdate()->firstOrFail();
+            $oldTemp = round((float) ($locked->temporary_limit ?? 0), 2);
+            $effectiveDate = ! empty($data['effective_date'])
+                ? Carbon::parse($data['effective_date'])->toDateString()
+                : $space->now()->toDateString();
+            $notes = $data['notes'] ?? null;
+
+            $updates = $isSubLimit
+                ? ['sub_limit' => $newPermanent]
+                : ['credit_limit' => $newPermanent];
+
+            $shouldResetExtra = ! empty($data['reset_extra_limit']) && $oldTemp > 0;
+            if ($shouldResetExtra) {
+                $updates['temporary_limit'] = 0.0;
+                $updates['temporary_limit_starts_at'] = null;
+                $updates['temporary_limit_expires_at'] = null;
+                $updates['temporary_limit_notes'] = null;
+            }
+
+            $locked->update($updates);
+
+            $this->recordLimitHistory(
+                space: $space,
+                actor: $actor,
+                changeType: $changeType,
+                previousLimit: $currentPermanent,
+                newLimit: $newPermanent,
+                startsAt: null,
+                expiresAt: null,
+                effectiveDate: $effectiveDate,
+                notes: $notes,
+                creditAccount: $locked,
+            );
+
+            if ($shouldResetExtra) {
+                $this->recordLimitHistory(
+                    space: $space,
+                    actor: $actor,
+                    changeType: 'extra_limit_removed',
+                    previousLimit: $oldTemp,
+                    newLimit: 0.0,
+                    startsAt: null,
+                    expiresAt: null,
+                    effectiveDate: $effectiveDate,
+                    notes: 'Reset otomatis saat '.($changeType === 'upgrade' ? 'Upgrade' : 'Downgrade').' limit permanen',
+                    creditAccount: $locked,
+                );
+            }
+
+            $actionLabel = $changeType === 'upgrade' ? 'Upgrade Limit' : 'Downgrade Limit';
+            $this->activityLog->log(
+                module: 'credit',
+                action: 'updated',
+                description: "{$actionLabel} \"{$locked->name}\" dari ".$this->activityLog->formatCurrency($currentPermanent).' menjadi '.$this->activityLog->formatCurrency($newPermanent),
+                space: $space,
+                actor: $actor,
+                subject: $locked,
+                subjectLabel: $locked->name,
+                properties: [
+                    'change_type' => $changeType,
+                    'previous_limit' => $currentPermanent,
+                    'new_limit' => $newPermanent,
+                    'effective_date' => $effectiveDate,
+                    'reset_extra_limit' => $shouldResetExtra,
+                    'notes' => $notes,
+                ],
+            );
+
+            return $locked->fresh();
+        });
+    }
+
+    public function applyExtraLimitToFacility(Space $space, User $actor, CreditFacility $facility, array $data): CreditFacility
+    {
+        if ($facility->space_id !== $space->id) {
+            throw ValidationException::withMessages([
+                'credit_facility' => 'Fasilitas limit gabungan bukan milik ruang aktif.',
+            ]);
+        }
+
+        $permanent = $facility->permanentLimit();
+        $extraAmount = $this->resolveExtraLimitAmount($permanent, $data);
+
+        return DB::transaction(function () use ($space, $actor, $facility, $extraAmount, $data) {
+            $locked = CreditFacility::where('id', $facility->id)->lockForUpdate()->firstOrFail();
+            $oldTemp = round((float) ($locked->temporary_limit ?? 0), 2);
+            $startsAt = ! empty($data['starts_at']) ? Carbon::parse($data['starts_at'])->toDateString() : null;
+            $expiresAt = ! empty($data['expires_at']) ? Carbon::parse($data['expires_at'])->toDateString() : null;
+            $notes = $data['notes'] ?? null;
+
+            $locked->update([
+                'temporary_limit' => $extraAmount,
+                'temporary_limit_starts_at' => $startsAt,
+                'temporary_limit_expires_at' => $expiresAt,
+                'temporary_limit_notes' => $notes,
+            ]);
+
+            $this->recordLimitHistory(
+                space: $space,
+                actor: $actor,
+                changeType: 'extra_limit',
+                previousLimit: $oldTemp,
+                newLimit: $extraAmount,
+                startsAt: $startsAt,
+                expiresAt: $expiresAt,
+                effectiveDate: $startsAt ?? $space->now()->toDateString(),
+                notes: $notes,
+                creditFacility: $locked,
+            );
+
+            $this->activityLog->log(
+                module: 'credit',
+                action: 'updated',
+                description: "Mengatur Advanced Extra Limit fasilitas \"{$locked->name}\" sebesar +".$this->activityLog->formatCurrency($extraAmount),
+                space: $space,
+                actor: $actor,
+                subject: $locked,
+                subjectLabel: $locked->name,
+                properties: [
+                    'extra_limit' => $extraAmount,
+                    'starts_at' => $startsAt,
+                    'expires_at' => $expiresAt,
+                    'notes' => $notes,
+                ],
+            );
+
+            return $locked->fresh();
+        });
+    }
+
+    public function removeExtraLimitFromFacility(Space $space, User $actor, CreditFacility $facility, ?string $notes = null): CreditFacility
+    {
+        if ($facility->space_id !== $space->id) {
+            throw ValidationException::withMessages([
+                'credit_facility' => 'Fasilitas limit gabungan bukan milik ruang aktif.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($space, $actor, $facility, $notes) {
+            $locked = CreditFacility::where('id', $facility->id)->lockForUpdate()->firstOrFail();
+            $oldTemp = round((float) ($locked->temporary_limit ?? 0), 2);
+
+            if ($oldTemp <= 0) {
+                return $locked;
+            }
+
+            $locked->update([
+                'temporary_limit' => 0.0,
+                'temporary_limit_starts_at' => null,
+                'temporary_limit_expires_at' => null,
+                'temporary_limit_notes' => null,
+            ]);
+
+            $this->recordLimitHistory(
+                space: $space,
+                actor: $actor,
+                changeType: 'extra_limit_removed',
+                previousLimit: $oldTemp,
+                newLimit: 0.0,
+                startsAt: null,
+                expiresAt: null,
+                effectiveDate: $space->now()->toDateString(),
+                notes: $notes,
+                creditFacility: $locked,
+            );
+
+            $this->activityLog->log(
+                module: 'credit',
+                action: 'updated',
+                description: "Menonaktifkan Extra Limit fasilitas \"{$locked->name}\" (sebelumnya ".$this->activityLog->formatCurrency($oldTemp).')',
+                space: $space,
+                actor: $actor,
+                subject: $locked,
+                subjectLabel: $locked->name,
+                properties: [
+                    'previous_extra_limit' => $oldTemp,
+                    'notes' => $notes,
+                ],
+            );
+
+            return $locked->fresh();
+        });
+    }
+
+    public function applyNewLimitToFacility(Space $space, User $actor, CreditFacility $facility, array $data): CreditFacility
+    {
+        if ($facility->space_id !== $space->id) {
+            throw ValidationException::withMessages([
+                'credit_facility' => 'Fasilitas limit gabungan bukan milik ruang aktif.',
+            ]);
+        }
+
+        $currentPermanent = $facility->permanentLimit();
+        $newPermanent = $this->resolveNewLimitAmount($currentPermanent, $data);
+        $changeType = $newPermanent > $currentPermanent ? 'upgrade' : 'downgrade';
+
+        return DB::transaction(function () use ($space, $actor, $facility, $currentPermanent, $newPermanent, $changeType, $data) {
+            $locked = CreditFacility::where('id', $facility->id)->lockForUpdate()->firstOrFail();
+            $oldTemp = round((float) ($locked->temporary_limit ?? 0), 2);
+            $effectiveDate = ! empty($data['effective_date'])
+                ? Carbon::parse($data['effective_date'])->toDateString()
+                : $space->now()->toDateString();
+            $notes = $data['notes'] ?? null;
+
+            $updates = ['total_limit' => $newPermanent];
+            $shouldResetExtra = ! empty($data['reset_extra_limit']) && $oldTemp > 0;
+            if ($shouldResetExtra) {
+                $updates['temporary_limit'] = 0.0;
+                $updates['temporary_limit_starts_at'] = null;
+                $updates['temporary_limit_expires_at'] = null;
+                $updates['temporary_limit_notes'] = null;
+            }
+
+            $locked->update($updates);
+
+            $this->recordLimitHistory(
+                space: $space,
+                actor: $actor,
+                changeType: $changeType,
+                previousLimit: $currentPermanent,
+                newLimit: $newPermanent,
+                startsAt: null,
+                expiresAt: null,
+                effectiveDate: $effectiveDate,
+                notes: $notes,
+                creditFacility: $locked,
+            );
+
+            if ($shouldResetExtra) {
+                $this->recordLimitHistory(
+                    space: $space,
+                    actor: $actor,
+                    changeType: 'extra_limit_removed',
+                    previousLimit: $oldTemp,
+                    newLimit: 0.0,
+                    startsAt: null,
+                    expiresAt: null,
+                    effectiveDate: $effectiveDate,
+                    notes: 'Reset otomatis saat '.($changeType === 'upgrade' ? 'Upgrade' : 'Downgrade').' plafon bersama',
+                    creditFacility: $locked,
+                );
+            }
+
+            $actionLabel = $changeType === 'upgrade' ? 'Upgrade Limit' : 'Downgrade Limit';
+            $this->activityLog->log(
+                module: 'credit',
+                action: 'updated',
+                description: "{$actionLabel} fasilitas \"{$locked->name}\" dari ".$this->activityLog->formatCurrency($currentPermanent).' menjadi '.$this->activityLog->formatCurrency($newPermanent),
+                space: $space,
+                actor: $actor,
+                subject: $locked,
+                subjectLabel: $locked->name,
+                properties: [
+                    'change_type' => $changeType,
+                    'previous_limit' => $currentPermanent,
+                    'new_limit' => $newPermanent,
+                    'effective_date' => $effectiveDate,
+                    'reset_extra_limit' => $shouldResetExtra,
+                    'notes' => $notes,
+                ],
+            );
+
+            return $locked->fresh();
         });
     }
 
@@ -149,9 +589,13 @@ class CreditService
             $lateRate = $lateType === 'none' ? 0.0 : max(0.0, round((float) ($data['late_interest_rate'] ?? 0), 5));
             $lateGrace = $lateType === 'none' ? 0 : max(0, (int) ($data['late_grace_days'] ?? 0));
             $tempLimit = $isLoan ? 0.0 : max(0.0, round((float) ($data['temporary_limit'] ?? 0), 2));
+            $tempStartsAt = (! $isLoan && $tempLimit > 0 && ! empty($data['temporary_limit_starts_at']))
+                ? Carbon::parse($data['temporary_limit_starts_at'])->toDateString()
+                : null;
             $tempExpiresAt = (! $isLoan && $tempLimit > 0 && ! empty($data['temporary_limit_expires_at']))
                 ? Carbon::parse($data['temporary_limit_expires_at'])->toDateString()
                 : null;
+            $tempNotes = (! $isLoan && $tempLimit > 0) ? ($data['temporary_limit_notes'] ?? null) : null;
             $creditLimit = $isLoan ? 0.0 : (float) ($data['credit_limit'] ?? 0);
 
             $creditAccount = CreditAccount::create([
@@ -163,7 +607,9 @@ class CreditService
                 'credit_limit' => $creditLimit,
                 'sub_limit' => $subLimit,
                 'temporary_limit' => $tempLimit,
+                'temporary_limit_starts_at' => $tempStartsAt,
                 'temporary_limit_expires_at' => $tempExpiresAt,
+                'temporary_limit_notes' => $tempNotes,
                 'billing_cycle_day' => ! empty($data['billing_cycle_day']) ? (int) $data['billing_cycle_day'] : null,
                 'due_day' => ! empty($data['due_day']) ? (int) $data['due_day'] : null,
                 'late_interest_type' => $lateType,
@@ -247,15 +693,25 @@ class CreditService
             $lateGrace = $lateType === 'none'
                 ? 0
                 : (array_key_exists('late_grace_days', $data) ? max(0, (int) ($data['late_grace_days'] ?? 0)) : (int) ($creditAccount->late_grace_days ?? 0));
+            $oldTemp = round((float) ($creditAccount->temporary_limit ?? 0), 2);
+            $oldPermanent = $creditAccount->permanentLimit();
             $tempLimit = $isLoan
                 ? 0.0
                 : (array_key_exists('temporary_limit', $data)
                     ? max(0.0, round((float) ($data['temporary_limit'] ?? 0), 2))
-                    : (float) ($creditAccount->temporary_limit ?? 0));
+                    : $oldTemp);
+            $tempStartsAt = (! $isLoan && $tempLimit > 0)
+                ? (array_key_exists('temporary_limit_starts_at', $data)
+                    ? (! empty($data['temporary_limit_starts_at']) ? Carbon::parse($data['temporary_limit_starts_at'])->toDateString() : null)
+                    : $creditAccount->temporary_limit_starts_at?->toDateString())
+                : null;
             $tempExpiresAt = (! $isLoan && $tempLimit > 0)
                 ? (array_key_exists('temporary_limit_expires_at', $data)
                     ? (! empty($data['temporary_limit_expires_at']) ? Carbon::parse($data['temporary_limit_expires_at'])->toDateString() : null)
                     : $creditAccount->temporary_limit_expires_at?->toDateString())
+                : null;
+            $tempNotes = (! $isLoan && $tempLimit > 0)
+                ? (array_key_exists('temporary_limit_notes', $data) ? $data['temporary_limit_notes'] : $creditAccount->temporary_limit_notes)
                 : null;
             $creditLimit = $isLoan ? 0.0 : (float) ($data['credit_limit'] ?? 0);
 
@@ -266,13 +722,48 @@ class CreditService
                 'credit_limit' => $creditLimit,
                 'sub_limit' => $subLimit,
                 'temporary_limit' => $tempLimit,
+                'temporary_limit_starts_at' => $tempStartsAt,
                 'temporary_limit_expires_at' => $tempExpiresAt,
+                'temporary_limit_notes' => $tempNotes,
                 'billing_cycle_day' => ! empty($data['billing_cycle_day']) ? (int) $data['billing_cycle_day'] : null,
                 'due_day' => ! empty($data['due_day']) ? (int) $data['due_day'] : null,
                 'late_interest_type' => $lateType,
                 'late_interest_rate' => $lateRate,
                 'late_grace_days' => $lateGrace,
             ]);
+
+            if (! $isLoan && $creditAccount->space) {
+                $newPermanent = $creditAccount->fresh(['creditFacility'])->permanentLimit();
+                if ($creditAccount->credit_facility_id === $before['credit_facility_id'] && abs($newPermanent - $oldPermanent) >= 0.01) {
+                    $this->recordLimitHistory(
+                        space: $creditAccount->space,
+                        actor: auth()->user(),
+                        changeType: $newPermanent > $oldPermanent ? 'upgrade' : 'downgrade',
+                        previousLimit: $oldPermanent,
+                        newLimit: $newPermanent,
+                        startsAt: null,
+                        expiresAt: null,
+                        effectiveDate: $creditAccount->space->now()->toDateString(),
+                        notes: 'Pembaruan melalui edit akun kredit',
+                        creditAccount: $creditAccount,
+                    );
+                }
+
+                if (abs($tempLimit - $oldTemp) >= 0.01) {
+                    $this->recordLimitHistory(
+                        space: $creditAccount->space,
+                        actor: auth()->user(),
+                        changeType: $tempLimit > 0 ? 'extra_limit' : 'extra_limit_removed',
+                        previousLimit: $oldTemp,
+                        newLimit: $tempLimit,
+                        startsAt: $tempStartsAt,
+                        expiresAt: $tempExpiresAt,
+                        effectiveDate: $tempStartsAt ?? $creditAccount->space->now()->toDateString(),
+                        notes: $tempNotes,
+                        creditAccount: $creditAccount,
+                    );
+                }
+            }
 
             if ($creditAccount->ledgerAccount) {
                 $creditAccount->ledgerAccount->update([
@@ -1767,5 +2258,114 @@ class CreditService
 
             return $locked;
         });
+    }
+
+    private function resolveExtraLimitAmount(float $permanentLimit, array $data): float
+    {
+        if (($data['input_mode'] ?? 'delta') === 'total') {
+            $targetTotal = round((float) ($data['target_total_limit'] ?? 0), 2);
+            if ($targetTotal <= $permanentLimit) {
+                throw ValidationException::withMessages([
+                    'target_total_limit' => 'Target total limit sementara harus lebih besar dari limit permanen saat ini ('.$this->activityLog->formatCurrency($permanentLimit).').',
+                ]);
+            }
+
+            return round($targetTotal - $permanentLimit, 2);
+        }
+
+        $extraAmount = round((float) ($data['extra_limit_amount'] ?? 0), 2);
+        if ($extraAmount <= 0) {
+            throw ValidationException::withMessages([
+                'extra_limit_amount' => 'Nominal tambahan Extra Limit harus lebih dari 0.',
+            ]);
+        }
+
+        return $extraAmount;
+    }
+
+    private function resolveNewLimitAmount(float $currentPermanent, array $data): float
+    {
+        $actionType = (string) ($data['action_type'] ?? 'set');
+        $inputMode = (string) ($data['input_mode'] ?? 'target');
+
+        if ($inputMode === 'delta') {
+            $delta = round((float) ($data['adjustment_amount'] ?? 0), 2);
+            if ($delta <= 0) {
+                throw ValidationException::withMessages([
+                    'adjustment_amount' => 'Nominal kenaikan atau penurunan limit harus lebih dari 0.',
+                ]);
+            }
+
+            if ($actionType === 'downgrade') {
+                $newLimit = round($currentPermanent - $delta, 2);
+                if ($newLimit < 0) {
+                    throw ValidationException::withMessages([
+                        'adjustment_amount' => 'Nominal penurunan melebihi limit permanen saat ini ('.$this->activityLog->formatCurrency($currentPermanent).').',
+                    ]);
+                }
+            } else {
+                $newLimit = round($currentPermanent + $delta, 2);
+            }
+        } else {
+            $newLimit = round((float) ($data['new_limit'] ?? 0), 2);
+            if ($newLimit < 0) {
+                throw ValidationException::withMessages([
+                    'new_limit' => 'Nominal limit baru tidak boleh negatif.',
+                ]);
+            }
+        }
+
+        if ($actionType === 'upgrade' && $newLimit <= $currentPermanent) {
+            throw ValidationException::withMessages([
+                'new_limit' => 'Nominal Upgrade Limit harus lebih besar dari limit permanen saat ini ('.$this->activityLog->formatCurrency($currentPermanent).').',
+            ]);
+        }
+
+        if ($actionType === 'downgrade' && $newLimit >= $currentPermanent) {
+            throw ValidationException::withMessages([
+                'new_limit' => 'Nominal Downgrade Limit harus lebih kecil dari limit permanen saat ini ('.$this->activityLog->formatCurrency($currentPermanent).').',
+            ]);
+        }
+
+        if (abs($newLimit - $currentPermanent) < 0.01) {
+            throw ValidationException::withMessages([
+                'new_limit' => 'Nominal New Limit tidak mengalami perubahan dari limit permanen saat ini.',
+            ]);
+        }
+
+        return $newLimit;
+    }
+
+    private function recordLimitHistory(
+        Space $space,
+        ?User $actor,
+        string $changeType,
+        float $previousLimit,
+        float $newLimit,
+        ?string $startsAt,
+        ?string $expiresAt,
+        ?string $effectiveDate,
+        ?string $notes,
+        ?CreditAccount $creditAccount = null,
+        ?CreditFacility $creditFacility = null
+    ): void {
+        if (! Schema::hasTable('credit_limit_histories')) {
+            return;
+        }
+
+        CreditLimitHistory::create([
+            'space_id' => $space->id,
+            'credit_account_id' => $creditAccount?->id,
+            'credit_facility_id' => $creditFacility?->id,
+            'change_type' => $changeType,
+            'previous_limit' => round($previousLimit, 2),
+            'new_limit' => round($newLimit, 2),
+            'delta_amount' => round($newLimit - $previousLimit, 2),
+            'starts_at' => $startsAt,
+            'expires_at' => $expiresAt,
+            'effective_date' => $effectiveDate ?? $space->now()->toDateString(),
+            'notes' => $notes,
+            'created_by' => $actor?->id,
+        ]);
     }
 }

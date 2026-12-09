@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasTemporaryLimit;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -10,11 +11,16 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class CreditFacility extends Model
 {
     use HasFactory;
+    use HasTemporaryLimit;
 
     protected $fillable = [
         'space_id',
         'name',
         'total_limit',
+        'temporary_limit',
+        'temporary_limit_starts_at',
+        'temporary_limit_expires_at',
+        'temporary_limit_notes',
         'notes',
     ];
 
@@ -22,6 +28,9 @@ class CreditFacility extends Model
     {
         return [
             'total_limit' => 'float',
+            'temporary_limit' => 'float',
+            'temporary_limit_starts_at' => 'date',
+            'temporary_limit_expires_at' => 'date',
         ];
     }
 
@@ -35,9 +44,19 @@ class CreditFacility extends Model
         return $this->hasMany(CreditAccount::class);
     }
 
+    public function limitHistories(): HasMany
+    {
+        return $this->hasMany(CreditLimitHistory::class)->orderByDesc('effective_date')->orderByDesc('id');
+    }
+
+    public function permanentLimit(): float
+    {
+        return (float) $this->total_limit;
+    }
+
     public function effectiveLimit(): float
     {
-        $extraTemporaryLimit = (float) ($this->creditAccounts()
+        $cardExtraTemporaryLimit = (float) ($this->creditAccounts()
             ->active()
             ->where(function ($query): void {
                 $query->whereNull('sub_limit')->orWhere('sub_limit', '<=', 0);
@@ -46,7 +65,7 @@ class CreditFacility extends Model
             ->get()
             ->max(fn (CreditAccount $account): float => $account->activeTemporaryLimit()) ?? 0.0);
 
-        return round((float) $this->total_limit + $extraTemporaryLimit, 2);
+        return round($this->permanentLimit() + $this->activeTemporaryLimit() + $cardExtraTemporaryLimit, 2);
     }
 
     public function currentLiability(): float
@@ -91,6 +110,14 @@ class CreditFacility extends Model
         $decimals = fmod($this->total_limit, 1.0) == 0.0 ? 0 : 2;
 
         return 'Rp '.number_format($this->total_limit, $decimals, ',', '.');
+    }
+
+    public function getFormattedEffectiveLimitAttribute(): string
+    {
+        $limit = $this->effectiveLimit();
+        $decimals = fmod($limit, 1.0) == 0.0 ? 0 : 2;
+
+        return 'Rp '.number_format($limit, $decimals, ',', '.');
     }
 
     public function getFormattedLiabilityAttribute(): string

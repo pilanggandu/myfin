@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasTemporaryLimit;
 use App\Services\LateInterestService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -14,6 +15,7 @@ use Illuminate\Support\Facades\DB;
 class CreditAccount extends Model
 {
     use HasFactory;
+    use HasTemporaryLimit;
 
     protected $fillable = [
         'space_id',
@@ -24,7 +26,9 @@ class CreditAccount extends Model
         'credit_limit',
         'sub_limit',
         'temporary_limit',
+        'temporary_limit_starts_at',
         'temporary_limit_expires_at',
+        'temporary_limit_notes',
         'billing_cycle_day',
         'due_day',
         'late_interest_type',
@@ -39,6 +43,7 @@ class CreditAccount extends Model
             'credit_limit' => 'float',
             'sub_limit' => 'float',
             'temporary_limit' => 'float',
+            'temporary_limit_starts_at' => 'date',
             'temporary_limit_expires_at' => 'date',
             'billing_cycle_day' => 'integer',
             'due_day' => 'integer',
@@ -73,33 +78,9 @@ class CreditAccount extends Model
         return in_array($this->type, ['credit_card', 'paylater'], true);
     }
 
-    public function hasActiveTemporaryLimit(?Carbon $asOf = null): bool
+    public function hasTemporaryLimitConfigured(): bool
     {
-        if ((float) ($this->temporary_limit ?? 0) <= 0) {
-            return false;
-        }
-
-        if ($this->temporary_limit_expires_at === null) {
-            return true;
-        }
-
-        $today = ($asOf ?? $this->space?->now() ?? now())->copy()->startOfDay();
-
-        return ! $this->temporary_limit_expires_at->copy()->startOfDay()->lt($today);
-    }
-
-    public function activeTemporaryLimit(?Carbon $asOf = null): float
-    {
-        return $this->hasActiveTemporaryLimit($asOf) ? round((float) $this->temporary_limit, 2) : 0.0;
-    }
-
-    public function isTemporaryLimitExpired(?Carbon $asOf = null): bool
-    {
-        if ((float) ($this->temporary_limit ?? 0) <= 0 || $this->temporary_limit_expires_at === null) {
-            return false;
-        }
-
-        return ! $this->hasActiveTemporaryLimit($asOf);
+        return ! $this->isLoan() && (float) ($this->temporary_limit ?? 0) > 0;
     }
 
     public function permanentLimit(): float
@@ -130,7 +111,7 @@ class CreditAccount extends Model
                 return round((float) $this->sub_limit + $this->activeTemporaryLimit(), 2);
             }
 
-            return round((float) $this->creditFacility->total_limit + $this->activeTemporaryLimit(), 2);
+            return round((float) $this->creditFacility->total_limit + $this->creditFacility->activeTemporaryLimit() + $this->activeTemporaryLimit(), 2);
         }
 
         return round((float) $this->credit_limit + $this->activeTemporaryLimit(), 2);
@@ -159,6 +140,11 @@ class CreditAccount extends Model
     public function recurringSchedules(): HasMany
     {
         return $this->hasMany(RecurringSchedule::class);
+    }
+
+    public function limitHistories(): HasMany
+    {
+        return $this->hasMany(CreditLimitHistory::class)->orderByDesc('effective_date')->orderByDesc('id');
     }
 
     public function scopeActive(Builder $query): Builder
@@ -279,7 +265,7 @@ class CreditAccount extends Model
             }
 
             if ($this->activeTemporaryLimit() > 0) {
-                return max(0.0, round(((float) $this->creditFacility->total_limit + $this->activeTemporaryLimit()) - $this->creditFacility->currentLiability(), 2));
+                return max(0.0, round(((float) $this->creditFacility->total_limit + $this->creditFacility->activeTemporaryLimit() + $this->activeTemporaryLimit()) - $this->creditFacility->currentLiability(), 2));
             }
 
             return $facilityAvailable;
@@ -337,7 +323,7 @@ class CreditAccount extends Model
                 return $subCap > 0 ? round(($this->currentLiability() / $subCap) * 100, 1) : 0.0;
             }
 
-            if ($this->activeTemporaryLimit() > 0) {
+            if ($this->activeTemporaryLimit() > 0 || $this->creditFacility->activeTemporaryLimit() > 0) {
                 $cap = $this->effectiveLimit();
 
                 return $cap > 0 ? round(($this->creditFacility->currentLiability() / $cap) * 100, 1) : 0.0;
