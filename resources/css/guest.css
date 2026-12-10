@@ -1,0 +1,10 @@
+@import "tailwindcss" source(none);
+@source "../views/components/layouts/guest.blade.php";
+@source "../views/auth";
+@source "../views/components/input.blade.php";
+@source "../views/components/checkbox.blade.php";
+@source "../views/components/button.blade.php";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@import "./base.css";

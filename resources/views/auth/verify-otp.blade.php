@@ -1,7 +1,10 @@
-<x-layouts.guest title="Verifikasi Kode OTP">
+<x-layouts.guest
+    title="Verifikasi Kode OTP"
+    description="Verifikasi kode OTP 6 digit untuk mengaktifkan akun ARUS Keuangan Anda."
+>
     <div class="mb-6">
         <span class="text-[11px] font-bold tracking-[1.5px] text-forest uppercase block mb-1">VERIFIKASI EMAIL</span>
-        <h2 class="text-2xl font-serif text-charcoal font-normal">Masukkan Kode OTP</h2>
+        <h1 class="text-2xl font-serif text-charcoal font-normal">Masukkan Kode OTP</h1>
         <p class="text-xs text-muted mt-1 leading-relaxed">
             Kode verifikasi 6 digit telah dikirimkan ke alamat email:
             <strong class="text-charcoal block mt-0.5 font-mono">{{ $email }}</strong>
@@ -10,14 +13,14 @@
 
     @if (session('success'))
         <div class="mb-4 p-3 bg-emerald-500/10 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-xs rounded-xl flex items-center gap-2">
-            <span>✓</span>
+            <span aria-hidden="true">✓</span>
             <span>{{ session('success') }}</span>
         </div>
     @endif
 
     @if (session('warning'))
         <div class="mb-4 p-3 bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-xs rounded-xl flex items-center gap-2">
-            <span>⚠️</span>
+            <span aria-hidden="true">⚠️</span>
             <span>{{ session('warning') }}</span>
         </div>
     @endif

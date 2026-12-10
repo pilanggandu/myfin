@@ -1,8 +1,16 @@
+@props([
+    'title' => null,
+    'description' => null,
+])
+@php
+    $metaDescription = $description ?? 'ARUS Keuangan adalah aplikasi manajemen keuangan pribadi dan bersama untuk mencatat transaksi, anggaran, tagihan, cicilan, dan proyeksi arus kas.';
+@endphp
 <!DOCTYPE html>
 <html lang="id" class="h-full">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="{{ $metaDescription }}">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
     <title>{{ $title ?? 'Masuk' }} - ARUS Keuangan</title>
@@ -24,24 +32,25 @@
         })();
     </script>
 
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet">
-
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @fonts
+    @vite(['resources/css/guest.css', 'resources/js/guest.js'])
 </head>
 <body class="min-h-full flex flex-col justify-center pt-16 pb-10 sm:py-12 px-4 sm:px-6 lg:px-8 bg-ivory text-charcoal antialiased relative">
-    <!-- Guest Theme Toggle Button -->
-    <div class="absolute top-3.5 right-3.5 sm:top-5 sm:right-5">
-        <button type="button" onclick="toggleGuestTheme()" id="guestThemeBtn" class="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 p-2 rounded-lg border border-line bg-panel text-charcoal hover:bg-cream transition cursor-pointer text-xs inline-flex items-center justify-center gap-1.5" aria-label="Ganti tema tampilan">
-            <span id="guestThemeIcon">🌙</span>
-        </button>
-    </div>
+    <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2.5 focus:rounded-lg focus:bg-forest focus:text-white focus:text-xs focus:font-bold focus:shadow-lg">
+        Langsung ke konten utama
+    </a>
 
-    <div class="sm:mx-auto sm:w-full sm:max-w-md">
+    <!-- Guest Theme Toggle Button -->
+    <header class="absolute top-3.5 right-3.5 sm:top-5 sm:right-5">
+        <button type="button" id="guestThemeBtn" class="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 p-2 rounded-lg border border-line bg-panel text-charcoal hover:bg-cream cursor-pointer text-xs inline-flex items-center justify-center gap-1.5" aria-label="Ganti tema tampilan">
+            <span id="guestThemeIcon" aria-hidden="true">🌙</span>
+        </button>
+    </header>
+
+    <main id="main-content" tabindex="-1" class="sm:mx-auto sm:w-full sm:max-w-md focus:outline-none">
         <!-- Brand Header matching prototype -->
         <div class="flex items-center justify-center gap-3 mb-8">
-            <img src="{{ asset('arus-logo.svg') }}" alt="" class="arus-logo">
+            <img src="{{ asset('arus-logo.svg') }}" alt="" width="36" height="36" class="arus-logo">
             <div>
                 <span class="font-serif text-3xl text-forest tracking-tight block leading-none">arus</span>
                 <span class="block text-[9px] font-bold tracking-[2px] text-muted uppercase mt-1">PERSONAL FINANCE</span>
@@ -69,31 +78,10 @@
         <div class="panel-card shadow-xs">
             {{ $slot }}
         </div>
+    </main>
 
-        <footer class="mt-8 text-center text-xs text-muted">
-            &copy; {{ date('Y') }} ARUS. Ruang Keuangan Tenang dan Terarah.
-        </footer>
-    </div>
-
-    <script>
-        function toggleGuestTheme() {
-            var current = localStorage.getItem('arus-theme') || 'system';
-            var next = current === 'dark' ? 'light' : 'dark';
-            if (window.setArusTheme) {
-                window.setArusTheme(next);
-            }
-            updateGuestIcon();
-        }
-
-        function updateGuestIcon() {
-            var isDark = document.documentElement.classList.contains('dark');
-            var icon = document.getElementById('guestThemeIcon');
-            if (icon) {
-                icon.textContent = isDark ? '☀️' : '🌙';
-            }
-        }
-
-        document.addEventListener('DOMContentLoaded', updateGuestIcon);
-    </script>
+    <footer class="mt-8 text-center text-xs text-muted sm:mx-auto sm:w-full sm:max-w-md">
+        &copy; {{ date('Y') }} ARUS. Ruang Keuangan Tenang dan Terarah.
+    </footer>
 </body>
 </html>
