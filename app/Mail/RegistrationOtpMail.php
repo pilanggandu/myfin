@@ -29,6 +29,7 @@ class RegistrationOtpMail extends Mailable
     {
         return new Content(
             view: 'emails.registration-otp',
+            text: 'emails.registration-otp-text',
         );
     }
 

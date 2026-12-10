@@ -29,7 +29,23 @@ class ReminderService
         ];
 
         if ($channel === 'email' || $channel === 'both') {
-            $results['email'] = $this->dispatchEmail($user, $space, $reminder, $title, $messageText, $details);
+            $actionLabel = match ($reminder->type) {
+                'bill_payment' => 'Catat Pembayaran di ARUS',
+                'daily_bookkeeping' => 'Catat Transaksi Sekarang',
+                'budget_alert' => 'Evaluasi Anggaran di ARUS',
+                default => 'Buka Dashboard ARUS',
+            };
+
+            $results['email'] = $this->dispatchEmail(
+                user: $user,
+                space: $space,
+                reminder: $reminder,
+                title: $title,
+                messageText: $messageText,
+                details: $details,
+                actionUrl: route('dashboard'),
+                actionLabel: $actionLabel
+            );
         }
 
         if ($channel === 'whatsapp' || $channel === 'both') {
@@ -44,7 +60,7 @@ class ReminderService
     public function sendTestReminder(User $user, Space $space, string $channel = 'both', ?string $targetPhone = null): array
     {
         $title = 'Uji Coba Pengingat ARUS';
-        $messageText = 'Halo '.$user->name.'! Ini adalah pesan uji coba sistem pengingat ARUS. Konfigurasi notifikasi Anda telah aktif dan siap digunakan.';
+        $messageText = 'Ini adalah pesan uji coba sistem pengingat ARUS. Konfigurasi notifikasi Anda telah aktif dan siap digunakan.';
         $details = [
             'Tipe Pesan' => 'Uji Coba Sistem (Test)',
             'Ruang Keuangan' => $space->name,
@@ -58,7 +74,17 @@ class ReminderService
         ];
 
         if ($channel === 'email' || $channel === 'both') {
-            $results['email'] = $this->dispatchEmail($user, $space, null, $title, $messageText, $details);
+            $results['email'] = $this->dispatchEmail(
+                user: $user,
+                space: $space,
+                reminder: null,
+                title: $title,
+                messageText: $messageText,
+                details: $details,
+                actionUrl: route('reminders.index'),
+                actionLabel: 'Buka Pengaturan Pengingat',
+                introText: 'Ini adalah pesan uji coba untuk memastikan pengiriman notifikasi email ARUS Anda berjalan normal:'
+            );
         }
 
         if ($channel === 'whatsapp' || $channel === 'both') {
@@ -69,8 +95,17 @@ class ReminderService
         return $results;
     }
 
-    public function dispatchEmail(User $user, Space $space, ?Reminder $reminder, string $title, string $messageText, array $details = []): array
-    {
+    public function dispatchEmail(
+        User $user,
+        Space $space,
+        ?Reminder $reminder,
+        string $title,
+        string $messageText,
+        array $details = [],
+        ?string $actionUrl = null,
+        string $actionLabel = 'Buka Dashboard ARUS',
+        ?string $introText = null
+    ): array {
         $recipient = $user->email;
 
         try {
@@ -79,7 +114,10 @@ class ReminderService
                 subjectTitle: $title,
                 messageText: $messageText,
                 details: $details,
-                actionUrl: route('dashboard')
+                actionUrl: $actionUrl ?? route('dashboard'),
+                actionLabel: $actionLabel,
+                introText: $introText,
+                manageUrl: route('reminders.index')
             ));
 
             $log = ReminderLog::create([

@@ -1,149 +1,67 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ $subjectTitle ?? 'Pengingat Keuangan ARUS' }}</title>
-    <style>
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-            background-color: #f7f6f2;
-            color: #1e2420;
-            margin: 0;
-            padding: 24px 16px;
-        }
-        .container {
-            max-width: 580px;
-            margin: 0 auto;
-            background-color: #ffffff;
-            border-radius: 16px;
-            border: 1px solid #e3e0d8;
-            overflow: hidden;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
-        }
-        .header {
-            background-color: #1a3329;
-            color: #ffffff;
-            padding: 24px;
-            text-align: left;
-        }
-        .brand {
-            font-size: 18px;
-            font-weight: 700;
-            letter-spacing: 1px;
-            color: #d1fae5;
-            text-transform: uppercase;
-        }
-        .header-title {
-            font-size: 20px;
-            font-weight: 600;
-            margin-top: 6px;
-            margin-bottom: 0;
-            color: #ffffff;
-        }
-        .content {
-            padding: 28px 24px;
-            line-height: 1.6;
-            font-size: 14px;
-        }
-        .greeting {
-            font-size: 15px;
-            font-weight: 600;
-            margin-bottom: 12px;
-        }
-        .message-box {
-            background-color: #f4f3ee;
-            border-left: 4px solid #1a3329;
-            padding: 14px 16px;
-            border-radius: 8px;
-            margin: 18px 0;
-            font-size: 14px;
-        }
-        .details-table {
-            width: 100%;
-            border-collapse: collapse;
-            margin: 20px 0;
-            font-size: 13px;
-        }
-        .details-table td {
-            padding: 10px 12px;
-            border-bottom: 1px solid #edebe4;
-        }
-        .details-table td:first-child {
-            color: #6b726c;
-            width: 40%;
-            font-weight: 500;
-        }
-        .details-table td:last-child {
-            font-weight: 600;
-            color: #1e2420;
-            text-align: right;
-        }
-        .btn-wrapper {
-            text-align: center;
-            margin: 28px 0 16px;
-        }
-        .btn {
-            display: inline-block;
-            background-color: #1a3329;
-            color: #ffffff !important;
-            padding: 12px 28px;
-            border-radius: 10px;
-            text-decoration: none;
-            font-weight: 700;
-            font-size: 13px;
-            letter-spacing: 0.5px;
-        }
-        .footer {
-            background-color: #f7f6f2;
-            padding: 16px 24px;
-            text-align: center;
-            font-size: 11px;
-            color: #8a918a;
-            border-top: 1px solid #e8e5dc;
-        }
-    </style>
-</head>
-<body>
-    <div class="container">
-        <div class="header">
-            <div class="brand">ARUS</div>
-            <h1 class="header-title">{{ $subjectTitle ?? 'Pengingat Keuangan' }}</h1>
-        </div>
+<x-emails.layout
+    :title="($subjectTitle ?? 'Pengingat Keuangan') . ' - ARUS'"
+    :preheader="\Illuminate\Support\Str::limit($messageText ?? 'Pengingat keuangan ARUS Anda.', 110)"
+    :heading="$subjectTitle ?? 'Pengingat Keuangan'"
+    footer-note="Pesan ini dikirim otomatis sesuai jadwal dan pengaturan pengingat akun ARUS Anda."
+>
+    <p class="email-heading-text" style="margin:0 0 8px 0;font-size:16px;font-weight:700;line-height:1.4;color:#17212D;">
+        Halo, {{ $userName ?? 'Pengguna ARUS' }}
+    </p>
 
-        <div class="content">
-            <div class="greeting">Halo, {{ $userName ?? 'Pengguna ARUS' }}!</div>
-            
-            <p style="margin: 0 0 12px 0;">
-                Ini adalah pesan pengingat keuangan otomatis dari akun <strong>ARUS</strong> Anda:
-            </p>
+    <p class="email-body-text" style="margin:0 0 18px 0;font-size:14px;line-height:1.65;color:#334155;">
+        {{ $introText ?? 'Berikut pengingat keuangan dari ruang aktif Anda di ARUS:' }}
+    </p>
 
-            <div class="message-box">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 22px 0;">
+        <tr>
+            <td class="email-box" bgcolor="#F0F5FA" style="background-color:#F0F5FA;border:1px solid #C8D7E5;border-radius:10px;padding:16px 18px;font-size:14px;line-height:1.65;color:#17212D;">
                 {{ $messageText ?? 'Pastikan untuk memeriksa catatan keuangan Anda secara rutin.' }}
-            </div>
+            </td>
+        </tr>
+    </table>
 
-            @if (!empty($details))
-                <table class="details-table">
-                    @foreach ($details as $label => $value)
-                        <tr>
-                            <td>{{ $label }}</td>
-                            <td>{{ $value }}</td>
-                        </tr>
-                    @endforeach
-                </table>
-            @endif
+    @if (!empty($details))
+        <p class="email-muted-text" style="margin:0 0 8px 0;font-size:11px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:#526070;">
+            Rincian Pengingat
+        </p>
 
-            <div class="btn-wrapper">
-                <a href="{{ $actionUrl ?? url('/dashboard') }}" class="btn">
-                    Buka Aplikasi ARUS
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="email-table-wrap" bgcolor="#FFFFFF" style="width:100%;margin:0 0 24px 0;background-color:#FFFFFF;border:1px solid #C8D7E5;border-radius:10px;border-collapse:separate;overflow:hidden;">
+            @foreach ($details as $label => $value)
+                @php
+                    $isAmount = $label === 'Nominal';
+                    $rowBorder = $loop->last ? '' : 'border-bottom:1px solid #E2EDF6;';
+                    $rowClass = $loop->last ? '' : 'email-row-border';
+                @endphp
+                <tr>
+                    <td class="details-cell-label email-muted-text {{ $rowClass }}" style="padding:11px 14px;{{ $rowBorder }}font-size:13px;font-weight:500;color:#526070;width:42%;vertical-align:top;">
+                        {{ $label }}
+                    </td>
+                    <td class="details-cell-value {{ $isAmount ? 'email-accent-text' : 'email-heading-text' }} {{ $rowClass }}" style="padding:11px 14px;{{ $rowBorder }}font-size:{{ $isAmount ? '15px' : '13px' }};font-weight:{{ $isAmount ? '700' : '600' }};color:{{ $isAmount ? '#0B4A8B' : '#17212D' }};text-align:right;font-variant-numeric:tabular-nums;vertical-align:top;">
+                        {{ $value }}
+                    </td>
+                </tr>
+            @endforeach
+        </table>
+    @endif
+
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 18px 0;">
+        <tr>
+            <td align="center">
+                <a href="{{ $actionUrl ?? url('/dashboard') }}" class="email-cta-btn" style="display:inline-block;background-color:#0B4A8B;color:#FFFFFF;padding:13px 28px;border-radius:8px;text-decoration:none;font-weight:700;font-size:14px;line-height:1.25;">
+                    {{ $actionLabel ?? 'Buka Dashboard ARUS' }}
                 </a>
-            </div>
-        </div>
+            </td>
+        </tr>
+    </table>
 
-        <div class="footer">
-            &copy; {{ date('Y') }} ARUS. Ruang Pencatatan Keuangan Terarah.<br>
-            Pesan ini dikirimkan otomatis sesuai jadwal pengingat yang Anda atur.
-        </div>
-    </div>
-</body>
-</html>
+    <p class="email-muted-text" style="margin:0;font-size:12px;line-height:1.55;color:#526070;text-align:center;">
+        Jika tombol di atas tidak berfungsi, salin tautan ini ke browser Anda:<br>
+        <a href="{{ $actionUrl ?? url('/dashboard') }}" class="email-accent-text" style="color:#0B4A8B;word-break:break-all;text-decoration:underline;">{{ $actionUrl ?? url('/dashboard') }}</a>
+    </p>
+
+    <x-slot:footerActions>
+        <a href="{{ $manageUrl ?? url('/reminders') }}" class="email-accent-text" style="color:#0B4A8B;font-weight:600;text-decoration:underline;">
+            Kelola jadwal &amp; preferensi pengingat
+        </a>
+    </x-slot:footerActions>
+</x-emails.layout>
