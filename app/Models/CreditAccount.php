@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Facades\DB;
 
 class CreditAccount extends Model
@@ -161,6 +162,11 @@ class CreditAccount extends Model
     public function limitHistories(): HasMany
     {
         return $this->hasMany(CreditLimitHistory::class)->orderByDesc('effective_date')->orderByDesc('id');
+    }
+
+    public function reminders(): MorphMany
+    {
+        return $this->morphMany(Reminder::class, 'remindable');
     }
 
     public function scopeActive(Builder $query): Builder

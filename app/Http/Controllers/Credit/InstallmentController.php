@@ -15,6 +15,7 @@ use App\Http\Requests\Credit\UpdateInstallmentPlanRequest;
 use App\Models\Installment;
 use App\Models\InstallmentPlan;
 use App\Services\CreditService;
+use App\Services\DirectReminderService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -24,7 +25,8 @@ use Illuminate\View\View;
 class InstallmentController extends Controller
 {
     public function __construct(
-        protected CreditService $creditService
+        protected CreditService $creditService,
+        protected DirectReminderService $directReminderService
     ) {}
 
     public function create(): View
@@ -50,7 +52,7 @@ class InstallmentController extends Controller
             ->with('status', 'Pembelian dengan cicilan berhasil dicatat.');
     }
 
-    public function show(InstallmentPlan $plan): View
+    public function show(Request $request, InstallmentPlan $plan): View
     {
         Gate::authorize('view', $plan);
         $space = app('currentSpace');
@@ -78,8 +80,14 @@ class InstallmentController extends Controller
         if ($plan->member && ! $members->contains('id', $plan->member->id)) {
             $members->push($plan->member);
         }
+        $linkedInstallmentReminders = $this->directReminderService->linkedRemindersMap(
+            $space,
+            $request->user(),
+            Installment::class,
+            $plan->installments->pluck('id')
+        );
 
-        return view('credit.show-plan', compact('plan', 'cashAccounts', 'expenseCategories', 'members'));
+        return view('credit.show-plan', compact('plan', 'cashAccounts', 'expenseCategories', 'members', 'linkedInstallmentReminders'));
     }
 
     public function update(UpdateInstallmentPlanRequest $request, InstallmentPlan $plan): RedirectResponse

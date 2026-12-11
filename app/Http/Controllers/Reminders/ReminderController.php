@@ -3,31 +3,46 @@
 namespace App\Http\Controllers\Reminders;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Reminder\DirectReminderRequest;
 use App\Http\Requests\Reminder\StoreReminderRequest;
 use App\Http\Requests\Reminder\UpdateNotificationSettingsRequest;
+use App\Models\Installment;
 use App\Models\Reminder;
 use App\Models\ReminderLog;
 use App\Services\ActivityLogService;
+use App\Services\DirectReminderService;
 use App\Services\ReminderService;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
 class ReminderController extends Controller
 {
     public function __construct(
         protected ReminderService $reminderService,
+        protected DirectReminderService $directReminderService,
         protected ActivityLogService $activityLog
     ) {}
 
     public function index(Request $request): View
     {
+        Gate::authorize('viewAny', Reminder::class);
+
         $space = app('currentSpace');
         $user = $request->user();
 
         $query = Reminder::where('space_id', $space->id)
-            ->where('user_id', $user->id);
+            ->where('user_id', $user->id)
+            ->with([
+                'remindable' => function (MorphTo $morphTo): void {
+                    $morphTo->morphWith([
+                        Installment::class => ['installmentPlan'],
+                    ]);
+                },
+            ]);
 
         if ($type = $request->input('type')) {
             $query->where('type', $type);
@@ -67,6 +82,8 @@ class ReminderController extends Controller
 
     public function store(StoreReminderRequest $request): RedirectResponse
     {
+        Gate::authorize('create', Reminder::class);
+
         $space = app('currentSpace');
         $user = $request->user();
 
@@ -99,6 +116,8 @@ class ReminderController extends Controller
 
     public function update(StoreReminderRequest $request, Reminder $reminder): RedirectResponse
     {
+        Gate::authorize('update', $reminder);
+
         $before = [
             'title' => $reminder->title,
             'is_active' => (bool) $reminder->is_active,
@@ -137,6 +156,8 @@ class ReminderController extends Controller
 
     public function destroy(Reminder $reminder): RedirectResponse
     {
+        Gate::authorize('delete', $reminder);
+
         $title = $reminder->title;
         $space = $reminder->space;
         $reminder->delete();
@@ -155,6 +176,8 @@ class ReminderController extends Controller
 
     public function toggleActive(Reminder $reminder): RedirectResponse
     {
+        Gate::authorize('update', $reminder);
+
         $reminder->is_active = ! $reminder->is_active;
         $reminder->save();
 
@@ -176,6 +199,8 @@ class ReminderController extends Controller
 
     public function sendNow(Reminder $reminder): RedirectResponse
     {
+        Gate::authorize('update', $reminder);
+
         $results = $this->reminderService->sendReminder($reminder);
 
         $this->activityLog->log(
@@ -202,6 +227,39 @@ class ReminderController extends Controller
 
         return redirect()->route('reminders.index')
             ->with($sessionData);
+    }
+
+    /**
+     * Dispatch or schedule a contextual direct reminder from Bills, Installments, or Recurring Schedules.
+     */
+    public function direct(DirectReminderRequest $request): RedirectResponse|JsonResponse
+    {
+        $space = app('currentSpace');
+        $user = $request->user();
+
+        $outcome = $this->directReminderService->handle(
+            $space,
+            $user,
+            $request->validated(),
+            $request
+        );
+
+        if ($request->expectsJson()) {
+            return response()->json($outcome);
+        }
+
+        $sessionData = [
+            $outcome['status_type'] => $outcome['message'],
+        ];
+
+        if (! empty($outcome['wa_direct_link'])) {
+            $sessionData['wa_direct_link'] = $outcome['wa_direct_link'];
+            if (! empty($outcome['wa_recipient'])) {
+                $sessionData['wa_direct_recipient'] = $outcome['wa_recipient'];
+            }
+        }
+
+        return redirect()->back()->with($sessionData);
     }
 
     public function sendTest(Request $request): RedirectResponse|JsonResponse

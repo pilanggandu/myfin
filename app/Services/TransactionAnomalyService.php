@@ -4,15 +4,24 @@ namespace App\Services;
 
 use App\Models\FinancialTransaction;
 use App\Models\Space;
+use App\Models\TransactionAnomalyResolution;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\AbstractPaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class TransactionAnomalyService
 {
+    public function __construct(
+        protected ?ActivityLogService $activityLog = null
+    ) {
+        $this->activityLog = $this->activityLog ?? app(ActivityLogService::class);
+    }
+
     /**
      * Ambang batas default deteksi anomali.
      */
@@ -53,9 +62,10 @@ class TransactionAnomalyService
             $endDate = $now->copy()->endOfMonth()->toDateString();
         }
 
+        $resolutions = $this->loadActiveResolutions($space);
         $categoryStats = $this->buildCategoryBaselines($space);
         $globalStats = $this->buildGlobalBaselines($space);
-        $spikes = $this->detectCategorySpikes($space, $startDate, $endDate, $accountId);
+        $spikes = $this->detectCategorySpikes($space, $startDate, $endDate, $accountId, true, $resolutions);
         $spikedCategoryIds = collect($spikes)->pluck('category_id')->all();
 
         // Ambil transaksi dalam periode untuk pemeriksaan anomali
@@ -63,8 +73,8 @@ class TransactionAnomalyService
             ->with(['category', 'entries.account', 'member'])
             ->get();
 
-        $duplicates = $this->detectDuplicatesInSpace($space, $startDate, $endDate, $accountId);
-        $outliers = $this->detectOutliersInCollection($periodTransactions, $categoryStats, $globalStats);
+        $duplicates = $this->detectDuplicatesInSpace($space, $startDate, $endDate, $accountId, $resolutions);
+        $outliers = $this->detectOutliersInCollection($periodTransactions, $categoryStats, $globalStats, $resolutions);
 
         $flaggedMap = [];
 
@@ -111,8 +121,15 @@ class TransactionAnomalyService
         }
 
         // Petakan transaksi yang masuk ke dalam kategori dengan lonjakan tajam
+        $activeSpikeTxCountByCategory = [];
+        $spikeTxIds = [];
+
         foreach ($periodTransactions as $tx) {
             if ($tx->isExpense() && $tx->category_id && in_array($tx->category_id, $spikedCategoryIds, true)) {
+                if (in_array($tx->id, $resolutions['resolved_spike_tx_ids'], true)) {
+                    continue;
+                }
+
                 $spikeInfo = collect($spikes)->firstWhere('category_id', $tx->category_id);
 
                 if (! isset($flaggedMap[$tx->id])) {
@@ -127,17 +144,31 @@ class TransactionAnomalyService
                     'title' => $spikeInfo['reason'] ?? 'Pengeluaran kategori melonjak tajam periode ini',
                     'tone' => 'info',
                 ];
+
+                $spikeTxIds[] = $tx->id;
+                $activeSpikeTxCountByCategory[$tx->category_id] = ($activeSpikeTxCountByCategory[$tx->category_id] ?? 0) + 1;
             }
         }
 
+        // Hapus kategori lonjakan apabila seluruh transaksi periodenya sudah di-resolve
+        $spikes = array_values(array_filter(
+            $spikes,
+            fn (array $spike): bool => ($activeSpikeTxCountByCategory[(int) $spike['category_id']] ?? 0) > 0
+        ));
+        $spikedCategoryIds = collect($spikes)->pluck('category_id')->all();
+
         $allFlaggedIds = array_keys($flaggedMap);
+        $resolvedTransactionIds = $this->collectResolvedTransactionIds($space, $resolutions);
 
         return [
+            'period_start' => $startDate,
+            'period_end' => $endDate,
             'summary' => [
                 'total_anomalies' => count($allFlaggedIds),
                 'duplicate_count' => count($duplicates),
                 'outlier_count' => count($outliers),
                 'spike_count' => count($spikes),
+                'resolved_count' => $resolutions['count'],
             ],
             'duplicates' => $duplicates,
             'outliers' => $outliers,
@@ -146,7 +177,11 @@ class TransactionAnomalyService
             'all_flagged_ids' => $allFlaggedIds,
             'duplicate_ids' => collect($duplicates)->flatMap(fn ($d) => collect($d['transactions'])->pluck('id'))->unique()->values()->all(),
             'outlier_ids' => collect($outliers)->pluck('transaction.id')->unique()->values()->all(),
+            'spike_ids' => array_values(array_unique($spikeTxIds)),
             'spiked_category_ids' => $spikedCategoryIds,
+            'resolved_spike_tx_ids' => $resolutions['resolved_spike_tx_ids'],
+            'resolved_transaction_ids' => $resolvedTransactionIds,
+            'active_category_spike_resolutions' => $resolutions['resolved_category_spikes']->values(),
         ];
     }
 
@@ -156,8 +191,13 @@ class TransactionAnomalyService
      * @param  Collection<int, FinancialTransaction>|iterable  $transactions
      * @return array<int, array<string, mixed>>
      */
-    public function detectForTransactions(Space $space, iterable $transactions, ?string $referenceDate = null): array
-    {
+    public function detectForTransactions(
+        Space $space,
+        iterable $transactions,
+        ?string $referenceDate = null,
+        ?string $periodStart = null,
+        ?string $periodEnd = null
+    ): array {
         $items = $transactions instanceof Paginator
             || $transactions instanceof AbstractPaginator
             ? $transactions->items()
@@ -168,17 +208,23 @@ class TransactionAnomalyService
             return [];
         }
 
+        $resolutions = $this->loadActiveResolutions($space);
         $categoryStats = $this->buildCategoryBaselines($space);
         $globalStats = $this->buildGlobalBaselines($space);
 
         // Tentukan rentang tanggal dari transaksi yang ada untuk lonjakan kategori
-        $minDate = $txCollection->min('transaction_date');
-        $maxDate = $txCollection->max('transaction_date');
-        $startDate = $minDate ? Carbon::parse($minDate)->startOfMonth()->toDateString() : null;
-        $endDate = $maxDate ? Carbon::parse($maxDate)->endOfMonth()->toDateString() : null;
+        if ($periodStart && $periodEnd) {
+            $startDate = $periodStart;
+            $endDate = $periodEnd;
+        } else {
+            $minDate = $txCollection->min('transaction_date');
+            $maxDate = $txCollection->max('transaction_date');
+            $startDate = $minDate ? Carbon::parse($minDate)->startOfMonth()->toDateString() : null;
+            $endDate = $maxDate ? Carbon::parse($maxDate)->endOfMonth()->toDateString() : null;
+        }
 
         $spikes = $startDate && $endDate
-            ? $this->detectCategorySpikes($space, $startDate, $endDate)
+            ? $this->detectCategorySpikes($space, $startDate, $endDate, null, false, $resolutions)
             : [];
         $spikedCategoryMap = collect($spikes)->keyBy('category_id');
 
@@ -198,7 +244,7 @@ class TransactionAnomalyService
             }
 
             // 1. Cek Potensi Ganda
-            $potentialDuplicates = $this->findDuplicatesForSingleTransaction($space, $tx);
+            $potentialDuplicates = $this->findDuplicatesForSingleTransaction($space, $tx, $resolutions);
             if ($potentialDuplicates->isNotEmpty()) {
                 $otherIds = $potentialDuplicates->pluck('id')->all();
                 $flags['is_duplicate'] = true;
@@ -213,20 +259,35 @@ class TransactionAnomalyService
             }
 
             // 2. Cek Nominal Ekstrem (Outlier)
-            $outlierData = $this->evaluateTransactionOutlier($tx, $categoryStats, $globalStats);
-            if ($outlierData !== null) {
-                $flags['is_outlier'] = true;
-                $flags['outlier_data'] = $outlierData;
-                $flags['badges'][] = [
-                    'type' => 'outlier',
-                    'label' => 'Nominal Ekstrem',
-                    'title' => $outlierData['reason'],
-                    'tone' => 'warning',
-                ];
+            if (! in_array($tx->id, $resolutions['resolved_outlier_tx_ids'], true)) {
+                $outlierData = $this->evaluateTransactionOutlier($tx, $categoryStats, $globalStats);
+                if ($outlierData !== null) {
+                    $flags['is_outlier'] = true;
+                    $flags['outlier_data'] = $outlierData;
+                    $flags['badges'][] = [
+                        'type' => 'outlier',
+                        'label' => 'Nominal Ekstrem',
+                        'title' => $outlierData['reason'],
+                        'tone' => 'warning',
+                    ];
+                }
             }
 
             // 3. Cek Lonjakan Kategori
-            if ($tx->isExpense() && $tx->category_id && $spikedCategoryMap->has($tx->category_id)) {
+            $txDateStr = $tx->transaction_date ? $tx->transaction_date->toDateString() : null;
+            $isSpikeDismissedForTx = in_array($tx->id, $resolutions['resolved_spike_tx_ids'], true)
+                || ($tx->category_id && $txDateStr && $this->isCategorySpikeResolvedForDate(
+                    (int) $tx->category_id,
+                    $txDateStr,
+                    $resolutions['resolved_category_spikes']
+                ));
+
+            if (
+                ! $isSpikeDismissedForTx
+                && $tx->isExpense()
+                && $tx->category_id
+                && $spikedCategoryMap->has($tx->category_id)
+            ) {
                 $spikeInfo = $spikedCategoryMap->get($tx->category_id);
                 $flags['is_category_spike'] = true;
                 $flags['spike_data'] = $spikeInfo;
@@ -250,13 +311,17 @@ class TransactionAnomalyService
      *
      * @return array<string, mixed>
      */
-    public function detectAnomaliesForSingleTransaction(FinancialTransaction $transaction): array
-    {
+    public function detectAnomaliesForSingleTransaction(
+        FinancialTransaction $transaction,
+        ?string $periodStart = null,
+        ?string $periodEnd = null
+    ): array {
         $space = $transaction->space;
         if (! $space) {
             return $this->emptyFlagPayload($transaction);
         }
 
+        $resolutions = $this->loadActiveResolutions($space);
         $categoryStats = $this->buildCategoryBaselines($space);
         $globalStats = $this->buildGlobalBaselines($space);
 
@@ -267,7 +332,7 @@ class TransactionAnomalyService
         }
 
         // 1. Cek Transaksi Berpotensi Ganda
-        $matchingDuplicates = $this->findDuplicatesForSingleTransaction($space, $transaction);
+        $matchingDuplicates = $this->findDuplicatesForSingleTransaction($space, $transaction, $resolutions);
         if ($matchingDuplicates->isNotEmpty()) {
             $payload['is_duplicate'] = true;
             $payload['duplicate_transactions'] = $matchingDuplicates;
@@ -282,25 +347,31 @@ class TransactionAnomalyService
         }
 
         // 2. Cek Nominal Ekstrem (Outlier)
-        $outlierData = $this->evaluateTransactionOutlier($transaction, $categoryStats, $globalStats);
-        if ($outlierData !== null) {
-            $payload['is_outlier'] = true;
-            $payload['outlier_data'] = $outlierData;
-            $payload['badges'][] = [
-                'type' => 'outlier',
-                'label' => 'Nominal Ekstrem',
-                'title' => $outlierData['reason'],
-                'tone' => 'warning',
-            ];
+        if (! in_array($transaction->id, $resolutions['resolved_outlier_tx_ids'], true)) {
+            $outlierData = $this->evaluateTransactionOutlier($transaction, $categoryStats, $globalStats);
+            if ($outlierData !== null) {
+                $payload['is_outlier'] = true;
+                $payload['outlier_data'] = $outlierData;
+                $payload['badges'][] = [
+                    'type' => 'outlier',
+                    'label' => 'Nominal Ekstrem',
+                    'title' => $outlierData['reason'],
+                    'tone' => 'warning',
+                ];
+            }
         }
 
         // 3. Cek Lonjakan Pengeluaran Kategori
-        if ($transaction->isExpense() && $transaction->category_id) {
+        if (
+            $transaction->isExpense()
+            && $transaction->category_id
+            && ! in_array($transaction->id, $resolutions['resolved_spike_tx_ids'], true)
+        ) {
             $txDate = $transaction->transaction_date ? Carbon::parse($transaction->transaction_date) : $space->now();
-            $startOfMonth = $txDate->copy()->startOfMonth()->toDateString();
-            $endOfMonth = $txDate->copy()->endOfMonth()->toDateString();
+            $startOfPeriod = $periodStart ?: $txDate->copy()->startOfMonth()->toDateString();
+            $endOfPeriod = $periodEnd ?: $txDate->copy()->endOfMonth()->toDateString();
 
-            $spikes = $this->detectCategorySpikes($space, $startOfMonth, $endOfMonth);
+            $spikes = $this->detectCategorySpikes($space, $startOfPeriod, $endOfPeriod, null, true, $resolutions);
             $matchingSpike = collect($spikes)->firstWhere('category_id', $transaction->category_id);
 
             if ($matchingSpike !== null) {
@@ -329,11 +400,19 @@ class TransactionAnomalyService
         Space $space,
         string $startDate,
         string $endDate,
-        ?int $accountId = null
+        ?int $accountId = null,
+        bool $applyResolutions = true,
+        ?array $resolutions = null
     ): array {
         $timezone = $space->timezone ?: 'Asia/Jakarta';
         $startCarbon = Carbon::parse($startDate, $timezone)->startOfDay();
         $endCarbon = Carbon::parse($endDate, $timezone)->endOfDay();
+
+        $resolvedCategorySpikes = collect();
+        if ($applyResolutions) {
+            $loaded = $resolutions ?? $this->loadActiveResolutions($space);
+            $resolvedCategorySpikes = $loaded['resolved_category_spikes'];
+        }
 
         // Hitung periode pembanding (bulan sebelumnya atau periode berdurasi sama)
         $spanDays = (int) $startCarbon->diffInDays($endCarbon) + 1;
@@ -349,6 +428,17 @@ class TransactionAnomalyService
 
         foreach ($currentCatTotals as $curr) {
             $catId = (int) $curr->id;
+            if (
+                $applyResolutions
+                && $this->isCategorySpikeResolvedForPeriod(
+                    $catId,
+                    $startCarbon->toDateString(),
+                    $endCarbon->toDateString(),
+                    $resolvedCategorySpikes
+                )
+            ) {
+                continue;
+            }
             $currAmount = (int) $curr->amount;
             $prev = $prevMap->get($catId);
             $prevAmount = $prev ? (int) $prev->amount : 0;
@@ -600,14 +690,17 @@ class TransactionAnomalyService
     /**
      * Cari transaksi duplikat potensial untuk 1 transaksi spesifik.
      *
+     * @param  array<string, mixed>|null  $resolutions
      * @return Collection<int, FinancialTransaction>
      */
-    protected function findDuplicatesForSingleTransaction(Space $space, FinancialTransaction $tx): Collection
+    protected function findDuplicatesForSingleTransaction(Space $space, FinancialTransaction $tx, ?array $resolutions = null): Collection
     {
         $amount = $tx->totalAmount();
         if ($amount <= 0) {
             return collect();
         }
+
+        $activeResolutions = $resolutions ?? $this->loadActiveResolutions($space);
 
         $txDate = Carbon::parse($tx->transaction_date);
         $minDate = $txDate->copy()->subDays(self::DUPLICATE_MAX_DAYS_DIFF)->toDateString();
@@ -631,8 +724,13 @@ class TransactionAnomalyService
             $sourceAccountId,
             $destAccountId,
             $normalizedDesc,
-            $tx
+            $tx,
+            $activeResolutions
         ): bool {
+            if ($this->isDuplicatePairDismissed($tx->id, $c->id, $activeResolutions)) {
+                return false;
+            }
+
             if ($c->totalAmount() !== $amount) {
                 return false;
             }
@@ -671,14 +769,17 @@ class TransactionAnomalyService
     /**
      * Deteksi kelompok transaksi duplikat di seluruh ruang.
      *
+     * @param  array<string, mixed>|null  $resolutions
      * @return array<int, array<string, mixed>>
      */
     protected function detectDuplicatesInSpace(
         Space $space,
         string $startDate,
         string $endDate,
-        ?int $accountId = null
+        ?int $accountId = null,
+        ?array $resolutions = null
     ): array {
+        $activeResolutions = $resolutions ?? $this->loadActiveResolutions($space);
         // Ambil transaksi posted dengan rentang melebar 1 hari ke sebelum dan sesudah untuk mendeteksi batas tanggal
         $windowStart = Carbon::parse($startDate)->subDays(self::DUPLICATE_MAX_DAYS_DIFF)->toDateString();
         $windowEnd = Carbon::parse($endDate)->addDays(self::DUPLICATE_MAX_DAYS_DIFF)->toDateString();
@@ -707,7 +808,7 @@ class TransactionAnomalyService
                     $t2 = $group[$j];
 
                     $pairKey = min($t1->id, $t2->id).'_'.max($t1->id, $t2->id);
-                    if (isset($handledPairs[$pairKey])) {
+                    if (isset($handledPairs[$pairKey]) || $this->isDuplicatePairDismissed($t1->id, $t2->id, $activeResolutions)) {
                         continue;
                     }
 
@@ -772,14 +873,20 @@ class TransactionAnomalyService
      * Deteksi outlier pada koleksi transaksi.
      *
      * @param  Collection<int, FinancialTransaction>  $transactions
+     * @param  array<string, mixed>|null  $resolutions
      * @return array<int, array<string, mixed>>
      */
-    protected function detectOutliersInCollection(Collection $transactions, array $categoryStats, array $globalStats): array
-    {
+    protected function detectOutliersInCollection(
+        Collection $transactions,
+        array $categoryStats,
+        array $globalStats,
+        ?array $resolutions = null
+    ): array {
         $outliers = [];
+        $resolvedOutlierIds = $resolutions['resolved_outlier_tx_ids'] ?? [];
 
         foreach ($transactions as $tx) {
-            if ($tx->isVoid()) {
+            if ($tx->isVoid() || in_array($tx->id, $resolvedOutlierIds, true)) {
                 continue;
             }
 
@@ -865,5 +972,819 @@ class TransactionAnomalyService
             'spike_data' => null,
             'badges' => [],
         ];
+    }
+
+    /**
+     * Tandai satu atau beberapa tipe anomali pada transaksi sebagai bukan anomali (resolved).
+     *
+     * @param  list<string>  $types
+     * @param  list<int>|null  $peerTransactionIds
+     * @return Collection<int, TransactionAnomalyResolution>
+     */
+    public function resolveTransactionAnomaly(
+        FinancialTransaction $transaction,
+        User $actor,
+        array $types,
+        string $spikeScope = TransactionAnomalyResolution::SCOPE_TRANSACTION,
+        ?string $periodStart = null,
+        ?string $periodEnd = null,
+        ?string $reason = null,
+        ?array $peerTransactionIds = null,
+    ): Collection {
+        if ($transaction->isVoid()) {
+            throw ValidationException::withMessages([
+                'transaction' => 'Transaksi berstatus void tidak memiliki deteksi anomali.',
+            ]);
+        }
+
+        $space = $transaction->space;
+        $requestedTypes = $this->normalizeRequestedTypes($types);
+        $cleanReason = $this->sanitizeReason($reason);
+
+        $transaction->loadMissing(['category', 'entries.account']);
+        $currentAnomaly = $this->detectAnomaliesForSingleTransaction($transaction, $periodStart, $periodEnd);
+
+        $saved = DB::transaction(function () use (
+            $space,
+            $transaction,
+            $actor,
+            $requestedTypes,
+            $currentAnomaly,
+            $spikeScope,
+            $periodStart,
+            $periodEnd,
+            $cleanReason,
+            $peerTransactionIds
+        ): Collection {
+            $clearedDuplicatePairs = [];
+            $resolvedCategoryPeriodKeys = [];
+
+            return $this->applyResolutionsForSingleTransaction(
+                $space,
+                $transaction,
+                $actor,
+                $currentAnomaly,
+                $requestedTypes,
+                $spikeScope,
+                $periodStart,
+                $periodEnd,
+                $cleanReason,
+                $peerTransactionIds,
+                $clearedDuplicatePairs,
+                $resolvedCategoryPeriodKeys
+            )['saved'];
+        });
+
+        if ($saved->isEmpty()) {
+            throw ValidationException::withMessages([
+                'anomaly_types' => 'Tidak ada anomali aktif yang cocok pada transaksi ini untuk ditandai selesai.',
+            ]);
+        }
+
+        $typeLabels = $saved->map(fn (TransactionAnomalyResolution $res): string => $res->typeLabel())->unique()->implode(', ');
+        $reasonSuffix = $cleanReason !== null ? " (Alasan: {$cleanReason})" : '';
+
+        $this->activityLog->log(
+            module: 'transaction',
+            action: 'anomaly_resolved',
+            description: "Menandai bukan anomali [{$typeLabels}] pada transaksi #{$transaction->id} '{$transaction->description}'{$reasonSuffix}",
+            space: $space,
+            actor: $actor,
+            subject: $transaction,
+            subjectLabel: "#{$transaction->id} {$transaction->description}",
+            properties: [
+                'types' => $saved->pluck('anomaly_type')->unique()->values()->all(),
+                'spike_scope' => $spikeScope,
+                'reason' => $cleanReason,
+            ],
+        );
+
+        return $saved;
+    }
+
+    /**
+     * Tandai lonjakan pengeluaran suatu kategori pada periode tertentu sebagai wajar (bukan anomali).
+     */
+    public function resolveCategorySpike(
+        Space $space,
+        User $actor,
+        int $categoryId,
+        string $periodStart,
+        string $periodEnd,
+        ?string $reason = null,
+    ): TransactionAnomalyResolution {
+        $category = $space->categories()->where('id', $categoryId)->where('type', 'expense')->first();
+        if (! $category) {
+            throw ValidationException::withMessages([
+                'category_id' => 'Kategori pengeluaran tidak ditemukan pada ruang aktif.',
+            ]);
+        }
+
+        $cleanReason = $this->sanitizeReason($reason);
+
+        $spikes = $this->detectCategorySpikes($space, $periodStart, $periodEnd, null, false);
+        $matchingSpike = collect($spikes)->firstWhere('category_id', $categoryId);
+
+        $resolution = DB::transaction(function () use ($space, $actor, $category, $periodStart, $periodEnd, $cleanReason, $matchingSpike): TransactionAnomalyResolution {
+            return $this->upsertCategorySpikeResolution(
+                $space,
+                $actor,
+                $category->id,
+                $periodStart,
+                $periodEnd,
+                $cleanReason,
+                [
+                    'category_name' => $category->name,
+                    'reason' => $matchingSpike['reason'] ?? null,
+                ]
+            );
+        });
+
+        $reasonSuffix = $cleanReason !== null ? " (Alasan: {$cleanReason})" : '';
+        $this->activityLog->log(
+            module: 'transaction',
+            action: 'anomaly_resolved',
+            description: "Menandai lonjakan kategori '{$category->name}' ({$periodStart} s/d {$periodEnd}) sebagai bukan anomali{$reasonSuffix}",
+            space: $space,
+            actor: $actor,
+            subject: $category,
+            subjectLabel: $category->name,
+            properties: [
+                'types' => [TransactionAnomalyResolution::TYPE_SPIKE],
+                'scope' => TransactionAnomalyResolution::SCOPE_CATEGORY_PERIOD,
+                'period_start' => $periodStart,
+                'period_end' => $periodEnd,
+                'reason' => $cleanReason,
+            ],
+        );
+
+        return $resolution;
+    }
+
+    /**
+     * Tandai bukan anomali secara massal untuk sejumlah transaksi terpilih.
+     *
+     * @param  list<int>  $transactionIds
+     * @param  list<string>  $types
+     * @return array{resolved_transactions_count: int, resolutions_count: int}
+     */
+    public function bulkResolveAnomalies(
+        Space $space,
+        User $actor,
+        array $transactionIds,
+        array $types,
+        string $spikeScope = TransactionAnomalyResolution::SCOPE_TRANSACTION,
+        ?string $periodStart = null,
+        ?string $periodEnd = null,
+        ?string $reason = null,
+    ): array {
+        $uniqueIds = array_values(array_unique(array_map('intval', $transactionIds)));
+        $requestedTypes = $this->normalizeRequestedTypes($types);
+        $cleanReason = $this->sanitizeReason($reason);
+
+        $transactions = FinancialTransaction::query()
+            ->where('space_id', $space->id)
+            ->whereIn('id', $uniqueIds)
+            ->with(['category', 'entries.account'])
+            ->get()
+            ->keyBy('id');
+
+        if ($transactions->count() !== count($uniqueIds)) {
+            throw ValidationException::withMessages([
+                'transaction_ids' => 'Sebagian transaksi tidak ditemukan atau bukan milik ruang aktif.',
+            ]);
+        }
+
+        if ($transactions->contains(fn (FinancialTransaction $tx): bool => $tx->isVoid())) {
+            throw ValidationException::withMessages([
+                'transaction_ids' => 'Transaksi berstatus void tidak dapat diproses pada resolve anomali massal.',
+            ]);
+        }
+
+        $orderedTransactions = collect($uniqueIds)->map(fn (int $id): FinancialTransaction => $transactions->get($id));
+        $flagsByTxId = $this->detectForTransactions($space, $orderedTransactions, null, $periodStart, $periodEnd);
+
+        $outcome = DB::transaction(function () use (
+            $space,
+            $actor,
+            $orderedTransactions,
+            $flagsByTxId,
+            $requestedTypes,
+            $spikeScope,
+            $periodStart,
+            $periodEnd,
+            $cleanReason
+        ): array {
+            $resolvedTxCount = 0;
+            $savedResolutions = collect();
+            $clearedDuplicatePairs = [];
+            $resolvedCategoryPeriodKeys = [];
+
+            foreach ($orderedTransactions as $tx) {
+                $flags = $flagsByTxId[$tx->id] ?? null;
+                if (! $flags || empty($flags['has_anomaly'])) {
+                    continue;
+                }
+
+                $applied = $this->applyResolutionsForSingleTransaction(
+                    $space,
+                    $tx,
+                    $actor,
+                    $flags,
+                    $requestedTypes,
+                    $spikeScope,
+                    $periodStart,
+                    $periodEnd,
+                    $cleanReason,
+                    null,
+                    $clearedDuplicatePairs,
+                    $resolvedCategoryPeriodKeys
+                );
+
+                foreach ($applied['saved'] as $res) {
+                    $savedResolutions->push($res);
+                }
+
+                if ($applied['matched']) {
+                    $resolvedTxCount++;
+                }
+            }
+
+            return [
+                'resolved_transactions_count' => $resolvedTxCount,
+                'resolutions_count' => $savedResolutions->count(),
+                'saved' => $savedResolutions,
+            ];
+        });
+
+        if ($outcome['resolved_transactions_count'] === 0) {
+            throw ValidationException::withMessages([
+                'transaction_ids' => 'Tidak ada transaksi dengan anomali aktif yang cocok untuk diselesaikan.',
+            ]);
+        }
+
+        $reasonSuffix = $cleanReason !== null ? " (Alasan: {$cleanReason})" : '';
+        $this->activityLog->log(
+            module: 'transaction',
+            action: 'anomaly_resolved',
+            description: "Menandai bukan anomali secara massal pada {$outcome['resolved_transactions_count']} transaksi{$reasonSuffix}",
+            space: $space,
+            actor: $actor,
+            properties: [
+                'transaction_ids' => $uniqueIds,
+                'types' => $requestedTypes,
+                'spike_scope' => $spikeScope,
+                'resolved_transactions_count' => $outcome['resolved_transactions_count'],
+                'reason' => $cleanReason,
+            ],
+        );
+
+        return [
+            'resolved_transactions_count' => $outcome['resolved_transactions_count'],
+            'resolutions_count' => $outcome['resolutions_count'],
+        ];
+    }
+
+    /**
+     * Batalkan status resolve agar anomali dievaluasi ulang oleh sistem.
+     */
+    public function reopenResolution(TransactionAnomalyResolution $resolution, User $actor): TransactionAnomalyResolution
+    {
+        if (! $resolution->isActive()) {
+            return $resolution;
+        }
+
+        $resolution->loadMissing(['space', 'transaction', 'category']);
+
+        $resolution->forceFill([
+            'reopened_by' => $actor->id,
+            'reopened_at' => now(),
+        ])->save();
+
+        $subject = $resolution->transaction ?? $resolution->category;
+        $subjectLabel = $resolution->transaction
+            ? "#{$resolution->transaction->id} {$resolution->transaction->description}"
+            : ($resolution->category?->name ?? 'Kategori');
+
+        $this->activityLog->log(
+            module: 'transaction',
+            action: 'anomaly_reopened',
+            description: "Membuka kembali status anomali [{$resolution->typeLabel()}] pada {$subjectLabel}",
+            space: $resolution->space,
+            actor: $actor,
+            subject: $subject,
+            subjectLabel: $subjectLabel,
+            properties: [
+                'resolution_id' => $resolution->id,
+                'anomaly_type' => $resolution->anomaly_type,
+                'scope' => $resolution->scope,
+            ],
+        );
+
+        return $resolution;
+    }
+
+    /**
+     * Ambil seluruh resolusi anomali aktif yang relevan dengan satu transaksi (untuk halaman detail).
+     *
+     * @return Collection<int, TransactionAnomalyResolution>
+     */
+    public function getResolutionsForTransaction(FinancialTransaction $transaction): Collection
+    {
+        $space = $transaction->space;
+        if (! $space) {
+            return collect();
+        }
+
+        $txDateStr = $transaction->transaction_date ? $transaction->transaction_date->toDateString() : null;
+
+        return TransactionAnomalyResolution::query()
+            ->where('space_id', $space->id)
+            ->active()
+            ->with(['resolver', 'category', 'transaction'])
+            ->orderByDesc('resolved_at')
+            ->get()
+            ->filter(function (TransactionAnomalyResolution $res) use ($transaction, $txDateStr): bool {
+                if ((int) $res->transaction_id === (int) $transaction->id) {
+                    return true;
+                }
+
+                if ($res->anomaly_type === TransactionAnomalyResolution::TYPE_DUPLICATE && is_array($res->peer_transaction_ids)) {
+                    return in_array((int) $transaction->id, array_map('intval', $res->peer_transaction_ids), true);
+                }
+
+                if (
+                    $res->isCategoryPeriodScope()
+                    && $transaction->isExpense()
+                    && $transaction->category_id
+                    && (int) $res->category_id === (int) $transaction->category_id
+                    && $txDateStr !== null
+                    && $res->period_start
+                    && $res->period_end
+                ) {
+                    return $res->period_start->toDateString() <= $txDateStr
+                        && $res->period_end->toDateString() >= $txDateStr;
+                }
+
+                return false;
+            })
+            ->values();
+    }
+
+    /**
+     * Muat seluruh resolusi anomali aktif pada suatu ruang dalam satu kueri.
+     *
+     * @return array<string, mixed>
+     */
+    protected function loadActiveResolutions(Space $space): array
+    {
+        $active = TransactionAnomalyResolution::query()
+            ->where('space_id', $space->id)
+            ->active()
+            ->with(['category', 'resolver'])
+            ->orderByDesc('resolved_at')
+            ->get();
+
+        $dismissedDuplicatePairs = [];
+        $dismissedAllDuplicateTxIds = [];
+        $resolvedOutlierTxIds = [];
+        $resolvedSpikeTxIds = [];
+        $resolvedCategorySpikes = collect();
+
+        foreach ($active as $resolution) {
+            if ($resolution->anomaly_type === TransactionAnomalyResolution::TYPE_DUPLICATE) {
+                $txId = (int) $resolution->transaction_id;
+                $peers = $resolution->peer_transaction_ids;
+
+                if (is_array($peers) && $peers !== []) {
+                    foreach ($peers as $peerId) {
+                        $pId = (int) $peerId;
+                        if ($pId > 0 && $txId > 0) {
+                            $pairKey = min($txId, $pId).'_'.max($txId, $pId);
+                            $dismissedDuplicatePairs[$pairKey] = true;
+                        }
+                    }
+                } elseif ($txId > 0) {
+                    $dismissedAllDuplicateTxIds[$txId] = true;
+                }
+            } elseif ($resolution->anomaly_type === TransactionAnomalyResolution::TYPE_OUTLIER) {
+                if ($resolution->transaction_id) {
+                    $resolvedOutlierTxIds[(int) $resolution->transaction_id] = true;
+                }
+            } elseif ($resolution->anomaly_type === TransactionAnomalyResolution::TYPE_SPIKE) {
+                if ($resolution->isCategoryPeriodScope()) {
+                    $resolvedCategorySpikes->push($resolution);
+                } elseif ($resolution->transaction_id) {
+                    $resolvedSpikeTxIds[(int) $resolution->transaction_id] = true;
+                }
+            }
+        }
+
+        return [
+            'all' => $active,
+            'count' => $active->count(),
+            'dismissed_duplicate_pairs' => $dismissedDuplicatePairs,
+            'dismissed_all_duplicate_tx_ids' => $dismissedAllDuplicateTxIds,
+            'resolved_outlier_tx_ids' => array_keys($resolvedOutlierTxIds),
+            'resolved_spike_tx_ids' => array_keys($resolvedSpikeTxIds),
+            'resolved_category_spikes' => $resolvedCategorySpikes,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $resolutions
+     */
+    protected function isDuplicatePairDismissed(int $idA, int $idB, array $resolutions): bool
+    {
+        if (isset($resolutions['dismissed_all_duplicate_tx_ids'][$idA]) || isset($resolutions['dismissed_all_duplicate_tx_ids'][$idB])) {
+            return true;
+        }
+
+        $pairKey = min($idA, $idB).'_'.max($idA, $idB);
+
+        return isset($resolutions['dismissed_duplicate_pairs'][$pairKey]);
+    }
+
+    /**
+     * @param  Collection<int, TransactionAnomalyResolution>  $resolvedCategorySpikes
+     */
+    protected function isCategorySpikeResolvedForPeriod(
+        int $categoryId,
+        string $startDate,
+        string $endDate,
+        Collection $resolvedCategorySpikes
+    ): bool {
+        return $resolvedCategorySpikes->contains(function (TransactionAnomalyResolution $res) use ($categoryId, $startDate, $endDate): bool {
+            if ((int) $res->category_id !== $categoryId || ! $res->period_start || ! $res->period_end) {
+                return false;
+            }
+
+            return $res->period_start->toDateString() <= $endDate
+                && $res->period_end->toDateString() >= $startDate;
+        });
+    }
+
+    /**
+     * @param  Collection<int, TransactionAnomalyResolution>  $resolvedCategorySpikes
+     */
+    protected function isCategorySpikeResolvedForDate(
+        int $categoryId,
+        string $txDate,
+        Collection $resolvedCategorySpikes
+    ): bool {
+        return $resolvedCategorySpikes->contains(function (TransactionAnomalyResolution $res) use ($categoryId, $txDate): bool {
+            if ((int) $res->category_id !== $categoryId || ! $res->period_start || ! $res->period_end) {
+                return false;
+            }
+
+            return $res->period_start->toDateString() <= $txDate
+                && $res->period_end->toDateString() >= $txDate;
+        });
+    }
+
+    /**
+     * Kumpulkan ID seluruh transaksi yang terdampak resolusi aktif (untuk filter status resolved).
+     *
+     * @param  array<string, mixed>  $resolutions
+     * @return list<int>
+     */
+    protected function collectResolvedTransactionIds(Space $space, array $resolutions): array
+    {
+        $ids = [];
+
+        foreach ($resolutions['all'] as $resolution) {
+            if ($resolution->transaction_id) {
+                $ids[(int) $resolution->transaction_id] = true;
+            }
+
+            if ($resolution->anomaly_type === TransactionAnomalyResolution::TYPE_DUPLICATE && is_array($resolution->peer_transaction_ids)) {
+                foreach ($resolution->peer_transaction_ids as $peerId) {
+                    $pId = (int) $peerId;
+                    if ($pId > 0) {
+                        $ids[$pId] = true;
+                    }
+                }
+            }
+        }
+
+        if ($resolutions['resolved_category_spikes']->isNotEmpty()) {
+            $catSpikeIds = FinancialTransaction::query()
+                ->where('space_id', $space->id)
+                ->where('status', 'posted')
+                ->where('type', 'expense')
+                ->where(function (Builder $q) use ($resolutions): void {
+                    foreach ($resolutions['resolved_category_spikes'] as $catRes) {
+                        if ($catRes->category_id && $catRes->period_start && $catRes->period_end) {
+                            $q->orWhere(function (Builder $sub) use ($catRes): void {
+                                $sub->where('category_id', $catRes->category_id)
+                                    ->whereBetween('transaction_date', [
+                                        $catRes->period_start->toDateString(),
+                                        $catRes->period_end->toDateString(),
+                                    ]);
+                            });
+                        }
+                    }
+                })
+                ->pluck('id');
+
+            foreach ($catSpikeIds as $txId) {
+                $ids[(int) $txId] = true;
+            }
+        }
+
+        return array_keys($ids);
+    }
+
+    /**
+     * @param  list<string>  $types
+     * @return list<string>
+     */
+    protected function normalizeRequestedTypes(array $types): array
+    {
+        $valid = [
+            TransactionAnomalyResolution::TYPE_DUPLICATE,
+            TransactionAnomalyResolution::TYPE_OUTLIER,
+            TransactionAnomalyResolution::TYPE_SPIKE,
+        ];
+
+        if ($types === [] || in_array('all', $types, true)) {
+            return $valid;
+        }
+
+        return array_values(array_intersect($valid, array_map('strval', $types)));
+    }
+
+    protected function sanitizeReason(?string $reason): ?string
+    {
+        if ($reason === null) {
+            return null;
+        }
+
+        $trimmed = trim($reason);
+
+        return $trimmed !== '' ? mb_substr($trimmed, 0, 255) : null;
+    }
+
+    /**
+     * @param  list<int>  $peers
+     * @param  array<string, mixed>  $snapshot
+     */
+    protected function upsertDuplicateResolution(
+        Space $space,
+        FinancialTransaction $transaction,
+        User $actor,
+        array $peers,
+        ?string $reason,
+        array $snapshot = []
+    ): TransactionAnomalyResolution {
+        $existing = TransactionAnomalyResolution::query()
+            ->where('space_id', $space->id)
+            ->where('transaction_id', $transaction->id)
+            ->where('anomaly_type', TransactionAnomalyResolution::TYPE_DUPLICATE)
+            ->active()
+            ->first();
+
+        if ($existing) {
+            $mergedPeers = array_values(array_unique(array_merge(
+                array_map('intval', $existing->peer_transaction_ids ?? []),
+                $peers
+            )));
+            $existing->forceFill([
+                'peer_transaction_ids' => $mergedPeers,
+                'reason' => $reason ?? $existing->reason,
+                'resolved_by' => $actor->id,
+                'resolved_at' => now(),
+            ])->save();
+
+            return $existing;
+        }
+
+        return TransactionAnomalyResolution::create([
+            'space_id' => $space->id,
+            'anomaly_type' => TransactionAnomalyResolution::TYPE_DUPLICATE,
+            'scope' => TransactionAnomalyResolution::SCOPE_TRANSACTION,
+            'transaction_id' => $transaction->id,
+            'peer_transaction_ids' => array_values(array_unique($peers)),
+            'snapshot' => $snapshot,
+            'reason' => $reason,
+            'resolved_by' => $actor->id,
+            'resolved_at' => now(),
+        ]);
+    }
+
+    /**
+     * Terapkan resolusi untuk anomali yang aktif pada satu transaksi sambil menghindari duplikasi pasangan/kategori dalam batch.
+     *
+     * @param  array<string, mixed>  $flags
+     * @param  list<string>  $requestedTypes
+     * @param  list<int>|null  $peerTransactionIds
+     * @param  array<string, bool>  $clearedDuplicatePairs
+     * @param  array<string, bool>  $resolvedCategoryPeriodKeys
+     * @return array{matched: bool, saved: Collection<int, TransactionAnomalyResolution>}
+     */
+    protected function applyResolutionsForSingleTransaction(
+        Space $space,
+        FinancialTransaction $transaction,
+        User $actor,
+        array $flags,
+        array $requestedTypes,
+        string $spikeScope,
+        ?string $periodStart,
+        ?string $periodEnd,
+        ?string $cleanReason,
+        ?array $peerTransactionIds,
+        array &$clearedDuplicatePairs,
+        array &$resolvedCategoryPeriodKeys,
+    ): array {
+        $saved = collect();
+        $matched = false;
+
+        if (in_array(TransactionAnomalyResolution::TYPE_DUPLICATE, $requestedTypes, true) && ! empty($flags['is_duplicate'])) {
+            $detectedPeers = array_map('intval', $flags['duplicate_with'] ?? []);
+            $candidatePeers = $peerTransactionIds !== null && $peerTransactionIds !== []
+                ? array_values(array_intersect($detectedPeers, array_map('intval', $peerTransactionIds)))
+                : $detectedPeers;
+
+            if ($candidatePeers === []) {
+                $candidatePeers = $detectedPeers;
+            }
+
+            $remainingPeers = [];
+            foreach ($candidatePeers as $peerId) {
+                $pairKey = min($transaction->id, $peerId).'_'.max($transaction->id, $peerId);
+                if (! isset($clearedDuplicatePairs[$pairKey])) {
+                    $remainingPeers[] = $peerId;
+                    $clearedDuplicatePairs[$pairKey] = true;
+                }
+            }
+
+            if ($remainingPeers !== []) {
+                $saved->push($this->upsertDuplicateResolution(
+                    $space,
+                    $transaction,
+                    $actor,
+                    $remainingPeers,
+                    $cleanReason,
+                    [
+                        'reason' => $flags['duplicate_reason'] ?? null,
+                        'amount' => $transaction->totalAmount(),
+                    ]
+                ));
+            }
+
+            if ($candidatePeers !== []) {
+                $matched = true;
+            }
+        }
+
+        if (in_array(TransactionAnomalyResolution::TYPE_OUTLIER, $requestedTypes, true) && ! empty($flags['is_outlier'])) {
+            $saved->push($this->upsertSingleTransactionResolution(
+                $space,
+                $transaction,
+                $actor,
+                TransactionAnomalyResolution::TYPE_OUTLIER,
+                $cleanReason,
+                [
+                    'reason' => $flags['outlier_data']['reason'] ?? null,
+                    'amount' => $transaction->totalAmount(),
+                    'multiplier' => $flags['outlier_data']['multiplier'] ?? null,
+                ]
+            ));
+            $matched = true;
+        }
+
+        if (in_array(TransactionAnomalyResolution::TYPE_SPIKE, $requestedTypes, true) && ! empty($flags['is_category_spike']) && $transaction->category_id) {
+            if ($spikeScope === TransactionAnomalyResolution::SCOPE_CATEGORY_PERIOD) {
+                $txDate = $transaction->transaction_date ? Carbon::parse($transaction->transaction_date) : $space->now();
+                $pStart = $periodStart ?: $txDate->copy()->startOfMonth()->toDateString();
+                $pEnd = $periodEnd ?: $txDate->copy()->endOfMonth()->toDateString();
+                $catPeriodKey = $transaction->category_id.'_'.$pStart.'_'.$pEnd;
+
+                if (! isset($resolvedCategoryPeriodKeys[$catPeriodKey])) {
+                    $resolvedCategoryPeriodKeys[$catPeriodKey] = true;
+                    $saved->push($this->upsertCategorySpikeResolution(
+                        $space,
+                        $actor,
+                        (int) $transaction->category_id,
+                        $pStart,
+                        $pEnd,
+                        $cleanReason,
+                        [
+                            'category_name' => $transaction->category?->name,
+                            'reason' => $flags['spike_data']['reason'] ?? null,
+                        ]
+                    ));
+                }
+            } else {
+                $saved->push($this->upsertSingleTransactionResolution(
+                    $space,
+                    $transaction,
+                    $actor,
+                    TransactionAnomalyResolution::TYPE_SPIKE,
+                    $cleanReason,
+                    [
+                        'category_name' => $transaction->category?->name,
+                        'reason' => $flags['spike_data']['reason'] ?? null,
+                    ],
+                    (int) $transaction->category_id
+                ));
+            }
+
+            $matched = true;
+        }
+
+        return [
+            'matched' => $matched,
+            'saved' => $saved,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $snapshot
+     */
+    protected function upsertSingleTransactionResolution(
+        Space $space,
+        FinancialTransaction $transaction,
+        User $actor,
+        string $anomalyType,
+        ?string $reason,
+        array $snapshot = [],
+        ?int $categoryId = null
+    ): TransactionAnomalyResolution {
+        $existing = TransactionAnomalyResolution::query()
+            ->where('space_id', $space->id)
+            ->where('transaction_id', $transaction->id)
+            ->where('anomaly_type', $anomalyType)
+            ->where('scope', TransactionAnomalyResolution::SCOPE_TRANSACTION)
+            ->active()
+            ->first();
+
+        if ($existing) {
+            $existing->forceFill([
+                'reason' => $reason ?? $existing->reason,
+                'resolved_by' => $actor->id,
+                'resolved_at' => now(),
+            ])->save();
+
+            return $existing;
+        }
+
+        return TransactionAnomalyResolution::create([
+            'space_id' => $space->id,
+            'anomaly_type' => $anomalyType,
+            'scope' => TransactionAnomalyResolution::SCOPE_TRANSACTION,
+            'transaction_id' => $transaction->id,
+            'category_id' => $categoryId,
+            'snapshot' => $snapshot,
+            'reason' => $reason,
+            'resolved_by' => $actor->id,
+            'resolved_at' => now(),
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $snapshot
+     */
+    protected function upsertCategorySpikeResolution(
+        Space $space,
+        User $actor,
+        int $categoryId,
+        string $periodStart,
+        string $periodEnd,
+        ?string $reason,
+        array $snapshot = []
+    ): TransactionAnomalyResolution {
+        $existing = TransactionAnomalyResolution::query()
+            ->where('space_id', $space->id)
+            ->where('anomaly_type', TransactionAnomalyResolution::TYPE_SPIKE)
+            ->where('scope', TransactionAnomalyResolution::SCOPE_CATEGORY_PERIOD)
+            ->where('category_id', $categoryId)
+            ->whereDate('period_start', $periodStart)
+            ->whereDate('period_end', $periodEnd)
+            ->active()
+            ->first();
+
+        if ($existing) {
+            $existing->forceFill([
+                'reason' => $reason ?? $existing->reason,
+                'resolved_by' => $actor->id,
+                'resolved_at' => now(),
+            ])->save();
+
+            return $existing;
+        }
+
+        return TransactionAnomalyResolution::create([
+            'space_id' => $space->id,
+            'anomaly_type' => TransactionAnomalyResolution::TYPE_SPIKE,
+            'scope' => TransactionAnomalyResolution::SCOPE_CATEGORY_PERIOD,
+            'category_id' => $categoryId,
+            'period_start' => $periodStart,
+            'period_end' => $periodEnd,
+            'snapshot' => $snapshot,
+            'reason' => $reason,
+            'resolved_by' => $actor->id,
+            'resolved_at' => now(),
+        ]);
     }
 }

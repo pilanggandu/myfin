@@ -22,6 +22,7 @@ class ReminderService
 
         $messageText = $this->buildReminderMessage($reminder);
         $details = $this->buildReminderDetails($reminder);
+        $actionUrl = $reminder->actionUrl();
 
         $results = [
             'email' => null,
@@ -43,13 +44,21 @@ class ReminderService
                 title: $title,
                 messageText: $messageText,
                 details: $details,
-                actionUrl: route('dashboard'),
+                actionUrl: $actionUrl,
                 actionLabel: $actionLabel
             );
         }
 
         if ($channel === 'whatsapp' || $channel === 'both') {
-            $results['whatsapp'] = $this->dispatchWhatsApp($user, $space, $reminder, $title, $messageText);
+            $results['whatsapp'] = $this->dispatchWhatsApp(
+                $user,
+                $space,
+                $reminder,
+                $title,
+                $messageText,
+                $reminder->target_phone,
+                $actionUrl
+            );
         }
 
         $reminder->update(['last_sent_at' => Carbon::now()]);
@@ -161,10 +170,20 @@ class ReminderService
         }
     }
 
-    public function dispatchWhatsApp(User $user, Space $space, ?Reminder $reminder, string $title, string $messageText, ?string $overridePhone = null): array
-    {
-        $rawPhone = $overridePhone ?? $user->phone;
-        if (! $rawPhone) {
+    public function dispatchWhatsApp(
+        User $user,
+        Space $space,
+        ?Reminder $reminder,
+        string $title,
+        string $messageText,
+        ?string $overridePhone = null,
+        ?string $actionUrl = null,
+        bool $allowContactPicker = false
+    ): array {
+        $rawPhone = ($overridePhone !== null && trim($overridePhone) !== '') ? trim($overridePhone) : $user->phone;
+        $targetUrl = $actionUrl ?? url('/dashboard');
+
+        if (! $rawPhone && ! $allowContactPicker) {
             return [
                 'success' => false,
                 'channel' => 'whatsapp',
@@ -173,14 +192,14 @@ class ReminderService
             ];
         }
 
-        $phone = $this->normalizePhoneNumber($rawPhone);
+        $phone = $rawPhone ? $this->normalizePhoneNumber($rawPhone) : '';
         $fullText = "*[ARUS PENGINGAT]*\n\n"
             ."*{$title}*\n"
             ."Halo *{$user->name}*,\n\n"
             ."{$messageText}\n\n"
             ."Ruang: {$space->name}\n"
             .'Waktu: '.Carbon::now()->format('d/m/Y H:i')." WIB\n\n"
-            .'Buka aplikasi: '.url('/dashboard');
+            .'Buka aplikasi: '.$targetUrl;
 
         $directLink = $this->generateWhatsAppDirectLink($phone, $fullText);
         $status = 'simulated';
@@ -189,7 +208,9 @@ class ReminderService
         $gatewayUrl = $user->whatsapp_gateway_url;
         $apiKey = $user->whatsapp_api_key;
 
-        if ($gatewayUrl) {
+        if ($phone === '') {
+            $status = 'direct_ready';
+        } elseif ($gatewayUrl) {
             try {
                 $resp = Http::timeout(6)->post($gatewayUrl, [
                     'phone' => $phone,
@@ -224,35 +245,47 @@ class ReminderService
             $status = 'direct_ready';
         }
 
+        $recipientLabel = $phone !== '' ? $phone : 'Pilih kontak WhatsApp';
+
         $log = ReminderLog::create([
             'reminder_id' => $reminder?->id,
             'space_id' => $space->id,
             'user_id' => $user->id,
             'channel' => 'whatsapp',
-            'recipient' => $phone,
+            'recipient' => $recipientLabel,
             'title' => $title,
             'content' => $fullText,
             'status' => $status,
             'error_message' => $error,
         ]);
 
+        $message = match ($status) {
+            'sent' => 'Pesan WhatsApp berhasil terkirim secara otomatis.',
+            'failed' => 'Pengiriman otomatis WhatsApp gagal ('.$error.'), namun tautan direct WhatsApp tetap siap digunakan.',
+            default => $phone === ''
+                ? 'Pesan WhatsApp siap dikirimkan (pilih kontak tujuan langsung di WhatsApp).'
+                : 'Pesan WhatsApp siap dikirimkan melalui direct link (100% Gratis).',
+        };
+
         return [
             'success' => $status !== 'failed',
             'channel' => 'whatsapp',
-            'recipient' => $phone,
+            'recipient' => $recipientLabel,
             'status' => $status,
             'direct_link' => $directLink,
-            'message' => $status === 'sent'
-                ? 'Pesan WhatsApp berhasil terkirim secara otomatis.'
-                : 'Pesan WhatsApp siap dikirimkan melalui direct link (100% Gratis).',
+            'message' => $message,
             'log_id' => $log->id,
         ];
     }
 
     public function generateWhatsAppDirectLink(string $phone, string $message): string
     {
-        $normalizedPhone = $this->normalizePhoneNumber($phone);
         $encodedText = rawurlencode($message);
+        if (trim($phone) === '') {
+            return "https://api.whatsapp.com/send?text={$encodedText}";
+        }
+
+        $normalizedPhone = $this->normalizePhoneNumber($phone);
 
         return "https://api.whatsapp.com/send?phone={$normalizedPhone}&text={$encodedText}";
     }
@@ -309,6 +342,10 @@ class ReminderService
 
         if ($reminder->reminder_time) {
             $details['Waktu Pengingat'] = $reminder->reminder_time.' WIB';
+        }
+
+        if ($reminder->target_phone) {
+            $details['Tujuan WhatsApp'] = $this->normalizePhoneNumber($reminder->target_phone);
         }
 
         return $details;

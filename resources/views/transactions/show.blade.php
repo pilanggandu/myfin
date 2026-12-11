@@ -197,7 +197,7 @@
                         <p class="text-xs text-muted dark:text-amber-200/80">Sistem mendeteksi indikasi anomali pada pencatatan transaksi ini.</p>
                     </div>
                 </div>
-                <div class="flex items-center gap-1.5 flex-wrap">
+                <div class="flex items-center gap-2 flex-wrap">
                     @foreach ($anomalyData['badges'] as $b)
                         @php
                             $badgeClass = match($b['type']) {
@@ -211,18 +211,37 @@
                             {{ $b['label'] }}
                         </span>
                     @endforeach
+                    <button
+                        type="button"
+                        onclick="openShowResolveAnomalyModal('all')"
+                        class="min-h-[44px] sm:min-h-[32px] px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                        <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                        </svg>
+                        <span>Tandai Semua Bukan Anomali</span>
+                    </button>
                 </div>
             </div>
 
             <div class="grid grid-cols-1 gap-3.5">
                 @if (!empty($anomalyData['is_duplicate']))
                     <div class="p-4 rounded-xl border border-rose-200 dark:border-rose-900 bg-panel space-y-3">
-                        <div class="flex items-start gap-2.5">
-                            <span class="text-rose-600 dark:text-rose-400 font-bold text-sm shrink-0">⚠️</span>
-                            <div class="flex-1">
-                                <h3 class="text-xs font-bold text-rose-700 dark:text-rose-300">Potensi Transaksi Ganda (Duplikat)</h3>
-                                <p class="text-xs text-muted mt-0.5">{{ $anomalyData['duplicate_reason'] }}</p>
+                        <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
+                            <div class="flex items-start gap-2.5">
+                                <span class="text-rose-600 dark:text-rose-400 font-bold text-sm shrink-0">⚠️</span>
+                                <div class="flex-1">
+                                    <h3 class="text-xs font-bold text-rose-700 dark:text-rose-300">Potensi Transaksi Ganda (Duplikat)</h3>
+                                    <p class="text-xs text-muted mt-0.5">{{ $anomalyData['duplicate_reason'] }}</p>
+                                </div>
                             </div>
+                            <button
+                                type="button"
+                                onclick="openShowResolveAnomalyModal('duplicate')"
+                                class="min-h-[44px] sm:min-h-[32px] px-3 py-1.5 rounded-lg border border-emerald-600/35 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-700 hover:text-white text-xs font-bold transition cursor-pointer shrink-0"
+                            >
+                                Bukan Transaksi Ganda
+                            </button>
                         </div>
 
                         @if (!empty($anomalyData['duplicate_transactions']))
@@ -259,12 +278,21 @@
                 @if (!empty($anomalyData['is_outlier']) && !empty($anomalyData['outlier_data']))
                     @php $od = $anomalyData['outlier_data']; @endphp
                     <div class="p-4 rounded-xl border border-amber-200 dark:border-amber-900 bg-panel space-y-3">
-                        <div class="flex items-start gap-2.5">
-                            <span class="text-amber-600 dark:text-amber-400 font-bold text-sm shrink-0">⚠️</span>
-                            <div class="flex-1">
-                                <h3 class="text-xs font-bold text-amber-700 dark:text-amber-300">Nominal Jauh di Atas Kebiasaan (Outlier)</h3>
-                                <p class="text-xs text-muted mt-0.5">{{ $od['reason'] }}</p>
+                        <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
+                            <div class="flex items-start gap-2.5">
+                                <span class="text-amber-600 dark:text-amber-400 font-bold text-sm shrink-0">⚠️</span>
+                                <div class="flex-1">
+                                    <h3 class="text-xs font-bold text-amber-700 dark:text-amber-300">Nominal Jauh di Atas Kebiasaan (Outlier)</h3>
+                                    <p class="text-xs text-muted mt-0.5">{{ $od['reason'] }}</p>
+                                </div>
                             </div>
+                            <button
+                                type="button"
+                                onclick="openShowResolveAnomalyModal('outlier')"
+                                class="min-h-[44px] sm:min-h-[32px] px-3 py-1.5 rounded-lg border border-emerald-600/35 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-700 hover:text-white text-xs font-bold transition cursor-pointer shrink-0"
+                            >
+                                Nominal Ini Wajar
+                            </button>
                         </div>
 
                         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
@@ -291,12 +319,21 @@
                 @if (!empty($anomalyData['is_category_spike']) && !empty($anomalyData['spike_data']))
                     @php $sd = $anomalyData['spike_data']; @endphp
                     <div class="p-4 rounded-xl border border-amber-300 dark:border-amber-800/70 bg-panel space-y-3">
-                        <div class="flex items-start gap-2.5">
-                            <span class="text-amber-600 dark:text-amber-400 font-bold text-sm shrink-0" aria-hidden="true">!</span>
-                            <div class="flex-1">
-                                <h3 class="text-xs font-bold text-amber-800 dark:text-amber-300">Pengeluaran Kategori Melonjak Tajam</h3>
-                                <p class="text-xs text-muted mt-0.5">{{ $sd['reason'] }}</p>
+                        <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
+                            <div class="flex items-start gap-2.5">
+                                <span class="text-amber-600 dark:text-amber-400 font-bold text-sm shrink-0" aria-hidden="true">!</span>
+                                <div class="flex-1">
+                                    <h3 class="text-xs font-bold text-amber-800 dark:text-amber-300">Pengeluaran Kategori Melonjak Tajam</h3>
+                                    <p class="text-xs text-muted mt-0.5">{{ $sd['reason'] }}</p>
+                                </div>
                             </div>
+                            <button
+                                type="button"
+                                onclick="openShowResolveAnomalyModal('spike')"
+                                class="min-h-[44px] sm:min-h-[32px] px-3 py-1.5 rounded-lg border border-emerald-600/35 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-700 hover:text-white text-xs font-bold transition cursor-pointer shrink-0"
+                            >
+                                Tandai Bukan Anomali
+                            </button>
                         </div>
 
                         <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
@@ -317,6 +354,61 @@
                         </div>
                     </div>
                 @endif
+            </div>
+        </div>
+    @endif
+
+    @if (isset($resolvedAnomalies) && $resolvedAnomalies->isNotEmpty())
+        <div class="mb-6 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 dark:bg-emerald-950/20 p-4 sm:p-5 space-y-3">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                        </svg>
+                    </span>
+                    <div>
+                        <h2 class="text-sm font-bold text-charcoal dark:text-emerald-100">Anomali Dikonfirmasi Wajar (Di-resolve)</h2>
+                        <p class="text-xs text-muted dark:text-emerald-200/80">Indikator di bawah ini telah ditandai bukan anomali secara manual.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="divide-y divide-line rounded-xl border border-line bg-panel overflow-hidden text-xs">
+                @foreach ($resolvedAnomalies as $res)
+                    <div class="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="space-y-1 min-w-0">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900">
+                                    {{ $res->typeLabel() }}
+                                </span>
+                                <span class="font-semibold text-charcoal">{{ $res->scopeLabel() }}</span>
+                                @if ($res->anomaly_type === \App\Models\TransactionAnomalyResolution::TYPE_DUPLICATE && ! empty($res->peer_transaction_ids))
+                                    <span class="text-[11px] text-muted">
+                                        (Pasangan: #{{ $res->transaction_id }} dan #{{ implode(', #', $res->peer_transaction_ids) }})
+                                    </span>
+                                @endif
+                            </div>
+                            <div class="text-[11px] text-muted">
+                                Ditandai oleh <strong class="text-charcoal">{{ $res->resolver?->name ?? 'Pengguna' }}</strong>
+                                pada {{ $res->resolved_at?->format('d M Y H:i') }}
+                                @if ($res->reason)
+                                    &bull; Alasan: "{{ $res->reason }}"
+                                @endif
+                            </div>
+                        </div>
+
+                        <form method="POST" action="{{ route('transactions.anomaly-resolutions.reopen', $res) }}" class="shrink-0">
+                            @csrf
+                            <button
+                                type="submit"
+                                class="btn-arus-secondary min-h-[44px] sm:min-h-[34px] px-3 text-xs font-semibold text-charcoal hover:border-amber-500/40 hover:text-amber-700 dark:hover:text-amber-300 cursor-pointer"
+                            >
+                                Batalkan Resolve
+                            </button>
+                        </form>
+                    </div>
+                @endforeach
             </div>
         </div>
     @endif
@@ -1870,6 +1962,170 @@
                     openRefundModal();
                 });
             @endif
+        </script>
+    @endif
+
+    @if (!empty($anomalyData['has_anomaly']))
+        @php
+            $txMonthStart = $transaction->transaction_date ? $transaction->transaction_date->copy()->startOfMonth()->toDateString() : now()->startOfMonth()->toDateString();
+            $txMonthEnd = $transaction->transaction_date ? $transaction->transaction_date->copy()->endOfMonth()->toDateString() : now()->endOfMonth()->toDateString();
+        @endphp
+        <div
+            id="show-resolve-anomaly-modal"
+            class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="showResolveModalTitle"
+            onclick="closeShowResolveAnomalyModal()"
+        >
+            <div class="panel-card bg-panel border border-line rounded-2xl max-w-lg w-full p-4 sm:p-6 shadow-2xl space-y-4 my-3 sm:my-0 max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto" onclick="event.stopPropagation()">
+                <div class="flex items-start justify-between gap-3 border-b border-line pb-3">
+                    <div>
+                        <h3 id="showResolveModalTitle" class="font-serif text-xl text-forest dark:text-blue-300 font-normal">
+                            Tandai Bukan Anomali
+                        </h3>
+                        <p class="text-xs text-muted mt-0.5">
+                            Transaksi #{{ $transaction->id }} - {{ $transaction->description }}
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        onclick="closeShowResolveAnomalyModal()"
+                        class="w-11 h-11 sm:w-8 sm:h-8 rounded-lg border border-line text-muted hover:text-charcoal hover:bg-cream transition inline-flex items-center justify-center cursor-pointer text-sm shrink-0"
+                        aria-label="Tutup modal resolve anomali"
+                    >
+                        &#10005;
+                    </button>
+                </div>
+
+                <form method="POST" action="{{ route('transactions.resolve-anomaly', $transaction) }}" class="space-y-4" onsubmit="return validateShowResolveForm(event)">
+                    @csrf
+                    <div id="showResolveError" class="hidden p-3 rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-200 text-xs" role="alert"></div>
+                    <input type="hidden" name="period_start" value="{{ $txMonthStart }}">
+                    <input type="hidden" name="period_end" value="{{ $txMonthEnd }}">
+                    @foreach (($anomalyData['duplicate_with'] ?? []) as $peerId)
+                        <input type="hidden" name="peer_transaction_ids[]" value="{{ $peerId }}">
+                    @endforeach
+
+                    <div class="space-y-2">
+                        <div class="text-xs font-bold text-charcoal">Indikator yang ditandai wajar:</div>
+
+                        @if (!empty($anomalyData['is_duplicate']))
+                            <label class="flex items-start gap-2.5 p-3 rounded-xl border border-line bg-surface/60 cursor-pointer text-xs">
+                                <input type="checkbox" name="anomaly_types[]" value="duplicate" class="show-resolve-type-cb w-4 h-4 mt-0.5 rounded border-line text-emerald-700 cursor-pointer shrink-0">
+                                <div>
+                                    <div class="font-bold text-rose-700 dark:text-rose-300">Potensi Ganda</div>
+                                    <div class="text-[11px] text-muted mt-0.5">{{ $anomalyData['duplicate_reason'] }}</div>
+                                </div>
+                            </label>
+                        @endif
+
+                        @if (!empty($anomalyData['is_outlier']))
+                            <label class="flex items-start gap-2.5 p-3 rounded-xl border border-line bg-surface/60 cursor-pointer text-xs">
+                                <input type="checkbox" name="anomaly_types[]" value="outlier" class="show-resolve-type-cb w-4 h-4 mt-0.5 rounded border-line text-emerald-700 cursor-pointer shrink-0">
+                                <div>
+                                    <div class="font-bold text-amber-700 dark:text-amber-300">Nominal Ekstrem</div>
+                                    <div class="text-[11px] text-muted mt-0.5">{{ $anomalyData['outlier_data']['reason'] ?? '' }}</div>
+                                </div>
+                            </label>
+                        @endif
+
+                        @if (!empty($anomalyData['is_category_spike']))
+                            <label class="flex items-start gap-2.5 p-3 rounded-xl border border-line bg-surface/60 cursor-pointer text-xs">
+                                <input type="checkbox" name="anomaly_types[]" value="spike" class="show-resolve-type-cb w-4 h-4 mt-0.5 rounded border-line text-emerald-700 cursor-pointer shrink-0" onchange="syncShowResolveSpikeScope()">
+                                <div>
+                                    <div class="font-bold text-purple-700 dark:text-purple-300">Lonjakan Kategori</div>
+                                    <div class="text-[11px] text-muted mt-0.5">{{ $anomalyData['spike_data']['reason'] ?? '' }}</div>
+                                </div>
+                            </label>
+
+                            <div id="showResolveSpikeScopeBox" class="hidden p-3.5 rounded-xl border border-line bg-cream/35 space-y-2 text-xs">
+                                <div class="font-bold text-charcoal">Cakupan penyelesaian Lonjakan Kategori:</div>
+                                <label class="flex items-start gap-2 cursor-pointer">
+                                    <input type="radio" name="spike_scope" value="transaction" checked class="mt-0.5 text-emerald-700 cursor-pointer">
+                                    <span>Hanya transaksi ini saja</span>
+                                </label>
+                                <label class="flex items-start gap-2 cursor-pointer">
+                                    <input type="radio" name="spike_scope" value="category_period" class="mt-0.5 text-emerald-700 cursor-pointer">
+                                    <span>Seluruh lonjakan kategori {{ $transaction->category?->name ?? 'ini' }} periode {{ \Illuminate\Support\Carbon::parse($txMonthStart)->translatedFormat('F Y') }}</span>
+                                </label>
+                            </div>
+                        @endif
+                    </div>
+
+                    <div>
+                        <label for="showResolveReason" class="field-label text-xs">Alasan / Catatan (Opsional)</label>
+                        <input
+                            type="text"
+                            name="reason"
+                            id="showResolveReason"
+                            maxlength="255"
+                            placeholder="Misal: Transaksi sah, bukan pencatatan ganda"
+                            class="field-input text-xs"
+                        >
+                    </div>
+
+                    <div class="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2 pt-2 border-t border-line">
+                        <button type="button" onclick="closeShowResolveAnomalyModal()" class="btn-arus-secondary w-full sm:w-auto min-h-[44px] sm:min-h-[38px] cursor-pointer">
+                            Batal
+                        </button>
+                        <button type="submit" class="w-full sm:w-auto min-h-[44px] sm:min-h-[38px] px-5 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition cursor-pointer">
+                            Konfirmasi Bukan Anomali
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <script>
+            function validateShowResolveForm(event) {
+                const errBox = document.getElementById('showResolveError');
+                const checkedCount = document.querySelectorAll('#show-resolve-anomaly-modal input.show-resolve-type-cb:checked').length;
+                if (checkedCount === 0) {
+                    event.preventDefault();
+                    if (errBox) {
+                        errBox.textContent = 'Pilih minimal satu jenis anomali yang ingin ditandai bukan anomali.';
+                        errBox.classList.remove('hidden');
+                    }
+                    return false;
+                }
+                if (errBox) errBox.classList.add('hidden');
+                return true;
+            }
+
+            function syncShowResolveSpikeScope() {
+                const box = document.getElementById('showResolveSpikeScopeBox');
+                if (!box) return;
+                const spikeCb = document.querySelector('#show-resolve-anomaly-modal input.show-resolve-type-cb[value="spike"]');
+                box.classList.toggle('hidden', !(spikeCb && spikeCb.checked));
+            }
+
+            function openShowResolveAnomalyModal(targetType = 'all') {
+                const modal = document.getElementById('show-resolve-anomaly-modal');
+                if (!modal) return;
+
+                document.querySelectorAll('#show-resolve-anomaly-modal input.show-resolve-type-cb').forEach(cb => {
+                    cb.checked = targetType === 'all' || cb.value === targetType;
+                });
+
+                syncShowResolveSpikeScope();
+                modal.classList.remove('hidden');
+                document.body.classList.add('overflow-hidden');
+                setTimeout(() => document.getElementById('showResolveReason')?.focus(), 40);
+            }
+
+            function closeShowResolveAnomalyModal() {
+                const modal = document.getElementById('show-resolve-anomaly-modal');
+                if (!modal) return;
+                modal.classList.add('hidden');
+                document.body.classList.remove('overflow-hidden');
+            }
+
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape') {
+                    closeShowResolveAnomalyModal();
+                }
+            });
         </script>
     @endif
 </x-layouts.app>

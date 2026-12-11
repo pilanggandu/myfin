@@ -445,6 +445,26 @@
                     </div>
                 @endif
 
+                @if (session('wa_direct_link') && ! request()->routeIs('reminders.index'))
+                    <div class="rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-700/30 dark:border-emerald-400/30 p-3.5 text-xs text-emerald-800 dark:text-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3" role="status">
+                        <div>
+                            <strong class="block">Pesan WhatsApp Siap Dikirim</strong>
+                            @if (session('wa_direct_recipient'))
+                                <span class="text-[11px] opacity-90">Tujuan: {{ session('wa_direct_recipient') }}</span>
+                            @endif
+                        </div>
+                        <a
+                            href="{{ session('wa_direct_link') }}"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style="background-color:#047857;color:#FFFFFF;"
+                            class="min-h-[44px] sm:min-h-[36px] px-4 py-2 rounded-lg text-xs font-bold inline-flex items-center justify-center shrink-0 hover:opacity-95 transition"
+                        >
+                            Buka WhatsApp Sekarang
+                        </a>
+                    </div>
+                @endif
+
                 {{ $slot }}
             </main>
 
@@ -828,6 +848,7 @@
     <x-quick-transaction-modal />
     <x-advanced-search-modal />
     <x-confirm-modal />
+    <x-direct-reminder-modal />
 
     @stack('scripts')
 </body>

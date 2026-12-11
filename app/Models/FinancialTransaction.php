@@ -182,6 +182,11 @@ class FinancialTransaction extends Model
         return $this->hasMany(TransactionRevision::class, 'transaction_id')->orderBy('created_at', 'desc');
     }
 
+    public function anomalyResolutions(): HasMany
+    {
+        return $this->hasMany(TransactionAnomalyResolution::class, 'transaction_id')->orderByDesc('resolved_at');
+    }
+
     public function formattedTime(): ?string
     {
         return $this->transaction_time ? substr($this->transaction_time, 0, 5) : null;

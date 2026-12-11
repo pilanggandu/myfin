@@ -12,6 +12,7 @@ use App\Models\CreditAccount;
 use App\Models\Installment;
 use App\Models\Member;
 use App\Models\RecurringSchedule;
+use App\Services\DirectReminderService;
 use App\Services\RecurringService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -22,7 +23,8 @@ use Illuminate\View\View;
 class RecurringScheduleController extends Controller
 {
     public function __construct(
-        protected RecurringService $recurringService
+        protected RecurringService $recurringService,
+        protected DirectReminderService $directReminderService
     ) {}
 
     public function index(Request $request): View
@@ -95,6 +97,13 @@ class RecurringScheduleController extends Controller
             }
         }
 
+        $linkedScheduleReminders = $this->directReminderService->linkedRemindersMap(
+            $space,
+            $request->user(),
+            RecurringSchedule::class,
+            $schedules->pluck('id')
+        );
+
         return view('recurring.index', compact(
             'schedules',
             'status',
@@ -112,6 +121,7 @@ class RecurringScheduleController extends Controller
             'accounts',
             'categories',
             'creditSuggestions',
+            'linkedScheduleReminders',
             'tz'
         ));
     }
@@ -172,7 +182,7 @@ class RecurringScheduleController extends Controller
             ->with('status', "Jadwal berulang \"{$schedule->name}\" berhasil dibuat.");
     }
 
-    public function show(RecurringSchedule $recurring): View
+    public function show(Request $request, RecurringSchedule $recurring): View
     {
         Gate::authorize('view', $recurring);
 
@@ -230,6 +240,13 @@ class RecurringScheduleController extends Controller
             $allInstallmentsPaid = $pendingInstallments->isEmpty() && ($creditLiability <= 0);
         }
 
+        $linkedScheduleReminder = $this->directReminderService->linkedRemindersMap(
+            $space,
+            $request->user(),
+            RecurringSchedule::class,
+            [$recurring->id]
+        )->get($recurring->id);
+
         return view('recurring.show', compact(
             'recurring',
             'tz',
@@ -241,7 +258,8 @@ class RecurringScheduleController extends Controller
             'pendingInstallments',
             'paidInstallments',
             'hasPartiallyPaidInstallments',
-            'allInstallmentsPaid'
+            'allInstallmentsPaid',
+            'linkedScheduleReminder'
         ));
     }
 

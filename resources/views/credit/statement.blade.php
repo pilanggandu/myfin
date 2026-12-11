@@ -44,12 +44,29 @@
     <div class="panel-card p-6 mb-6 relative overflow-hidden">
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6 pb-6 border-b border-line">
             <div class="space-y-1">
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                     <span class="text-2xl">💳</span>
                     <h2 class="font-serif text-xl text-charcoal font-semibold">{{ $creditAccount->name }}</h2>
                     <span class="text-[11px] px-2 py-0.5 rounded font-mono font-bold bg-cream text-muted uppercase">
                         {{ str_replace('_', ' ', $creditAccount->type) }}
                     </span>
+                    @if (! $creditAccount->isArchived() && $statement['pending_count'] > 0)
+                        <x-direct-reminder-button
+                            source-type="credit_statement"
+                            :source-id="$creditAccount->id"
+                            :statement-month="$statement['month_year']"
+                            source-label="Tagihan Kredit"
+                            :source-subtitle="$creditAccount->name . ' - ' . $statement['month_name']"
+                            :title="'Tagihan ' . $creditAccount->name . ' (' . $statement['month_name'] . ')'"
+                            :amount="$statement['total_pending_with_late_interest'] ?: $statement['total_pending']"
+                            :due-date="$statement['due_date']?->toDateString()"
+                            :due-date-label="$statement['due_date']?->translatedFormat('d M Y') ?? '-'"
+                            frequency="monthly"
+                            :notes="'Pengingat lembar tagihan ' . $creditAccount->name . ' periode ' . $statement['month_name'] . ' (' . $statement['pending_count'] . ' item menunggu pembayaran).'"
+                            :linked-reminder="$linkedStatementReminder ?? null"
+                            variant="compact"
+                        />
+                    @endif
                 </div>
                 <p class="text-xs text-muted">
                     Semua transaksi ritel dan cicilan berjalan pada siklus ini dikonsolidasi menjadi satu lembar tagihan.

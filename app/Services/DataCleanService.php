@@ -28,6 +28,7 @@ use App\Models\ReminderLog;
 use App\Models\ShortPlan;
 use App\Models\ShortPlanItem;
 use App\Models\Space;
+use App\Models\TransactionAnomalyResolution;
 use App\Models\TransactionEntry;
 use App\Models\TransactionRevision;
 use App\Models\TransactionRule;
@@ -214,6 +215,7 @@ class DataCleanService
                     ]);
 
                 $deletedTxCount = FinancialTransaction::where('space_id', $space->id)->delete();
+                TransactionAnomalyResolution::where('space_id', $space->id)->delete();
                 $summary['transactions'] = $deletedTxCount;
             }
 

@@ -222,6 +222,14 @@
 
                         <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-line/60">
                             @if ($item->isActive())
+                                @php
+                                    $mobileReminderAmt = $item->isCreditPayment() && $suggestedAmt > 0
+                                        ? $suggestedAmt
+                                        : ($item->amount ?: 0);
+                                    $mobileReminderFreq = in_array($item->frequency, ['daily', 'weekly', 'monthly'], true)
+                                        ? $item->frequency
+                                        : 'once';
+                                @endphp
                                 <button
                                     type="button"
                                     onclick="openConfirmModal({{ $item->id }}, '{{ addslashes($item->name) }}', '{{ $item->next_due_date->toDateString() }}', {{ $item->amount ?: 0 }}, {{ $item->is_variable_amount ? 'true' : 'false' }}, '{{ $item->type }}', {{ $item->source_account_id ?: 'null' }}, {{ $suggestedAmt }}, '{{ $lateCfg['type'] }}', {{ $lateCfg['rate'] }}, {{ $lateCfg['grace_days'] }})"
@@ -229,6 +237,20 @@
                                 >
                                     ✓ Catat
                                 </button>
+                                <x-direct-reminder-button
+                                    source-type="recurring_schedule"
+                                    :source-id="$item->id"
+                                    source-label="Pembayaran Jadwal"
+                                    :source-subtitle="$item->name . ' (' . $item->frequencyLabel() . ')'"
+                                    :title="'Jadwal: ' . $item->name"
+                                    :amount="$mobileReminderAmt"
+                                    :due-date="$item->next_due_date?->toDateString()"
+                                    :due-date-label="$item->next_due_date?->translatedFormat('d M Y') ?? '-'"
+                                    :frequency="$mobileReminderFreq"
+                                    :notes="'Pengingat pembayaran jadwal ' . $item->name . ' jatuh tempo ' . ($item->next_due_date?->translatedFormat('d M Y') ?? 'segera') . '.'"
+                                    :linked-reminder="($linkedScheduleReminders ?? collect())->get($item->id)"
+                                    variant="default"
+                                />
                             @endif
                             <a href="{{ route('recurring.show', $item) }}" class="min-w-[44px] min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-semibold border border-line bg-panel text-charcoal hover:bg-cream transition inline-flex items-center justify-center">
                                 Detail
@@ -419,6 +441,29 @@
                                                 </svg>
                                                 <span>Catat</span>
                                             </button>
+
+                                            @php
+                                                $desktopReminderAmt = $item->isCreditPayment() && $suggestedAmt > 0
+                                                    ? $suggestedAmt
+                                                    : ($item->amount ?: 0);
+                                                $desktopReminderFreq = in_array($item->frequency, ['daily', 'weekly', 'monthly'], true)
+                                                    ? $item->frequency
+                                                    : 'once';
+                                            @endphp
+                                            <x-direct-reminder-button
+                                                source-type="recurring_schedule"
+                                                :source-id="$item->id"
+                                                source-label="Pembayaran Jadwal"
+                                                :source-subtitle="$item->name . ' (' . $item->frequencyLabel() . ')'"
+                                                :title="'Jadwal: ' . $item->name"
+                                                :amount="$desktopReminderAmt"
+                                                :due-date="$item->next_due_date?->toDateString()"
+                                                :due-date-label="$item->next_due_date?->translatedFormat('d M Y') ?? '-'"
+                                                :frequency="$desktopReminderFreq"
+                                                :notes="'Pengingat pembayaran jadwal ' . $item->name . ' jatuh tempo ' . ($item->next_due_date?->translatedFormat('d M Y') ?? 'segera') . '.'"
+                                                :linked-reminder="($linkedScheduleReminders ?? collect())->get($item->id)"
+                                                variant="icon"
+                                            />
                                         @endif
 
                                         <a 

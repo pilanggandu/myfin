@@ -4,13 +4,17 @@ namespace App\Http\Controllers\Transactions;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Transaction\BulkCorrectTransactionsRequest;
+use App\Http\Requests\Transaction\BulkResolveTransactionAnomaliesRequest;
 use App\Http\Requests\Transaction\RefundTransactionRequest;
+use App\Http\Requests\Transaction\ResolveCategorySpikeRequest;
+use App\Http\Requests\Transaction\ResolveTransactionAnomalyRequest;
 use App\Http\Requests\Transaction\SplitPaymentRequest;
 use App\Http\Requests\Transaction\SplitTransactionRequest;
 use App\Http\Requests\Transaction\StoreTransactionRequest;
 use App\Http\Requests\Transaction\UpdateTransactionRequest;
 use App\Models\Category;
 use App\Models\FinancialTransaction;
+use App\Models\TransactionAnomalyResolution;
 use App\Services\TransactionAnomalyService;
 use App\Services\TransactionService;
 use Illuminate\Database\Eloquent\Builder;
@@ -73,14 +77,20 @@ class FinancialTransactionController extends Controller
             $request->input('end_date'),
             $request->filled('account_id') ? (int) $request->account_id : null
         ) : [
-            'summary' => ['total_anomalies' => 0, 'duplicate_count' => 0, 'outlier_count' => 0, 'spike_count' => 0],
+            'period_start' => $today,
+            'period_end' => $today,
+            'summary' => ['total_anomalies' => 0, 'duplicate_count' => 0, 'outlier_count' => 0, 'spike_count' => 0, 'resolved_count' => 0],
             'duplicates' => [],
             'outliers' => [],
             'spikes' => [],
             'all_flagged_ids' => [],
             'duplicate_ids' => [],
             'outlier_ids' => [],
+            'spike_ids' => [],
             'spiked_category_ids' => [],
+            'resolved_spike_tx_ids' => [],
+            'resolved_transaction_ids' => [],
+            'active_category_spike_resolutions' => collect(),
         ];
 
         $unusual = $request->input('unusual');
@@ -90,16 +100,11 @@ class FinancialTransactionController extends Controller
             } elseif ($unusual === 'outlier') {
                 $query->whereIn('financial_transactions.id', $anomalyData['outlier_ids']);
             } elseif ($unusual === 'spike') {
-                $query->whereIn('financial_transactions.category_id', $anomalyData['spiked_category_ids'])
-                    ->where('financial_transactions.type', 'expense');
+                $query->whereIn('financial_transactions.id', $anomalyData['spike_ids']);
+            } elseif ($unusual === 'resolved') {
+                $query->whereIn('financial_transactions.id', $anomalyData['resolved_transaction_ids']);
             } elseif (in_array($unusual, ['all', '1', 'true'], true)) {
-                $query->where(function (Builder $q) use ($anomalyData): void {
-                    $q->whereIn('financial_transactions.id', $anomalyData['all_flagged_ids'])
-                        ->orWhere(function (Builder $sub) use ($anomalyData): void {
-                            $sub->whereIn('financial_transactions.category_id', $anomalyData['spiked_category_ids'])
-                                ->where('financial_transactions.type', 'expense');
-                        });
-                });
+                $query->whereIn('financial_transactions.id', $anomalyData['all_flagged_ids']);
             }
         }
 
@@ -111,8 +116,17 @@ class FinancialTransactionController extends Controller
         $upcomingCount = $upcomingQuery->count();
 
         $transactions = $query->paginate(15)->withQueryString();
-        $flaggedTransactionIds = $space ? $this->anomalyService->detectForTransactions($space, $transactions) : [];
+        $flaggedPeriodStart = $request->filled('start_date') && $request->filled('end_date') ? $request->input('start_date') : null;
+        $flaggedPeriodEnd = $request->filled('start_date') && $request->filled('end_date') ? $request->input('end_date') : null;
+        $flaggedTransactionIds = $space
+            ? $this->anomalyService->detectForTransactions($space, $transactions, null, $flaggedPeriodStart, $flaggedPeriodEnd)
+            : [];
         $anomalySummary = $anomalyData['summary'];
+        $anomalySpikes = $anomalyData['spikes'];
+        $anomalyPeriodStart = $anomalyData['period_start'];
+        $anomalyPeriodEnd = $anomalyData['period_end'];
+        $activeCategorySpikeResolutions = $anomalyData['active_category_spike_resolutions'];
+        $resolvedAnomalyCount = $anomalyData['summary']['resolved_count'] ?? 0;
 
         $accounts = $space->activeAccounts()->orderBy('name')->get();
         $recentAccountIds = $space->recentAccountIds(limit: 5);
@@ -150,6 +164,11 @@ class FinancialTransactionController extends Controller
             'showUpcoming',
             'today',
             'anomalySummary',
+            'anomalySpikes',
+            'anomalyPeriodStart',
+            'anomalyPeriodEnd',
+            'activeCategorySpikeResolutions',
+            'resolvedAnomalyCount',
             'flaggedTransactionIds',
             'unusual'
         ));
@@ -357,6 +376,7 @@ class FinancialTransactionController extends Controller
         ]);
 
         $anomalyData = $this->anomalyService->detectAnomaliesForSingleTransaction($transaction);
+        $resolvedAnomalies = $this->anomalyService->getResolutionsForTransaction($transaction);
 
         $space = $transaction->space;
         $accounts = $space->activeAccounts()->orderBy('name')->get();
@@ -366,7 +386,7 @@ class FinancialTransactionController extends Controller
             ->get();
         $members = $space->customMembers()->active()->orderBy('name')->get();
 
-        return view('transactions.show', compact('transaction', 'anomalyData', 'categories', 'members', 'accounts'));
+        return view('transactions.show', compact('transaction', 'anomalyData', 'resolvedAnomalies', 'categories', 'members', 'accounts'));
     }
 
     public function edit(FinancialTransaction $transaction): View|RedirectResponse
@@ -600,5 +620,133 @@ class FinancialTransactionController extends Controller
 
         return redirect()->route('transactions.show', $transaction)
             ->with('success', $message);
+    }
+
+    /**
+     * Tandai anomali pada satu transaksi sebagai bukan anomali (resolved).
+     */
+    public function resolveAnomaly(ResolveTransactionAnomalyRequest $request, FinancialTransaction $transaction): RedirectResponse|JsonResponse
+    {
+        $currentSpace = app()->bound('currentSpace') ? app('currentSpace') : null;
+        abort_if($currentSpace && (int) $transaction->space_id !== (int) $currentSpace->id, 404);
+
+        Gate::authorize('update', $transaction);
+
+        $validated = $request->validated();
+        $saved = $this->anomalyService->resolveTransactionAnomaly(
+            $transaction,
+            $request->user(),
+            $validated['anomaly_types'],
+            $validated['spike_scope'] ?? TransactionAnomalyResolution::SCOPE_TRANSACTION,
+            $validated['period_start'] ?? null,
+            $validated['period_end'] ?? null,
+            $validated['reason'] ?? null,
+            $validated['peer_transaction_ids'] ?? null,
+        );
+
+        $message = ($validated['spike_scope'] ?? null) === TransactionAnomalyResolution::SCOPE_CATEGORY_PERIOD
+            && $saved->contains(fn (TransactionAnomalyResolution $res): bool => $res->isCategoryPeriodScope())
+            ? 'Lonjakan kategori pada periode ini berhasil ditandai bukan anomali.'
+            : "Anomali pada transaksi #{$transaction->id} berhasil ditandai bukan anomali.";
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => $message,
+                'resolutions_count' => $saved->count(),
+            ]);
+        }
+
+        return redirect()->back()->with('success', $message);
+    }
+
+    /**
+     * Tandai lonjakan kategori pada periode tertentu sebagai bukan anomali.
+     */
+    public function resolveCategorySpike(ResolveCategorySpikeRequest $request): RedirectResponse|JsonResponse
+    {
+        $space = app('currentSpace');
+        $validated = $request->validated();
+
+        $resolution = $this->anomalyService->resolveCategorySpike(
+            $space,
+            $request->user(),
+            (int) $validated['category_id'],
+            $validated['period_start'],
+            $validated['period_end'],
+            $validated['reason'] ?? null,
+        );
+
+        $categoryName = $resolution->category?->name ?? 'Kategori';
+        $message = "Lonjakan kategori {$categoryName} berhasil ditandai bukan anomali.";
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => $message,
+                'resolution_id' => $resolution->id,
+            ]);
+        }
+
+        return redirect()->back()->with('success', $message);
+    }
+
+    /**
+     * Tandai bukan anomali secara massal pada transaksi terpilih.
+     */
+    public function bulkResolveAnomalies(BulkResolveTransactionAnomaliesRequest $request): RedirectResponse|JsonResponse
+    {
+        $space = app('currentSpace');
+        $validated = $request->validated();
+
+        $result = $this->anomalyService->bulkResolveAnomalies(
+            $space,
+            $request->user(),
+            $validated['transaction_ids'],
+            $validated['anomaly_types'],
+            $validated['spike_scope'] ?? TransactionAnomalyResolution::SCOPE_TRANSACTION,
+            $validated['period_start'] ?? null,
+            $validated['period_end'] ?? null,
+            $validated['reason'] ?? null,
+        );
+
+        $count = $result['resolved_transactions_count'];
+        $message = "{$count} transaksi berhasil ditandai bukan anomali.";
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => $message,
+                'resolved_transactions_count' => $count,
+                'resolutions_count' => $result['resolutions_count'],
+            ]);
+        }
+
+        return redirect()->back()->with('success', $message);
+    }
+
+    /**
+     * Batalkan status resolve agar anomali dievaluasi kembali oleh sistem.
+     */
+    public function reopenAnomalyResolution(Request $request, TransactionAnomalyResolution $resolution): RedirectResponse|JsonResponse
+    {
+        $currentSpace = app()->bound('currentSpace') ? app('currentSpace') : null;
+        abort_if($currentSpace && (int) $resolution->space_id !== (int) $currentSpace->id, 404);
+
+        $resolution->loadMissing('space');
+        abort_unless($resolution->space && $resolution->space->hasMember($request->user()), 403);
+
+        $this->anomalyService->reopenResolution($resolution, $request->user());
+
+        $message = 'Status bukan anomali berhasil dibatalkan. Sistem akan memeriksa transaksi ini kembali.';
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => $message,
+            ]);
+        }
+
+        return redirect()->back()->with('success', $message);
     }
 }
