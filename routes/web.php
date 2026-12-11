@@ -195,6 +195,7 @@ Route::middleware('auth')->group(function () {
     Route::delete('/reminders/{reminder}', [ReminderController::class, 'destroy'])->name('reminders.destroy');
     Route::post('/reminders/{reminder}/toggle-active', [ReminderController::class, 'toggleActive'])->name('reminders.toggleActive');
     Route::post('/reminders/{reminder}/send-now', [ReminderController::class, 'sendNow'])->name('reminders.sendNow');
+    Route::post('/reminders/direct', [ReminderController::class, 'direct'])->name('reminders.direct');
     Route::post('/reminders/test', [ReminderController::class, 'sendTest'])->name('reminders.sendTest');
     Route::post('/reminders/settings', [ReminderController::class, 'updateSettings'])->name('reminders.updateSettings');
 

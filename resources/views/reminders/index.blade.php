@@ -159,7 +159,15 @@
                                     @endif
                                     <span>&bull;</span>
                                     <span>{{ $rem->frequencyLabel() }}</span>
+                                    @if ($rem->sourceBadgeLabel())
+                                        <a href="{{ $rem->actionUrl() }}" class="inline-flex items-center px-1.5 py-0.5 rounded bg-forest-light text-forest text-[10px] font-bold hover:underline">
+                                            Buka {{ $rem->sourceBadgeLabel() }}
+                                        </a>
+                                    @endif
                                 </div>
+                                @if ($rem->target_phone)
+                                    <div class="text-[11px] text-muted mt-0.5 font-mono">Target WA: {{ $rem->target_phone }}</div>
+                                @endif
                                 @if ($rem->notes)
                                     <div class="text-[11px] italic text-charcoal/80 mt-1 line-clamp-2">"{{ $rem->notes }}"</div>
                                 @endif
@@ -240,6 +248,14 @@
                                         <span class="px-1.5 py-0.5 rounded bg-cream border border-line text-[10px] font-semibold">
                                             {{ $rem->typeLabel() }}
                                         </span>
+                                        @if ($rem->sourceBadgeLabel())
+                                            <a href="{{ $rem->actionUrl() }}" class="inline-flex items-center px-1.5 py-0.5 rounded bg-forest-light text-forest text-[10px] font-bold hover:underline">
+                                                Buka {{ $rem->sourceBadgeLabel() }}
+                                            </a>
+                                        @endif
+                                        @if ($rem->target_phone)
+                                            <span class="font-mono text-[10px] text-muted">WA: {{ $rem->target_phone }}</span>
+                                        @endif
                                         @if ($rem->notes)
                                             <span class="truncate max-w-xs italic text-charcoal/80">"{{ $rem->notes }}"</span>
                                         @endif
@@ -517,6 +533,18 @@
                 </div>
 
                 <div>
+                    <label for="addTargetPhone" class="block text-xs font-bold text-charcoal mb-1">Nomor WA Tujuan Kustom (Opsional)</label>
+                    <input 
+                        type="text" 
+                        name="target_phone" 
+                        id="addTargetPhone" 
+                        maxlength="30" 
+                        placeholder="Kosongkan untuk gunakan nomor profil Anda" 
+                        class="field-input w-full text-xs font-mono"
+                    >
+                </div>
+
+                <div>
                     <label for="addNotes" class="block text-xs font-bold text-charcoal mb-1">Catatan Tambahan (Opsional)</label>
                     <textarea 
                         name="notes" 
@@ -645,6 +673,18 @@
                             class="field-input w-full text-xs font-mono"
                         >
                     </div>
+                </div>
+
+                <div>
+                    <label for="editTargetPhone" class="block text-xs font-bold text-charcoal mb-1">Nomor WA Tujuan Kustom (Opsional)</label>
+                    <input 
+                        type="text" 
+                        name="target_phone" 
+                        id="editTargetPhone" 
+                        maxlength="30" 
+                        placeholder="Kosongkan untuk gunakan nomor profil Anda" 
+                        class="field-input w-full text-xs font-mono"
+                    >
                 </div>
 
                 <div>
@@ -880,6 +920,7 @@
             document.getElementById('editTitle').value = rem.title;
             document.getElementById('editType').value = rem.type;
             document.getElementById('editChannel').value = rem.channel;
+            document.getElementById('editTargetPhone').value = rem.target_phone || '';
             document.getElementById('editAmount').value = rem.amount || '';
             document.getElementById('editFrequency').value = rem.frequency;
             document.getElementById('editDueDate').value = rem.due_date ? rem.due_date.substring(0, 10) : '';

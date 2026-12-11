@@ -315,9 +315,20 @@
                             <button type="button" onclick="openNoteModal({{ json_encode($inst) }})" class="min-h-[44px] px-3 py-2 border border-line text-muted hover:text-charcoal bg-panel rounded-lg text-xs font-semibold hover:bg-cream transition cursor-pointer inline-flex items-center justify-center">
                                 ± Nota
                             </button>
-                            <a href="{{ $inst->whatsAppReminderUrl($plan->member?->phone) }}" target="_blank" class="min-h-[44px] px-3 py-2 border border-line text-muted hover:text-emerald-600 bg-panel rounded-lg text-xs font-semibold hover:bg-cream transition inline-flex items-center justify-center">
-                                💬 WA
-                            </a>
+                            <x-direct-reminder-button
+                                source-type="installment"
+                                :source-id="$inst->id"
+                                source-label="Cicilan"
+                                :source-subtitle="$plan->name . ' (#' . $inst->installment_number . '/' . $plan->tenor . ') - ' . $plan->creditAccount->name"
+                                :title="'Cicilan ' . $plan->name . ' (#' . $inst->installment_number . '/' . $plan->tenor . ')'"
+                                :amount="$inst->total_amount + $inst->estimatedLateInterest()"
+                                :due-date="$inst->due_date->toDateString()"
+                                :due-date-label="$inst->due_date->translatedFormat('d M Y')"
+                                frequency="once"
+                                :notes="'Pengingat cicilan ' . $plan->name . ' termin ke-' . $inst->installment_number . ' dari ' . $plan->tenor . ' jatuh tempo ' . $inst->due_date->translatedFormat('d M Y') . '.'"
+                                :linked-reminder="($linkedInstallmentReminders ?? collect())->get($inst->id)"
+                                variant="compact"
+                            />
                         </div>
                     @elseif ($inst->isPaidWithoutCash() && $plan->isActive())
                         <div class="pt-1 border-t border-line/60 flex justify-end">
@@ -454,14 +465,20 @@
                             <td class="py-3.5 px-3 text-right whitespace-nowrap">
                                 <div class="inline-flex items-center gap-1.5 justify-end">
                                     @if ($inst->isPending() && $plan->isActive())
-                                        <a 
-                                            href="{{ $inst->whatsAppReminderUrl($plan->member?->phone) }}" 
-                                            target="_blank" 
-                                            title="Kirim Pengingat WhatsApp"
-                                            class="min-h-[44px] lg:min-h-[36px] px-2.5 py-1.5 border border-line text-muted hover:text-emerald-600 rounded-lg text-xs font-semibold hover:bg-cream transition inline-flex items-center gap-1"
-                                        >
-                                            <span>💬 WA</span>
-                                        </a>
+                                        <x-direct-reminder-button
+                                            source-type="installment"
+                                            :source-id="$inst->id"
+                                            source-label="Cicilan"
+                                            :source-subtitle="$plan->name . ' (#' . $inst->installment_number . '/' . $plan->tenor . ') - ' . $plan->creditAccount->name"
+                                            :title="'Cicilan ' . $plan->name . ' (#' . $inst->installment_number . '/' . $plan->tenor . ')'"
+                                            :amount="$inst->total_amount + $inst->estimatedLateInterest()"
+                                            :due-date="$inst->due_date->toDateString()"
+                                            :due-date-label="$inst->due_date->translatedFormat('d M Y')"
+                                            frequency="once"
+                                            :notes="'Pengingat cicilan ' . $plan->name . ' termin ke-' . $inst->installment_number . ' dari ' . $plan->tenor . ' jatuh tempo ' . $inst->due_date->translatedFormat('d M Y') . '.'"
+                                            :linked-reminder="($linkedInstallmentReminders ?? collect())->get($inst->id)"
+                                            variant="compact"
+                                        />
                                         <button 
                                             type="button" 
                                             onclick="openPaymentModal({{ json_encode($inst) }})" 

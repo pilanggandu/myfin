@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 class Reminder extends Model
 {
@@ -18,6 +19,9 @@ class Reminder extends Model
         'title',
         'type',
         'channel',
+        'target_phone',
+        'remindable_type',
+        'remindable_id',
         'amount',
         'due_date',
         'reminder_time',
@@ -44,9 +48,63 @@ class Reminder extends Model
         return $this->belongsTo(User::class);
     }
 
+    public function remindable(): MorphTo
+    {
+        return $this->morphTo();
+    }
+
     public function logs(): HasMany
     {
         return $this->hasMany(ReminderLog::class);
+    }
+
+    /**
+     * Map linked morph class back to front-end source type key.
+     */
+    public function sourceTypeKey(): ?string
+    {
+        return match ($this->remindable_type) {
+            CreditAccount::class => 'credit_statement',
+            Installment::class => 'installment',
+            RecurringSchedule::class => 'recurring_schedule',
+            default => null,
+        };
+    }
+
+    public function sourceBadgeLabel(): ?string
+    {
+        return match ($this->remindable_type) {
+            CreditAccount::class => 'Tagihan Kredit',
+            Installment::class => 'Cicilan',
+            RecurringSchedule::class => 'Pembayaran Jadwal',
+            default => null,
+        };
+    }
+
+    /**
+     * Resolve the best destination URL for emails and reminder source badges.
+     */
+    public function actionUrl(): string
+    {
+        $source = $this->remindable;
+
+        if ($source instanceof CreditAccount) {
+            return route('credit.accounts.statement', $source);
+        }
+
+        if ($source instanceof Installment) {
+            if ($source->installment_plan_id) {
+                return route('credit.plans.show', $source->installment_plan_id);
+            }
+
+            return route('credit.index', ['tab' => 'plans']);
+        }
+
+        if ($source instanceof RecurringSchedule) {
+            return route('recurring.show', $source);
+        }
+
+        return route('reminders.index');
     }
 
     public function scopeActive(Builder $query): Builder

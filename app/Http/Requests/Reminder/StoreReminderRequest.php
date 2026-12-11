@@ -17,6 +17,7 @@ class StoreReminderRequest extends FormRequest
             'title' => ['required', 'string', 'max:150'],
             'type' => ['required', 'string', 'in:bill_payment,daily_bookkeeping,budget_alert,custom'],
             'channel' => ['required', 'string', 'in:email,whatsapp,both'],
+            'target_phone' => ['nullable', 'string', 'max:30'],
             'amount' => ['nullable', 'numeric', 'min:0'],
             'due_date' => ['nullable', 'date'],
             'reminder_time' => ['nullable', 'string', 'max:5'],

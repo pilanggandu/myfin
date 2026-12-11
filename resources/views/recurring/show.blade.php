@@ -82,6 +82,29 @@
                             </button>
                         </form>
                     @endif
+
+                    @php
+                        $showReminderAmount = $recurring->isCreditPayment() && $suggestedCreditAmount > 0
+                            ? $suggestedCreditAmount
+                            : ($recurring->amount ?: 0);
+                        $showReminderFreq = in_array($recurring->frequency, ['daily', 'weekly', 'monthly'], true)
+                            ? $recurring->frequency
+                            : 'once';
+                    @endphp
+                    <x-direct-reminder-button
+                        source-type="recurring_schedule"
+                        :source-id="$recurring->id"
+                        source-label="Pembayaran Jadwal"
+                        :source-subtitle="$recurring->name . ' (' . $recurring->frequencyLabel() . ')'"
+                        :title="'Jadwal: ' . $recurring->name"
+                        :amount="$showReminderAmount"
+                        :due-date="$recurring->next_due_date?->toDateString()"
+                        :due-date-label="$recurring->next_due_date?->translatedFormat('d M Y') ?? '-'"
+                        :frequency="$showReminderFreq"
+                        :notes="'Pengingat pembayaran jadwal ' . $recurring->name . ' jatuh tempo ' . ($recurring->next_due_date?->translatedFormat('d M Y') ?? 'segera') . '.'"
+                        :linked-reminder="$linkedScheduleReminder ?? null"
+                        variant="default"
+                    />
                 @endif
 
                 <a href="{{ route('recurring.edit', $recurring) }}" class="btn-arus-secondary min-h-[44px] sm:min-h-[38px] text-xs font-bold px-3 py-2 text-forest border-forest/30 hover:bg-forest-light">

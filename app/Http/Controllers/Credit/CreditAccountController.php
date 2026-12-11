@@ -10,6 +10,7 @@ use App\Models\CreditAccount;
 use App\Models\Installment;
 use App\Services\ActivityLogService;
 use App\Services\CreditService;
+use App\Services\DirectReminderService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -19,7 +20,8 @@ class CreditAccountController extends Controller
 {
     public function __construct(
         protected CreditService $creditService,
-        protected ActivityLogService $activityLog
+        protected ActivityLogService $activityLog,
+        protected DirectReminderService $directReminderService
     ) {}
 
     public function index(Request $request): View|RedirectResponse
@@ -132,6 +134,25 @@ class CreditAccountController extends Controller
             ];
         }
 
+        $user = $request->user();
+        $nextPendingInstallmentIds = $activePlans
+            ->map(fn ($plan) => $plan->installments->where('status', 'pending')->first()?->id)
+            ->filter();
+        $linkedAccountReminders = $this->directReminderService->linkedRemindersMap(
+            $space,
+            $user,
+            CreditAccount::class,
+            $creditAccounts->pluck('id')
+        );
+        $linkedInstallmentReminders = $this->directReminderService->linkedRemindersMap(
+            $space,
+            $user,
+            Installment::class,
+            $nextPendingInstallmentIds
+                ->merge($overdueInstallments->pluck('id'))
+                ->merge($dueSoonInstallments->pluck('id'))
+        );
+
         return view('credit.index', compact(
             'creditAccounts',
             'creditFacilities',
@@ -148,6 +169,8 @@ class CreditAccountController extends Controller
             'overdueInstallments',
             'dueSoonInstallments',
             'monthlyProjections',
+            'linkedAccountReminders',
+            'linkedInstallmentReminders',
             'selectedAccountFilter',
             'planSearch',
             'tab',
@@ -188,6 +211,13 @@ class CreditAccountController extends Controller
             ];
         }
 
+        $linkedStatementReminder = $this->directReminderService->linkedRemindersMap(
+            $space,
+            $request->user(),
+            CreditAccount::class,
+            [$creditAccount->id]
+        )->get($creditAccount->id);
+
         return view('credit.statement', compact(
             'creditAccount',
             'statement',
@@ -196,6 +226,7 @@ class CreditAccountController extends Controller
             'availableMonths',
             'paymentSchedules',
             'expenseSchedules',
+            'linkedStatementReminder',
             'tz'
         ));
     }

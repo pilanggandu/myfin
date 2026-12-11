@@ -465,8 +465,8 @@
                                 $expenseSchedules = $account->recurringSchedules->where('type', 'expense')->values();
                             @endphp
                             <!-- Box Lembar Tagihan Bulan Ini -->
-                            <div class="mt-3 p-3 rounded-xl border border-line bg-cream/40 flex items-center justify-between gap-3">
-                                <div>
+                            <div class="mt-3 p-3 rounded-xl border border-line bg-cream/40 flex flex-wrap items-center justify-between gap-2.5">
+                                <div class="min-w-0">
                                     <span class="text-[10px] text-muted uppercase font-bold tracking-wider block">Tagihan Bulan Ini</span>
                                     <span class="font-serif font-bold text-sm text-charcoal block privacy-balance" data-raw-value="{{ $statement['formatted_total_pending'] }}">
                                         {{ $statement['formatted_total_pending'] }}
@@ -475,13 +475,32 @@
                                         {{ $statement['pending_count'] }} item belum lunas
                                     </span>
                                 </div>
-                                <a 
-                                    href="{{ route('credit.accounts.statement', $account) }}" 
-                                    class="min-h-[44px] sm:min-h-[34px] px-3 py-1.5 border border-line bg-panel text-charcoal hover:bg-cream rounded-lg text-xs font-bold inline-flex items-center gap-1 shadow-xs transition"
-                                    title="Buka Lembar Tagihan (Statement) Bulan Ini"
-                                >
-                                    <span>📄 Tagihan</span>
-                                </a>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    @if (! $account->isArchived() && $statement['pending_count'] > 0)
+                                        <x-direct-reminder-button
+                                            source-type="credit_statement"
+                                            :source-id="$account->id"
+                                            :statement-month="$statement['month_year']"
+                                            source-label="Tagihan Kredit"
+                                            :source-subtitle="$account->name . ' - ' . $statement['month_name']"
+                                            :title="'Tagihan ' . $account->name . ' (' . $statement['month_name'] . ')'"
+                                            :amount="$statement['total_pending_with_late_interest'] ?: $statement['total_pending']"
+                                            :due-date="$statement['due_date']?->toDateString()"
+                                            :due-date-label="$statement['due_date']?->translatedFormat('d M Y') ?? '-'"
+                                            frequency="monthly"
+                                            :notes="'Pengingat lembar tagihan ' . $account->name . ' periode ' . $statement['month_name'] . ' (' . $statement['pending_count'] . ' item menunggu pembayaran).'"
+                                            :linked-reminder="($linkedAccountReminders ?? collect())->get($account->id)"
+                                            variant="compact"
+                                        />
+                                    @endif
+                                    <a 
+                                        href="{{ route('credit.accounts.statement', $account) }}" 
+                                        class="min-h-[44px] sm:min-h-[34px] px-3 py-1.5 border border-line bg-panel text-charcoal hover:bg-cream rounded-lg text-xs font-bold inline-flex items-center gap-1 shadow-xs transition"
+                                        title="Buka Lembar Tagihan (Statement) Bulan Ini"
+                                    >
+                                        <span>📄 Tagihan</span>
+                                    </a>
+                                </div>
                             </div>
 
                             @if ($primaryPaymentSchedule)
@@ -733,13 +752,31 @@
                                     </div>
                                 </div>
 
-                                <a 
-                                    href="{{ route('credit.plans.show', $plan) }}" 
-                                    class="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 border border-forest/30 bg-forest text-white rounded-lg text-xs font-bold hover:bg-forest-hover transition cursor-pointer shadow-xs whitespace-nowrap"
-                                >
-                                    <span>Detail & Bayar</span>
-                                    <span>→</span>
-                                </a>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    @if ($nextPending && $nextPending->isPending())
+                                        <x-direct-reminder-button
+                                            source-type="installment"
+                                            :source-id="$nextPending->id"
+                                            source-label="Cicilan"
+                                            :source-subtitle="$plan->name . ' (#' . $nextPending->installment_number . '/' . $plan->tenor . ') - ' . $plan->creditAccount->name"
+                                            :title="'Cicilan ' . $plan->name . ' (#' . $nextPending->installment_number . '/' . $plan->tenor . ')'"
+                                            :amount="$nextPending->total_amount + $nextPending->estimatedLateInterest()"
+                                            :due-date="$nextPending->due_date->toDateString()"
+                                            :due-date-label="$nextPending->due_date->translatedFormat('d M Y')"
+                                            frequency="once"
+                                            :notes="'Pengingat cicilan ' . $plan->name . ' termin ke-' . $nextPending->installment_number . ' dari ' . $plan->tenor . ' jatuh tempo ' . $nextPending->due_date->translatedFormat('d M Y') . '.'"
+                                            :linked-reminder="($linkedInstallmentReminders ?? collect())->get($nextPending->id)"
+                                            variant="default"
+                                        />
+                                    @endif
+                                    <a 
+                                        href="{{ route('credit.plans.show', $plan) }}" 
+                                        class="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 border border-forest/30 bg-forest text-white rounded-lg text-xs font-bold hover:bg-forest-hover transition cursor-pointer shadow-xs whitespace-nowrap"
+                                    >
+                                        <span>Detail & Bayar</span>
+                                        <span>→</span>
+                                    </a>
+                                </div>
                             </div>
                         </div>
 
