@@ -282,8 +282,9 @@
                             <option value="">Semua Transaksi</option>
                             <option value="all" {{ in_array(request('unusual'), ['all', '1', 'true'], true) ? 'selected' : '' }}>⚠️ Semua Tidak Biasa</option>
                             <option value="duplicate" {{ request('unusual') === 'duplicate' ? 'selected' : '' }}>⚠️ Potensi Ganda</option>
-                            <option value="outlier" {{ request('unusual') === 'outlier' ? 'selected' : '' }}>⚠️ Nominal Ekstrem</option>
-                            <option value="spike" {{ request('unusual') === 'spike' ? 'selected' : '' }}>🔥 Lonjakan Kategori</option>
+                            <option value="outlier" {{ request('unusual') === 'outlier' ? 'selected' : '' }}>Nominal Ekstrem</option>
+                            <option value="spike" {{ request('unusual') === 'spike' ? 'selected' : '' }}>Lonjakan Kategori</option>
+                            <option value="resolved" {{ request('unusual') === 'resolved' ? 'selected' : '' }}>Sudah Di-resolve (Bukan Anomali)</option>
                         </select>
                     </div>
 
@@ -395,6 +396,17 @@
                 </span>
             </div>
             <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                <button
+                    type="button"
+                    id="bulkResolveAnomalyBtn"
+                    onclick="openBulkResolveAnomalyModal()"
+                    class="hidden min-h-[44px] sm:min-h-[36px] px-3.5 py-2 rounded-lg border border-emerald-600/35 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-700 hover:text-white dark:hover:bg-emerald-700 dark:hover:text-white text-xs font-bold transition cursor-pointer inline-flex items-center justify-center gap-1.5 flex-1 sm:flex-initial focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+                >
+                    <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                    </svg>
+                    <span id="bulkResolveAnomalyBtnLabel">Bukan Anomali (0)</span>
+                </button>
                 <button type="button" onclick="openBulkCorrectModal('update')" class="btn-arus-primary min-h-[44px] sm:min-h-[36px] px-4 text-xs font-bold justify-center flex-1 sm:flex-initial cursor-pointer">
                     Koreksi Massal
                 </button>
@@ -478,11 +490,12 @@
                                 'duplicate' => 'Potensi Ganda',
                                 'outlier' => 'Nominal Ekstrem',
                                 'spike' => 'Lonjakan Kategori',
+                                'resolved' => 'Sudah Di-resolve',
                                 default => 'Semua Anomali',
                             };
                         @endphp
                         <a href="{{ request()->fullUrlWithQuery(['unusual' => null, 'page' => null]) }}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-500/40 text-amber-800 dark:text-amber-200 font-semibold hover:bg-amber-500/30 transition">
-                            <span>⚠️ Anomali: {{ $unusualLabel }}</span>
+                            <span>Anomali: {{ $unusualLabel }}</span>
                             <span aria-hidden="true">&times;</span>
                         </a>
                     @endif
@@ -535,61 +548,154 @@
 
         {{-- Banner Deteksi Transaksi Tidak Biasa --}}
         @if (($anomalySummary['total_anomalies'] ?? 0) > 0 || request()->filled('unusual'))
-            <div class="p-4 rounded-xl border border-amber-500/30 bg-amber-500/10 text-charcoal dark:text-amber-200 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-sm">
-                <div class="flex items-start sm:items-center gap-3">
-                    <span class="w-8 h-8 rounded-lg bg-amber-500/20 text-amber-700 dark:text-amber-300 flex items-center justify-center text-sm shrink-0">
-                        ⚠️
-                    </span>
-                    <div>
-                        <div class="text-xs font-bold text-charcoal dark:text-amber-100 flex items-center gap-2 flex-wrap">
-                            <span>Deteksi Transaksi Tidak Biasa</span>
-                            @if (request()->filled('unusual'))
-                                <span class="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-800 dark:text-amber-200 font-bold border border-amber-500/30">
-                                    Filter Aktif: {{ $unusualLabel ?? request('unusual') }}
-                                </span>
-                            @endif
-                        </div>
-                        <div class="text-[11px] text-muted dark:text-amber-200/80 mt-0.5">
-                            @if (($anomalySummary['total_anomalies'] ?? 0) > 0)
-                                Terdeteksi {{ $anomalySummary['total_anomalies'] }} anomali:
-                                {{ $anomalySummary['duplicate_count'] }} potensi ganda, {{ $anomalySummary['outlier_count'] }} nominal ekstrem, {{ $anomalySummary['spike_count'] }} lonjakan kategori.
+            @php
+                $isResolvedView = request('unusual') === 'resolved';
+            @endphp
+            <div class="p-4 rounded-xl border {{ $isResolvedView ? 'border-emerald-500/30 bg-emerald-500/10 text-charcoal dark:text-emerald-100' : 'border-amber-500/30 bg-amber-500/10 text-charcoal dark:text-amber-200' }} space-y-3 shadow-sm">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                    <div class="flex items-start sm:items-center gap-3">
+                        <span class="w-8 h-8 rounded-lg {{ $isResolvedView ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/20 text-amber-700 dark:text-amber-300' }} flex items-center justify-center shrink-0">
+                            @if ($isResolvedView)
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                                </svg>
                             @else
-                                Menampilkan transaksi hasil penyaringan kriteria anomali.
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
+                                </svg>
                             @endif
+                        </span>
+                        <div>
+                            <div class="text-xs font-bold {{ $isResolvedView ? 'text-charcoal dark:text-emerald-100' : 'text-charcoal dark:text-amber-100' }} flex items-center gap-2 flex-wrap">
+                                <span>{{ $isResolvedView ? 'Anomali yang Ditandai Bukan Anomali' : 'Deteksi Transaksi Tidak Biasa' }}</span>
+                                @if (request()->filled('unusual'))
+                                    <span class="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded {{ $isResolvedView ? 'bg-emerald-500/20 text-emerald-800 dark:text-emerald-200 border-emerald-500/30' : 'bg-amber-500/20 text-amber-800 dark:text-amber-200 border-amber-500/30' }} font-bold border">
+                                        Filter Aktif: {{ $unusualLabel ?? request('unusual') }}
+                                    </span>
+                                @endif
+                            </div>
+                            <div class="text-[11px] {{ $isResolvedView ? 'text-muted dark:text-emerald-200/80' : 'text-muted dark:text-amber-200/80' }} mt-0.5">
+                                @if ($isResolvedView)
+                                    Menampilkan transaksi yang sebelumnya ditandai bukan anomali ({{ $resolvedAnomalyCount ?? 0 }} resolusi aktif). Buka detail transaksi untuk membatalkan resolve bila diperlukan.
+                                @elseif (($anomalySummary['total_anomalies'] ?? 0) > 0)
+                                    Terdeteksi {{ $anomalySummary['total_anomalies'] }} anomali:
+                                    {{ $anomalySummary['duplicate_count'] }} potensi ganda, {{ $anomalySummary['outlier_count'] }} nominal ekstrem, {{ $anomalySummary['spike_count'] }} lonjakan kategori.
+                                @else
+                                    Menampilkan transaksi hasil penyaringan kriteria anomali.
+                                @endif
+                            </div>
                         </div>
                     </div>
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        @if (($anomalySummary['total_anomalies'] ?? 0) > 0 || ! $isResolvedView)
+                            <a href="{{ request()->fullUrlWithQuery(['unusual' => 'all', 'page' => null]) }}" 
+                               class="min-h-[36px] sm:min-h-[28px] inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer {{ in_array(request('unusual'), ['all', '1', 'true'], true) ? 'bg-amber-600 text-white border-amber-700 font-bold' : 'bg-panel border-line text-charcoal hover:bg-cream' }}">
+                                Semua ({{ $anomalySummary['total_anomalies'] ?? 0 }})
+                            </a>
+                        @endif
+                        @if (($anomalySummary['duplicate_count'] ?? 0) > 0)
+                            <a href="{{ request()->fullUrlWithQuery(['unusual' => 'duplicate', 'page' => null]) }}" 
+                               class="min-h-[36px] sm:min-h-[28px] inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer {{ request('unusual') === 'duplicate' ? 'bg-rose-600 text-white border-rose-700 font-bold' : 'bg-panel border-line text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30' }}">
+                                Potensi Ganda ({{ $anomalySummary['duplicate_count'] }})
+                            </a>
+                        @endif
+                        @if (($anomalySummary['outlier_count'] ?? 0) > 0)
+                            <a href="{{ request()->fullUrlWithQuery(['unusual' => 'outlier', 'page' => null]) }}" 
+                               class="min-h-[36px] sm:min-h-[28px] inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer {{ request('unusual') === 'outlier' ? 'bg-amber-700 text-white border-amber-800 font-bold' : 'bg-panel border-line text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/30' }}">
+                                Nominal Ekstrem ({{ $anomalySummary['outlier_count'] }})
+                            </a>
+                        @endif
+                        @if (($anomalySummary['spike_count'] ?? 0) > 0)
+                            <a href="{{ request()->fullUrlWithQuery(['unusual' => 'spike', 'page' => null]) }}" 
+                               class="min-h-[36px] sm:min-h-[28px] inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer {{ request('unusual') === 'spike' ? 'bg-purple-700 text-white border-purple-800 font-bold' : 'bg-panel border-line text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-950/30' }}">
+                                Lonjakan Kategori ({{ $anomalySummary['spike_count'] }})
+                            </a>
+                        @endif
+                        @if (($resolvedAnomalyCount ?? 0) > 0)
+                            <a href="{{ request()->fullUrlWithQuery(['unusual' => 'resolved', 'page' => null]) }}" 
+                               class="min-h-[36px] sm:min-h-[28px] inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer {{ $isResolvedView ? 'bg-emerald-700 text-white border-emerald-800 font-bold' : 'bg-panel border-line text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/30' }}">
+                                Di-resolve ({{ $resolvedAnomalyCount }})
+                            </a>
+                        @endif
+                        @if (request()->filled('unusual'))
+                            <a href="{{ request()->fullUrlWithQuery(['unusual' => null, 'page' => null]) }}" 
+                               class="min-h-[36px] sm:min-h-[28px] inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold text-muted hover:text-charcoal border border-transparent hover:border-line transition cursor-pointer"
+                               title="Hapus filter anomali">
+                                &times; Reset
+                            </a>
+                        @endif
+                    </div>
                 </div>
-                <div class="flex items-center gap-1.5 flex-wrap">
-                    <a href="{{ request()->fullUrlWithQuery(['unusual' => 'all', 'page' => null]) }}" 
-                       class="px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer {{ in_array(request('unusual'), ['all', '1', 'true'], true) ? 'bg-amber-600 text-white border-amber-700 font-bold' : 'bg-panel border-line text-charcoal hover:bg-cream' }}">
-                        Semua ({{ $anomalySummary['total_anomalies'] ?? 0 }})
-                    </a>
-                    @if (($anomalySummary['duplicate_count'] ?? 0) > 0)
-                        <a href="{{ request()->fullUrlWithQuery(['unusual' => 'duplicate', 'page' => null]) }}" 
-                           class="px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer {{ request('unusual') === 'duplicate' ? 'bg-rose-600 text-white border-rose-700 font-bold' : 'bg-panel border-line text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30' }}">
-                            Potensi Ganda ({{ $anomalySummary['duplicate_count'] }})
-                        </a>
-                    @endif
-                    @if (($anomalySummary['outlier_count'] ?? 0) > 0)
-                        <a href="{{ request()->fullUrlWithQuery(['unusual' => 'outlier', 'page' => null]) }}" 
-                           class="px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer {{ request('unusual') === 'outlier' ? 'bg-amber-600 text-white border-amber-700 font-bold' : 'bg-panel border-line text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/30' }}">
-                            Nominal Ekstrem ({{ $anomalySummary['outlier_count'] }})
-                        </a>
-                    @endif
-                    @if (($anomalySummary['spike_count'] ?? 0) > 0)
-                        <a href="{{ request()->fullUrlWithQuery(['unusual' => 'spike', 'page' => null]) }}" 
-                           class="px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer {{ request('unusual') === 'spike' ? 'bg-purple-600 text-white border-purple-700 font-bold' : 'bg-panel border-line text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-950/30' }}">
-                            Lonjakan Kategori ({{ $anomalySummary['spike_count'] }})
-                        </a>
-                    @endif
-                    @if (request()->filled('unusual'))
-                        <a href="{{ request()->fullUrlWithQuery(['unusual' => null, 'page' => null]) }}" 
-                           class="px-2.5 py-1 rounded-lg text-xs font-semibold text-muted hover:text-charcoal border border-transparent hover:border-line transition cursor-pointer"
-                           title="Hapus filter anomali">
-                            &times; Reset
-                        </a>
-                    @endif
-                </div>
+
+                @if (request('unusual') === 'spike' && ! empty($anomalySpikes))
+                    <div class="pt-3 border-t border-amber-500/20 flex flex-col gap-2">
+                        <div class="text-[11px] font-semibold text-charcoal dark:text-amber-100">
+                            Kategori dengan lonjakan pengeluaran pada periode {{ \Illuminate\Support\Carbon::parse($anomalyPeriodStart)->format('d M Y') }} s/d {{ \Illuminate\Support\Carbon::parse($anomalyPeriodEnd)->format('d M Y') }}:
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            @foreach ($anomalySpikes as $spk)
+                                @php
+                                    $catSpikePayload = [
+                                        'category_id' => $spk['category_id'],
+                                        'category_name' => $spk['category_name'],
+                                        'period_start' => $anomalyPeriodStart,
+                                        'period_end' => $anomalyPeriodEnd,
+                                        'reason' => $spk['reason'],
+                                        'diff_label' => $spk['diff_pct'] !== null ? '+'.$spk['diff_pct'].'%' : 'Kategori Baru',
+                                    ];
+                                @endphp
+                                <div class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-panel border border-line text-xs">
+                                    <span class="font-bold text-charcoal">{{ $spk['category_name'] }}</span>
+                                    <span class="font-mono text-[11px] text-purple-700 dark:text-purple-300 font-semibold">
+                                        {{ $spk['diff_pct'] !== null ? '+'.$spk['diff_pct'].'%' : 'Baru' }}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        data-category-spike-payload='@json($catSpikePayload)'
+                                        onclick="openResolveCategorySpikeModal(this)"
+                                        class="px-2 py-0.5 rounded border border-emerald-600/35 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-700 hover:text-white text-[11px] font-bold transition cursor-pointer"
+                                    >
+                                        Bukan Anomali
+                                    </button>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
+
+                @if ($isResolvedView && isset($activeCategorySpikeResolutions) && $activeCategorySpikeResolutions->isNotEmpty())
+                    <div class="pt-3 border-t border-emerald-500/20 flex flex-col gap-2">
+                        <div class="text-[11px] font-semibold text-charcoal dark:text-emerald-100">
+                            Lonjakan kategori yang sudah ditandai wajar:
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            @foreach ($activeCategorySpikeResolutions as $catRes)
+                                <div class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-panel border border-line text-xs">
+                                    <span class="font-bold text-charcoal">{{ $catRes->category?->name ?? ($catRes->snapshot['category_name'] ?? 'Kategori') }}</span>
+                                    <span class="text-[11px] text-muted">
+                                        ({{ $catRes->period_start?->format('d M Y') }} - {{ $catRes->period_end?->format('d M Y') }})
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onclick="reopenAnomalyResolution('{{ route('transactions.anomaly-resolutions.reopen', $catRes, false) }}', this)"
+                                        class="px-2 py-0.5 rounded border border-line bg-cream/60 text-charcoal hover:border-amber-600/40 hover:text-amber-700 dark:hover:text-amber-300 text-[11px] font-bold transition cursor-pointer"
+                                    >
+                                        Batalkan Resolve
+                                    </button>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
+            </div>
+        @elseif (($resolvedAnomalyCount ?? 0) > 0)
+            <div class="px-4 py-2.5 rounded-xl border border-line bg-panel flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span class="text-muted">
+                    Tidak ada anomali aktif pada periode ini. Terdapat <strong class="text-charcoal">{{ $resolvedAnomalyCount }}</strong> penandaan bukan anomali yang tersimpan.
+                </span>
+                <a href="{{ request()->fullUrlWithQuery(['unusual' => 'resolved', 'page' => null]) }}" class="font-bold text-emerald-700 dark:text-emerald-300 hover:underline">
+                    Lihat yang Di-resolve
+                </a>
             </div>
         @endif
 
@@ -638,6 +744,37 @@
                     </div>
                 </div>
             @else
+            @php
+                $rowResolvePayloads = [];
+                $filterPeriodStart = request()->filled('start_date') && request()->filled('end_date') ? request('start_date') : null;
+                $filterPeriodEnd = request()->filled('start_date') && request()->filled('end_date') ? request('end_date') : null;
+
+                foreach ($transactions as $trxItem) {
+                    $itemFlags = $flaggedTransactionIds[$trxItem->id] ?? null;
+                    if (! $trxItem->isVoid() && ! empty($itemFlags['has_anomaly'])) {
+                        $rowResolvePayloads[$trxItem->id] = [
+                            'transaction_id' => $trxItem->id,
+                            'description' => $trxItem->description,
+                            'date_label' => $trxItem->transaction_date->format('d M Y'),
+                            'amount_label' => 'Rp '.number_format($trxItem->totalAmount(), 0, ',', '.'),
+                            'category_id' => $trxItem->category_id,
+                            'category_name' => $trxItem->category?->name,
+                            'period_start' => $filterPeriodStart ?: $trxItem->transaction_date->copy()->startOfMonth()->toDateString(),
+                            'period_end' => $filterPeriodEnd ?: $trxItem->transaction_date->copy()->endOfMonth()->toDateString(),
+                            'resolve_url' => route('transactions.resolve-anomaly', $trxItem, false),
+                            'flags' => [
+                                'is_duplicate' => (bool) ($itemFlags['is_duplicate'] ?? false),
+                                'duplicate_with' => $itemFlags['duplicate_with'] ?? [],
+                                'duplicate_reason' => $itemFlags['duplicate_reason'] ?? null,
+                                'is_outlier' => (bool) ($itemFlags['is_outlier'] ?? false),
+                                'outlier_reason' => $itemFlags['outlier_data']['reason'] ?? null,
+                                'is_category_spike' => (bool) ($itemFlags['is_category_spike'] ?? false),
+                                'spike_reason' => $itemFlags['spike_data']['reason'] ?? null,
+                            ],
+                        ];
+                    }
+                }
+            @endphp
             <!-- Tampilan Ponsel (Mobile Cards) -->
             <div class="md:hidden divide-y divide-line">
                 <div class="px-4 py-2 border-b border-line bg-cream/35 flex items-center justify-between gap-2">
@@ -697,6 +834,8 @@
                                     data-trx-type="{{ $trx->type }}"
                                     data-trx-installment="{{ $hasInstallmentPlan ? '1' : '0' }}"
                                     data-trx-desc="{{ $trx->description }}"
+                                    data-trx-has-anomaly="{{ isset($rowResolvePayloads[$trx->id]) ? '1' : '0' }}"
+                                    data-trx-anomaly-types="{{ !empty($flaggedTransactionIds[$trx->id]['badges']) ? collect($flaggedTransactionIds[$trx->id]['badges'])->pluck('type')->implode(',') : '' }}"
                                     aria-label="Pilih transaksi {{ $trx->description }}"
                                     @disabled(! $isBulkEligible)
                                     class="w-4 h-4 rounded border-line text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:cursor-not-allowed cursor-pointer"
@@ -757,6 +896,10 @@
                                                 {{ $b['label'] }}
                                             </span>
                                         @endforeach
+                                    @elseif (request('unusual') === 'resolved')
+                                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold border bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900">
+                                            Di-resolve
+                                        </span>
                                     @endif
                                 </div>
                                 <div class="text-xs text-muted mt-1 flex items-center gap-1.5 flex-wrap">
@@ -830,6 +973,20 @@
                                 <span>Detail</span>
                             </a>
                             @if (! $isVoid)
+                                @if (isset($rowResolvePayloads[$trx->id]))
+                                    <button
+                                        type="button"
+                                        data-resolve-payload='@json($rowResolvePayloads[$trx->id])'
+                                        onclick="openResolveAnomalyModal(this)"
+                                        class="min-w-[44px] min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-semibold border border-emerald-600/35 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-700 hover:text-white transition inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                                        title="Tandai Bukan Anomali"
+                                    >
+                                        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                                        </svg>
+                                        <span>Bukan Anomali</span>
+                                    </button>
+                                @endif
                                 @if ($trx->canBeRefunded())
                                     <a href="{{ route('transactions.show', ['transaction' => $trx, 'refund' => 1]) }}" class="min-w-[44px] min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-semibold border border-amber-500/30 bg-panel text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 transition inline-flex items-center justify-center gap-1.5" title="Catat Refund Transaksi">
                                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
@@ -946,6 +1103,8 @@
                                             data-trx-type="{{ $trx->type }}"
                                             data-trx-installment="{{ $hasInstallmentPlan ? '1' : '0' }}"
                                             data-trx-desc="{{ $trx->description }}"
+                                            data-trx-has-anomaly="{{ isset($rowResolvePayloads[$trx->id]) ? '1' : '0' }}"
+                                            data-trx-anomaly-types="{{ !empty($flaggedTransactionIds[$trx->id]['badges']) ? collect($flaggedTransactionIds[$trx->id]['badges'])->pluck('type')->implode(',') : '' }}"
                                             aria-label="Pilih transaksi {{ $trx->description }}"
                                             @disabled(! $isBulkEligible)
                                             class="w-4 h-4 rounded border-line text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:cursor-not-allowed cursor-pointer"
@@ -1005,6 +1164,12 @@
                                                     {{ $b['label'] }}
                                                 </span>
                                             @endforeach
+                                        </div>
+                                    @elseif (request('unusual') === 'resolved')
+                                        <div class="flex items-center gap-1.5 flex-wrap mt-1">
+                                            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold border bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900">
+                                                Di-resolve (Bukan Anomali)
+                                            </span>
                                         </div>
                                     @endif
                                 </td>
@@ -1073,6 +1238,20 @@
                                             </svg>
                                         </a>
                                         @if (! $isVoid)
+                                            @if (isset($rowResolvePayloads[$trx->id]))
+                                                <button
+                                                    type="button"
+                                                    data-resolve-payload='@json($rowResolvePayloads[$trx->id])'
+                                                    onclick="openResolveAnomalyModal(this)"
+                                                    class="w-11 h-11 lg:w-8 lg:h-8 rounded-lg border border-emerald-600/35 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-700 hover:text-white hover:border-emerald-700 transition inline-flex items-center justify-center cursor-pointer"
+                                                    title="Tandai Bukan Anomali"
+                                                    aria-label="Tandai Bukan Anomali untuk {{ $trx->description }}"
+                                                >
+                                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                                                    </svg>
+                                                </button>
+                                            @endif
                                             @if ($trx->canBeRefunded())
                                                 <a 
                                                     href="{{ route('transactions.show', ['transaction' => $trx, 'refund' => 1]) }}" 
@@ -1952,18 +2131,27 @@
             return Array.from(document.querySelectorAll('#transactionResultsContainer [data-bulk-select-row]:not(:disabled)'));
         }
 
+        function extractBulkRowSelection(checkbox) {
+            return {
+                id: Number(checkbox.getAttribute('data-trx-id') || 0),
+                version: Number(checkbox.getAttribute('data-trx-version') || 1),
+                type: String(checkbox.getAttribute('data-trx-type') || ''),
+                installment: checkbox.getAttribute('data-trx-installment') === '1',
+                desc: String(checkbox.getAttribute('data-trx-desc') || ''),
+                hasAnomaly: checkbox.getAttribute('data-trx-has-anomaly') === '1',
+                anomalyTypes: String(checkbox.getAttribute('data-trx-anomaly-types') || '')
+                    .split(',')
+                    .map(t => t.trim())
+                    .filter(Boolean),
+            };
+        }
+
         function setBulkRowSelected(checkbox) {
             const id = String(checkbox.getAttribute('data-trx-id') || '');
             if (!id) return;
 
             if (checkbox.checked) {
-                bulkSelectedTransactions.set(id, {
-                    id: Number(id),
-                    version: Number(checkbox.getAttribute('data-trx-version') || 1),
-                    type: String(checkbox.getAttribute('data-trx-type') || ''),
-                    installment: checkbox.getAttribute('data-trx-installment') === '1',
-                    desc: String(checkbox.getAttribute('data-trx-desc') || ''),
-                });
+                bulkSelectedTransactions.set(id, extractBulkRowSelection(checkbox));
             } else {
                 bulkSelectedTransactions.delete(id);
             }
@@ -2008,12 +2196,16 @@
 
             const typeCounts = { expense: 0, income: 0, transfer: 0 };
             let hasInstallment = false;
+            let anomalySelectedCount = 0;
             bulkSelectedTransactions.forEach(item => {
                 if (Object.prototype.hasOwnProperty.call(typeCounts, item.type)) {
                     typeCounts[item.type]++;
                 }
                 if (item.installment) {
                     hasInstallment = true;
+                }
+                if (item.hasAnomaly) {
+                    anomalySelectedCount++;
                 }
             });
 
@@ -2026,6 +2218,13 @@
             if (installmentBadge) {
                 installmentBadge.classList.toggle('hidden', !hasInstallment);
             }
+
+            const bulkResolveBtn = document.getElementById('bulkResolveAnomalyBtn');
+            const bulkResolveLabel = document.getElementById('bulkResolveAnomalyBtnLabel');
+            if (bulkResolveBtn && bulkResolveLabel) {
+                bulkResolveBtn.classList.toggle('hidden', anomalySelectedCount === 0);
+                bulkResolveLabel.textContent = `Bukan Anomali (${anomalySelectedCount})`;
+            }
         }
 
         function syncBulkSelectionAfterResultsRender() {
@@ -2033,13 +2232,7 @@
             getBulkEligibleCheckboxes().forEach(cb => {
                 const id = String(cb.getAttribute('data-trx-id') || '');
                 if (id) {
-                    visibleEligible.set(id, {
-                        id: Number(id),
-                        version: Number(cb.getAttribute('data-trx-version') || 1),
-                        type: String(cb.getAttribute('data-trx-type') || ''),
-                        installment: cb.getAttribute('data-trx-installment') === '1',
-                        desc: String(cb.getAttribute('data-trx-desc') || ''),
-                    });
+                    visibleEligible.set(id, extractBulkRowSelection(cb));
                 }
             });
 
@@ -2707,6 +2900,14 @@
 
             document.addEventListener('keydown', function(event) {
                 if (event.key !== 'Escape') return;
+
+                const resolveModal = document.getElementById('resolveAnomalyModal');
+                if (resolveModal && !resolveModal.classList.contains('hidden')) {
+                    event.preventDefault();
+                    closeResolveAnomalyModal();
+                    return;
+                }
+
                 const modal = document.getElementById('bulkCorrectModal');
                 if (!modal || modal.classList.contains('hidden')) return;
 
@@ -2718,5 +2919,553 @@
                 closeBulkCorrectModal();
             });
         });
+    </script>
+
+    <!-- Modal Resolve Manual Anomali -->
+    <div
+        id="resolveAnomalyModal"
+        class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-start sm:items-center justify-center p-2.5 sm:p-4 overflow-y-auto hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="resolveAnomalyModalTitle"
+        onclick="closeResolveAnomalyModal()"
+    >
+        <div class="panel-card bg-panel border border-line rounded-2xl max-w-lg w-full p-4 sm:p-6 shadow-2xl space-y-4 my-2 sm:my-6 max-h-[calc(100dvh-1rem)] sm:max-h-[90dvh] overflow-y-auto" onclick="event.stopPropagation()">
+            <div class="flex items-start justify-between gap-3 border-b border-line pb-3">
+                <div class="min-w-0">
+                    <h2 id="resolveAnomalyModalTitle" class="font-serif text-xl sm:text-2xl text-forest dark:text-blue-300 font-normal">
+                        Tandai Bukan Anomali
+                    </h2>
+                    <p id="resolveAnomalyModalSummary" class="text-xs text-muted mt-0.5 break-words"></p>
+                </div>
+                <button
+                    type="button"
+                    onclick="closeResolveAnomalyModal()"
+                    class="w-11 h-11 sm:w-8 sm:h-8 rounded-lg border border-line text-muted hover:text-charcoal hover:bg-cream transition inline-flex items-center justify-center cursor-pointer text-sm shrink-0"
+                    aria-label="Tutup modal resolve anomali"
+                >
+                    &#10005;
+                </button>
+            </div>
+
+            <div id="resolveAnomalyError" class="hidden p-3 rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-200 text-xs space-y-1" role="alert"></div>
+
+            <form id="resolveAnomalyForm" class="space-y-4" onsubmit="return submitResolveAnomaly(event)">
+                @csrf
+
+                <div id="resolveCategorySpikeSummary" class="hidden p-3.5 rounded-xl border border-purple-300/60 dark:border-purple-800/60 bg-purple-50/70 dark:bg-purple-950/30 text-xs space-y-1">
+                    <div class="font-bold text-charcoal" id="resolveCategorySpikeTitle"></div>
+                    <div class="text-muted" id="resolveCategorySpikeDesc"></div>
+                </div>
+
+                <div id="resolveAnomalyTypesWrap" class="space-y-2.5">
+                    <div class="text-xs font-bold text-charcoal">Pilih indikator yang ingin ditandai wajar:</div>
+
+                    <label id="resolveTypeDuplicateWrap" class="hidden flex items-start gap-2.5 p-3 rounded-xl border border-line bg-surface/60 cursor-pointer text-xs">
+                        <input type="checkbox" name="resolve_types[]" value="duplicate" class="w-4 h-4 mt-0.5 rounded border-line text-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 cursor-pointer shrink-0" onchange="syncResolveSpikeScopeVisibility()">
+                        <div class="min-w-0">
+                            <div class="font-bold text-rose-700 dark:text-rose-300">Potensi Ganda</div>
+                            <div id="resolveTypeDuplicateDesc" class="text-[11px] text-muted mt-0.5 leading-snug"></div>
+                        </div>
+                    </label>
+
+                    <label id="resolveTypeOutlierWrap" class="hidden flex items-start gap-2.5 p-3 rounded-xl border border-line bg-surface/60 cursor-pointer text-xs">
+                        <input type="checkbox" name="resolve_types[]" value="outlier" class="w-4 h-4 mt-0.5 rounded border-line text-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 cursor-pointer shrink-0" onchange="syncResolveSpikeScopeVisibility()">
+                        <div class="min-w-0">
+                            <div class="font-bold text-amber-700 dark:text-amber-300">Nominal Ekstrem</div>
+                            <div id="resolveTypeOutlierDesc" class="text-[11px] text-muted mt-0.5 leading-snug"></div>
+                        </div>
+                    </label>
+
+                    <label id="resolveTypeSpikeWrap" class="hidden flex items-start gap-2.5 p-3 rounded-xl border border-line bg-surface/60 cursor-pointer text-xs">
+                        <input type="checkbox" name="resolve_types[]" value="spike" class="w-4 h-4 mt-0.5 rounded border-line text-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 cursor-pointer shrink-0" onchange="syncResolveSpikeScopeVisibility()">
+                        <div class="min-w-0">
+                            <div class="font-bold text-purple-700 dark:text-purple-300">Lonjakan Kategori</div>
+                            <div id="resolveTypeSpikeDesc" class="text-[11px] text-muted mt-0.5 leading-snug"></div>
+                        </div>
+                    </label>
+                </div>
+
+                <div id="resolveSpikeScopeWrap" class="hidden p-3.5 rounded-xl border border-line bg-cream/35 space-y-2 text-xs">
+                    <div class="font-bold text-charcoal">Cakupan penyelesaian Lonjakan Kategori:</div>
+                    <label class="flex items-start gap-2 cursor-pointer">
+                        <input type="radio" name="resolve_spike_scope" value="transaction" checked class="mt-0.5 text-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 cursor-pointer">
+                        <span>Hanya transaksi terpilih (transaksi lain pada kategori ini tetap diperiksa)</span>
+                    </label>
+                    <label class="flex items-start gap-2 cursor-pointer">
+                        <input type="radio" name="resolve_spike_scope" value="category_period" class="mt-0.5 text-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 cursor-pointer">
+                        <span id="resolveSpikeCategoryScopeLabel">Seluruh lonjakan kategori ini pada periode berjalan</span>
+                    </label>
+                </div>
+
+                <div class="p-3 rounded-xl border border-line bg-cream/30 space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <label for="resolveAnomalyReason" class="text-xs font-bold text-charcoal">
+                            Alasan / Catatan <span class="font-normal text-muted">(Opsional)</span>
+                        </label>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button type="button" onclick="applyResolveReasonPreset('Transaksi sah (bukan ganda)')" class="px-2 py-1 rounded-md border border-line bg-panel text-[11px] font-medium text-charcoal hover:bg-cream transition cursor-pointer">
+                                Transaksi sah (bukan ganda)
+                            </button>
+                            <button type="button" onclick="applyResolveReasonPreset('Pengeluaran terencana / wajar')" class="px-2 py-1 rounded-md border border-line bg-panel text-[11px] font-medium text-charcoal hover:bg-cream transition cursor-pointer">
+                                Pengeluaran wajar
+                            </button>
+                            <button type="button" onclick="applyResolveReasonPreset('Kebutuhan khusus periode ini')" class="px-2 py-1 rounded-md border border-line bg-panel text-[11px] font-medium text-charcoal hover:bg-cream transition cursor-pointer">
+                                Kebutuhan khusus
+                            </button>
+                        </div>
+                    </div>
+                    <input
+                        type="text"
+                        id="resolveAnomalyReason"
+                        name="reason"
+                        maxlength="255"
+                        placeholder="Misal: Memang beli dua kali terpisah, bukan pencatatan ganda"
+                        class="field-input text-xs w-full"
+                    >
+                </div>
+
+                <div class="border-t border-line pt-4 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+                    <button
+                        type="button"
+                        onclick="closeResolveAnomalyModal()"
+                        class="btn-arus-secondary min-h-[44px] sm:min-h-[38px] px-4 justify-center cursor-pointer"
+                    >
+                        Batal
+                    </button>
+                    <button
+                        type="submit"
+                        id="resolveAnomalySubmitBtn"
+                        class="min-h-[44px] sm:min-h-[38px] px-5 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition inline-flex items-center justify-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                        Konfirmasi Bukan Anomali
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        let resolveModalState = null;
+        let resolveIsSubmitting = false;
+
+        function getCsrfTokenForResolve() {
+            return document.querySelector('#resolveAnomalyForm input[name="_token"]')?.value
+                || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
+                || '';
+        }
+
+        function hideResolveAnomalyError() {
+            const errEl = document.getElementById('resolveAnomalyError');
+            if (!errEl) return;
+            errEl.innerHTML = '';
+            errEl.classList.add('hidden');
+        }
+
+        function showResolveAnomalyErrors(messages) {
+            const errEl = document.getElementById('resolveAnomalyError');
+            if (!errEl) return;
+
+            const list = (Array.isArray(messages) ? messages : [messages])
+                .map(msg => String(msg || '').trim())
+                .filter(Boolean);
+
+            if (list.length === 0) {
+                hideResolveAnomalyError();
+                return;
+            }
+
+            errEl.innerHTML = '';
+            list.forEach(msg => {
+                const div = document.createElement('div');
+                div.textContent = msg;
+                errEl.appendChild(div);
+            });
+            errEl.classList.remove('hidden');
+        }
+
+        function syncResolveSpikeScopeVisibility() {
+            const scopeWrap = document.getElementById('resolveSpikeScopeWrap');
+            if (!scopeWrap || !resolveModalState) return;
+
+            if (resolveModalState.mode === 'category_spike') {
+                scopeWrap.classList.add('hidden');
+                return;
+            }
+
+            const spikeCb = document.querySelector('#resolveTypeSpikeWrap input[type="checkbox"]');
+            const showScope = Boolean(spikeCb && !document.getElementById('resolveTypeSpikeWrap')?.classList.contains('hidden') && spikeCb.checked);
+            scopeWrap.classList.toggle('hidden', !showScope);
+        }
+
+        function resetResolveModalInputs() {
+            hideResolveAnomalyError();
+            const reasonEl = document.getElementById('resolveAnomalyReason');
+            if (reasonEl) reasonEl.value = '';
+
+            document.querySelectorAll('#resolveAnomalyForm input[name="resolve_types[]"]').forEach(cb => {
+                cb.checked = false;
+            });
+
+            const txScopeRadio = document.querySelector('#resolveAnomalyForm input[name="resolve_spike_scope"][value="transaction"]');
+            if (txScopeRadio) txScopeRadio.checked = true;
+        }
+
+        function showResolveModalOverlay() {
+            const modal = document.getElementById('resolveAnomalyModal');
+            if (!modal) return;
+            modal.classList.remove('hidden');
+            document.body.classList.add('overflow-hidden');
+            const submitBtn = document.getElementById('resolveAnomalySubmitBtn');
+            if (submitBtn) submitBtn.disabled = false;
+            setTimeout(() => document.getElementById('resolveAnomalyReason')?.focus(), 40);
+        }
+
+        function openResolveAnomalyModal(buttonEl) {
+            const raw = buttonEl?.getAttribute('data-resolve-payload');
+            if (!raw) return;
+
+            let payload;
+            try {
+                payload = JSON.parse(raw);
+            } catch (e) {
+                return;
+            }
+
+            resetResolveModalInputs();
+            resolveModalState = {
+                mode: 'single',
+                payload,
+            };
+
+            const titleEl = document.getElementById('resolveAnomalyModalTitle');
+            const summaryEl = document.getElementById('resolveAnomalyModalSummary');
+            const typesWrap = document.getElementById('resolveAnomalyTypesWrap');
+            const catSummary = document.getElementById('resolveCategorySpikeSummary');
+
+            if (titleEl) titleEl.textContent = 'Tandai Bukan Anomali';
+            if (summaryEl) {
+                summaryEl.textContent = '';
+                const textPrefix = document.createTextNode(`Transaksi #${payload.transaction_id} - ${payload.description} (${payload.date_label}, `);
+                const amountSpan = document.createElement('span');
+                amountSpan.className = 'privacy-balance font-mono font-semibold';
+                amountSpan.setAttribute('data-raw-value', payload.amount_label);
+                amountSpan.textContent = payload.amount_label;
+                const textSuffix = document.createTextNode(')');
+                summaryEl.append(textPrefix, amountSpan, textSuffix);
+                if (typeof window.initPrivacySystem === 'function') {
+                    window.initPrivacySystem();
+                }
+            }
+            if (typesWrap) typesWrap.classList.remove('hidden');
+            if (catSummary) catSummary.classList.add('hidden');
+
+            const flags = payload.flags || {};
+            const dupWrap = document.getElementById('resolveTypeDuplicateWrap');
+            const outWrap = document.getElementById('resolveTypeOutlierWrap');
+            const spkWrap = document.getElementById('resolveTypeSpikeWrap');
+
+            if (dupWrap) {
+                dupWrap.classList.toggle('hidden', !flags.is_duplicate);
+                dupWrap.querySelector('input').checked = Boolean(flags.is_duplicate);
+                const descEl = document.getElementById('resolveTypeDuplicateDesc');
+                if (descEl) descEl.textContent = flags.duplicate_reason || 'Menandai pasangan transaksi ini bukan pencatatan ganda.';
+            }
+
+            if (outWrap) {
+                outWrap.classList.toggle('hidden', !flags.is_outlier);
+                outWrap.querySelector('input').checked = Boolean(flags.is_outlier);
+                const descEl = document.getElementById('resolveTypeOutlierDesc');
+                if (descEl) descEl.textContent = flags.outlier_reason || 'Menandai nominal transaksi ini masih tergolong wajar.';
+            }
+
+            if (spkWrap) {
+                spkWrap.classList.toggle('hidden', !flags.is_category_spike);
+                spkWrap.querySelector('input').checked = Boolean(flags.is_category_spike);
+                const descEl = document.getElementById('resolveTypeSpikeDesc');
+                if (descEl) descEl.textContent = flags.spike_reason || 'Menandai lonjakan kategori ini wajar.';
+            }
+
+            const catScopeLabel = document.getElementById('resolveSpikeCategoryScopeLabel');
+            if (catScopeLabel) {
+                catScopeLabel.textContent = payload.category_name
+                    ? `Seluruh lonjakan kategori ${payload.category_name} pada periode ini (${payload.period_start} s/d ${payload.period_end})`
+                    : 'Seluruh lonjakan kategori ini pada periode berjalan';
+            }
+
+            syncResolveSpikeScopeVisibility();
+            showResolveModalOverlay();
+        }
+
+        function openBulkResolveAnomalyModal() {
+            const flaggedItems = Array.from(bulkSelectedTransactions.values()).filter(item => item.hasAnomaly);
+            if (flaggedItems.length === 0) return;
+
+            resetResolveModalInputs();
+
+            const presentTypes = new Set();
+            flaggedItems.forEach(item => {
+                (item.anomalyTypes || []).forEach(type => presentTypes.add(type));
+            });
+
+            const filterStart = document.getElementById('filterStartDate')?.value || '';
+            const filterEnd = document.getElementById('filterEndDate')?.value || '';
+
+            resolveModalState = {
+                mode: 'bulk',
+                transactionIds: flaggedItems.map(item => item.id),
+                periodStart: filterStart && filterEnd ? filterStart : null,
+                periodEnd: filterStart && filterEnd ? filterEnd : null,
+            };
+
+            const titleEl = document.getElementById('resolveAnomalyModalTitle');
+            const summaryEl = document.getElementById('resolveAnomalyModalSummary');
+            const typesWrap = document.getElementById('resolveAnomalyTypesWrap');
+            const catSummary = document.getElementById('resolveCategorySpikeSummary');
+
+            if (titleEl) titleEl.textContent = 'Resolve Anomali Massal';
+            if (summaryEl) {
+                summaryEl.textContent = `${flaggedItems.length} transaksi beranomali akan ditandai bukan anomali.`;
+            }
+            if (typesWrap) typesWrap.classList.remove('hidden');
+            if (catSummary) catSummary.classList.add('hidden');
+
+            const dupWrap = document.getElementById('resolveTypeDuplicateWrap');
+            const outWrap = document.getElementById('resolveTypeOutlierWrap');
+            const spkWrap = document.getElementById('resolveTypeSpikeWrap');
+
+            if (dupWrap) {
+                const hasDup = presentTypes.has('duplicate');
+                dupWrap.classList.toggle('hidden', !hasDup);
+                dupWrap.querySelector('input').checked = hasDup;
+                document.getElementById('resolveTypeDuplicateDesc').textContent = 'Menandai transaksi ganda terpilih memang sah dan terpisah.';
+            }
+            if (outWrap) {
+                const hasOut = presentTypes.has('outlier');
+                outWrap.classList.toggle('hidden', !hasOut);
+                outWrap.querySelector('input').checked = hasOut;
+                document.getElementById('resolveTypeOutlierDesc').textContent = 'Menandai nominal transaksi terpilih masih wajar.';
+            }
+            if (spkWrap) {
+                const hasSpk = presentTypes.has('spike');
+                spkWrap.classList.toggle('hidden', !hasSpk);
+                spkWrap.querySelector('input').checked = hasSpk;
+                document.getElementById('resolveTypeSpikeDesc').textContent = 'Menandai lonjakan kategori pada transaksi terpilih wajar.';
+            }
+
+            const catScopeLabel = document.getElementById('resolveSpikeCategoryScopeLabel');
+            if (catScopeLabel) {
+                catScopeLabel.textContent = 'Seluruh lonjakan kategori terkait pada periode masing-masing';
+            }
+
+            syncResolveSpikeScopeVisibility();
+            showResolveModalOverlay();
+        }
+
+        function openResolveCategorySpikeModal(buttonEl) {
+            const raw = buttonEl?.getAttribute('data-category-spike-payload');
+            if (!raw) return;
+
+            let payload;
+            try {
+                payload = JSON.parse(raw);
+            } catch (e) {
+                return;
+            }
+
+            resetResolveModalInputs();
+            resolveModalState = {
+                mode: 'category_spike',
+                payload,
+            };
+
+            const titleEl = document.getElementById('resolveAnomalyModalTitle');
+            const summaryEl = document.getElementById('resolveAnomalyModalSummary');
+            const typesWrap = document.getElementById('resolveAnomalyTypesWrap');
+            const catSummary = document.getElementById('resolveCategorySpikeSummary');
+
+            if (titleEl) titleEl.textContent = 'Resolve Lonjakan Kategori';
+            if (summaryEl) summaryEl.textContent = `${payload.category_name} (${payload.period_start} s/d ${payload.period_end})`;
+            if (typesWrap) typesWrap.classList.add('hidden');
+            if (catSummary) catSummary.classList.remove('hidden');
+
+            document.getElementById('resolveCategorySpikeTitle').textContent = `Kategori ${payload.category_name} (${payload.diff_label})`;
+            document.getElementById('resolveCategorySpikeDesc').textContent = payload.reason || 'Menandai lonjakan pengeluaran kategori ini pada periode aktif sebagai kondisi wajar.';
+
+            syncResolveSpikeScopeVisibility();
+            showResolveModalOverlay();
+        }
+
+        function closeResolveAnomalyModal() {
+            if (resolveIsSubmitting) return;
+            const modal = document.getElementById('resolveAnomalyModal');
+            if (!modal) return;
+            modal.classList.add('hidden');
+            document.body.classList.remove('overflow-hidden');
+            resolveModalState = null;
+        }
+
+        function applyResolveReasonPreset(text) {
+            const input = document.getElementById('resolveAnomalyReason');
+            if (!input) return;
+            input.value = text;
+            input.focus();
+        }
+
+        async function submitResolveAnomaly(event) {
+            event.preventDefault();
+            if (resolveIsSubmitting || !resolveModalState) return false;
+
+            hideResolveAnomalyError();
+
+            const submitBtn = document.getElementById('resolveAnomalySubmitBtn');
+            const reasonVal = (document.getElementById('resolveAnomalyReason')?.value || '').trim() || null;
+            const csrfToken = getCsrfTokenForResolve();
+
+            let url = '';
+            let body = {};
+
+            if (resolveModalState.mode === 'category_spike') {
+                url = @js(route('transactions.anomalies.resolve-category-spike', [], false));
+                body = {
+                    category_id: resolveModalState.payload.category_id,
+                    period_start: resolveModalState.payload.period_start,
+                    period_end: resolveModalState.payload.period_end,
+                    reason: reasonVal,
+                };
+            } else {
+                const selectedTypes = Array.from(document.querySelectorAll('#resolveAnomalyForm input[name="resolve_types[]"]:checked'))
+                    .map(cb => cb.value);
+
+                if (selectedTypes.length === 0) {
+                    showResolveAnomalyErrors('Pilih minimal satu jenis anomali yang ingin ditandai bukan anomali.');
+                    return false;
+                }
+
+                const spikeScope = document.querySelector('#resolveAnomalyForm input[name="resolve_spike_scope"]:checked')?.value || 'transaction';
+
+                if (resolveModalState.mode === 'bulk') {
+                    url = @js(route('transactions.bulk-resolve-anomalies', [], false));
+                    body = {
+                        transaction_ids: resolveModalState.transactionIds,
+                        anomaly_types: selectedTypes,
+                        spike_scope: spikeScope,
+                        period_start: resolveModalState.periodStart,
+                        period_end: resolveModalState.periodEnd,
+                        reason: reasonVal,
+                    };
+                } else {
+                    const p = resolveModalState.payload;
+                    url = p.resolve_url;
+                    body = {
+                        anomaly_types: selectedTypes,
+                        spike_scope: spikeScope,
+                        period_start: p.period_start,
+                        period_end: p.period_end,
+                        peer_transaction_ids: p.flags?.duplicate_with || [],
+                        reason: reasonVal,
+                    };
+                }
+            }
+
+            resolveIsSubmitting = true;
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'Menyimpan...';
+            }
+
+            try {
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                    body: JSON.stringify(body),
+                });
+
+                const contentType = response.headers.get('content-type') || '';
+                const isJson = contentType.includes('application/json');
+                const data = isJson ? await response.json().catch(() => ({})) : {};
+
+                if (response.status === 419 || (response.redirected && !isJson)) {
+                    showResolveAnomalyErrors('Sesi Anda telah kedaluwarsa. Muat ulang halaman lalu coba lagi.');
+                    return false;
+                }
+
+                if (!response.ok || !isJson) {
+                    const serverErrors = [];
+                    if (data.errors && typeof data.errors === 'object') {
+                        Object.values(data.errors).forEach(arr => {
+                            if (Array.isArray(arr)) {
+                                arr.forEach(msg => serverErrors.push(msg));
+                            }
+                        });
+                    }
+                    if (serverErrors.length === 0) {
+                        serverErrors.push(data.message || `Gagal menyimpan status bukan anomali (HTTP ${response.status}).`);
+                    }
+                    showResolveAnomalyErrors(serverErrors);
+                    return false;
+                }
+
+                const wasBulk = resolveModalState.mode === 'bulk';
+                resolveIsSubmitting = false;
+                closeResolveAnomalyModal();
+                if (wasBulk) {
+                    clearBulkSelection();
+                }
+                showBulkActionFeedback(data.message || 'Status bukan anomali berhasil disimpan.');
+                await runLiveTransactionSearch();
+            } catch (err) {
+                showResolveAnomalyErrors('Terjadi gangguan jaringan saat menyimpan status bukan anomali.');
+            } finally {
+                resolveIsSubmitting = false;
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = 'Konfirmasi Bukan Anomali';
+                }
+            }
+
+            return false;
+        }
+
+        async function reopenAnomalyResolution(url, buttonEl) {
+            if (!url) return;
+            const originalText = buttonEl ? buttonEl.textContent : '';
+            if (buttonEl) {
+                buttonEl.disabled = true;
+                buttonEl.textContent = 'Membuka...';
+            }
+
+            try {
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': getCsrfTokenForResolve(),
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                    body: JSON.stringify({}),
+                });
+                const data = await response.json().catch(() => ({}));
+                if (response.ok) {
+                    showBulkActionFeedback(data.message || 'Status bukan anomali berhasil dibatalkan.');
+                    await runLiveTransactionSearch();
+                } else {
+                    alert(data.message || 'Gagal membatalkan status bukan anomali.');
+                }
+            } catch (err) {
+                alert('Terjadi gangguan jaringan saat membatalkan status bukan anomali.');
+            } finally {
+                if (buttonEl) {
+                    buttonEl.disabled = false;
+                    buttonEl.textContent = originalText;
+                }
+            }
+        }
     </script>
 </x-layouts.app>

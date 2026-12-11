@@ -267,6 +267,11 @@ class Space extends Model
         return $this->hasMany(ActivityLog::class);
     }
 
+    public function anomalyResolutions(): HasMany
+    {
+        return $this->hasMany(TransactionAnomalyResolution::class);
+    }
+
     public function financialSimulations(): HasMany
     {
         return $this->hasMany(FinancialSimulation::class);

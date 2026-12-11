@@ -99,11 +99,15 @@ Route::middleware('auth')->group(function () {
     Route::get('/transactions/import/sample-csv', [TransactionImportController::class, 'downloadSample'])->name('transactions.import.sample');
     Route::post('/transactions', [FinancialTransactionController::class, 'store'])->name('transactions.store');
     Route::post('/transactions/bulk-correct', [FinancialTransactionController::class, 'bulkCorrect'])->name('transactions.bulk-correct');
+    Route::post('/transactions/bulk-resolve-anomalies', [FinancialTransactionController::class, 'bulkResolveAnomalies'])->name('transactions.bulk-resolve-anomalies');
+    Route::post('/transactions/anomalies/resolve-category-spike', [FinancialTransactionController::class, 'resolveCategorySpike'])->name('transactions.anomalies.resolve-category-spike');
+    Route::post('/transactions/anomaly-resolutions/{resolution}/reopen', [FinancialTransactionController::class, 'reopenAnomalyResolution'])->name('transactions.anomaly-resolutions.reopen');
     Route::get('/transactions/{transaction}', [FinancialTransactionController::class, 'show'])->name('transactions.show');
     Route::get('/transactions/{transaction}/edit', [FinancialTransactionController::class, 'edit'])->name('transactions.edit');
     Route::put('/transactions/{transaction}', [FinancialTransactionController::class, 'update'])->name('transactions.update');
     Route::post('/transactions/{transaction}/void', [FinancialTransactionController::class, 'void'])->name('transactions.void');
     Route::post('/transactions/{transaction}/refund', [FinancialTransactionController::class, 'refund'])->name('transactions.refund');
+    Route::post('/transactions/{transaction}/resolve-anomaly', [FinancialTransactionController::class, 'resolveAnomaly'])->name('transactions.resolve-anomaly');
     Route::delete('/transactions/{transaction}', [FinancialTransactionController::class, 'destroy'])->name('transactions.destroy');
     Route::post('/transactions/{transaction}/split', [FinancialTransactionController::class, 'split'])->name('transactions.split');
     Route::post('/transactions/{transaction}/unsplit', [FinancialTransactionController::class, 'unsplit'])->name('transactions.unsplit');

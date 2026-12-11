@@ -858,6 +858,11 @@
                         ✓ Kondisi Normal
                     </span>
                 @endif
+                @if (($anom['summary']['resolved_count'] ?? 0) > 0)
+                    <a href="{{ route('transactions.index', ['unusual' => 'resolved']) }}" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-panel text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 transition">
+                        {{ $anom['summary']['resolved_count'] }} ditandai wajar
+                    </a>
+                @endif
                 <a href="{{ route('transactions.index', ['unusual' => 'all']) }}" class="btn-arus-secondary px-3 py-1 text-xs font-bold">
                     Buka di Daftar Transaksi &rarr;
                 </a>
