@@ -2,8 +2,7 @@
     <!-- Header Halaman -->
     <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-6">
         <div>
-            <div class="text-[11px] font-bold tracking-[1.5px] text-muted uppercase">ARUS / KEWAJIBAN &amp; HUTANG</div>
-            <h1 class="font-serif text-3xl sm:text-4xl text-forest font-normal tracking-tight mt-1 mb-0.5">
+            <h1 class="font-serif text-3xl sm:text-4xl text-charcoal font-normal tracking-tight mb-0.5">
                 Perencanaan Pelunasan Utang
             </h1>
             <p class="text-xs text-muted">
@@ -242,26 +241,24 @@
                 </div>
             </div>
 
-            <!-- 2. Strategi Snowball -->
-            <div class="panel-card p-5 sm:p-6 border border-line flex flex-col justify-between relative bg-gradient-to-b from-blue-50/20 to-transparent dark:from-blue-950/20">
-                <div class="absolute top-0 right-0 bg-blue-600 text-white text-[10px] font-bold uppercase tracking-wider px-3 py-1 rounded-bl-xl shadow-xs">
+            <div class="panel-card p-5 sm:p-6 border border-line flex flex-col justify-between relative">
+                <div class="absolute top-0 right-0 bg-ochre text-white text-[10px] font-bold uppercase tracking-wider px-3 py-1 rounded-bl-lg">
                     Rekomendasi Motivasi Cepat
                 </div>
 
                 <div class="space-y-4">
                     <div>
-                        <div class="text-[11px] font-bold text-blue-700 dark:text-blue-400 uppercase tracking-wider">STRATEGI 2</div>
+                        <div class="text-[11px] font-bold text-ochre uppercase tracking-wider">Strategi 2</div>
                         <h3 class="font-serif text-xl font-bold text-charcoal">Debt Snowball</h3>
                         <p class="text-xs text-muted mt-1">
                             Memprioritaskan utang dengan <strong>saldo terkecil</strong> lebih dulu untuk meraih kemenangan psikologis dan mengurangi jumlah tagihan secepat mungkin.
                         </p>
                     </div>
 
-                    <!-- Metrik Kunci -->
-                    <div class="space-y-3 p-4 rounded-xl bg-panel border border-line">
+                    <div class="space-y-3 p-4 rounded-lg bg-surface border border-line">
                         <div>
                             <div class="text-[11px] text-muted">Estimasi Tanggal Bebas Utang:</div>
-                            <div id="snowballDate" class="text-xl font-serif font-bold text-blue-600 dark:text-blue-400">
+                            <div id="snowballDate" class="text-xl font-serif font-bold text-ochre">
                                 {{ $planData['strategies']['snowball']['debt_free_date'] }}
                             </div>
                             <div id="snowballMonths" class="text-xs text-charcoal font-semibold mt-0.5">
@@ -285,13 +282,11 @@
                         </div>
                     </div>
 
-                    <!-- Highlight Penghematan -->
-                    <div class="p-3.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-xs space-y-1.5">
-                        <div class="font-bold text-blue-800 dark:text-blue-300 flex items-center gap-1.5">
-                            <span>⚡</span>
+                    <div class="p-3.5 rounded-lg bg-ochre-soft border border-ochre/25 text-xs space-y-1.5">
+                        <div class="font-bold text-ochre flex items-center gap-1.5">
                             <span id="snowballSavingText">Hemat Rp {{ number_format($planData['comparison']['snowball_vs_standard']['interest_saved'], 0, ',', '.') }}</span>
                         </div>
-                        <p id="snowballTimeText" class="text-[11px] text-blue-700 dark:text-blue-400">
+                        <p id="snowballTimeText" class="text-[11px] text-ochre">
                             Lunas {{ $planData['comparison']['snowball_vs_standard']['months_saved'] }} bulan lebih cepat dibandingkan cicilan standar reguler.
                         </p>
                     </div>
@@ -412,8 +407,8 @@
             <div class="space-y-4">
                 <div class="panel-card p-5 space-y-3">
                     <h3 class="font-serif text-sm font-bold text-charcoal flex items-center gap-1.5">
-                        <span class="text-forest">💡</span>
-                        <span>Kapan Memilih Avalanche?</span>
+                    <h3 class="font-serif text-sm font-bold text-charcoal">
+                        Kapan Memilih Avalanche?
                     </h3>
                     <p class="text-xs text-muted leading-relaxed">
                         Pilih <strong>Avalanche</strong> jika tujuan utama Anda adalah meminimalkan total nominal uang yang keluar untuk membayar bunga. Secara hitungan matematika murni, strategi ini selalu menghasilkan biaya termurah.
@@ -421,9 +416,8 @@
                 </div>
 
                 <div class="panel-card p-5 space-y-3">
-                    <h3 class="font-serif text-sm font-bold text-charcoal flex items-center gap-1.5">
-                        <span class="text-blue-600 dark:text-blue-400">🎯</span>
-                        <span>Kapan Memilih Snowball?</span>
+                    <h3 class="font-serif text-sm font-bold text-charcoal">
+                        Kapan Memilih Snowball?
                     </h3>
                     <p class="text-xs text-muted leading-relaxed">
                         Pilih <strong>Snowball</strong> jika Anda memiliki banyak kartu/pinjaman dan membutuhkan suntikan motivasi psikologis dengan memangkas jumlah pos tagihan satu per satu secara cepat.
@@ -481,8 +475,8 @@
                                 <td class="p-3">
                                     @if (! empty($row['paid_off_debts']))
                                         @foreach ($row['paid_off_debts'] as $paidName)
-                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-                                                <span>🎉 LUNAS:</span>
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-forest-light text-forest border border-forest/20">
+                                                <span>LUNAS:</span>
                                                 <span>{{ $paidName }}</span>
                                             </span>
                                         @endforeach
@@ -587,7 +581,7 @@
                 btnSn.className = 'px-2.5 py-1 rounded-md font-semibold text-muted hover:text-charcoal transition';
                 document.getElementById('activeStrategyTitle').textContent = 'Avalanche';
             } else {
-                btnSn.className = 'px-2.5 py-1 rounded-md font-bold bg-panel text-blue-600 dark:text-blue-400 shadow-2xs transition';
+                btnSn.className = 'px-2.5 py-1 rounded-md font-bold bg-panel text-ochre shadow-2xs transition';
                 btnAv.className = 'px-2.5 py-1 rounded-md font-semibold text-muted hover:text-charcoal transition';
                 document.getElementById('activeStrategyTitle').textContent = 'Snowball';
             }

@@ -1,8 +1,7 @@
 <x-layouts.app title="Anggaran Bulanan">
     <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-6">
         <div>
-            <div class="text-[11px] font-bold tracking-[1.5px] text-muted uppercase">ARUS / ANGGARAN</div>
-            <h1 class="font-serif text-3xl sm:text-4xl text-forest font-normal tracking-tight mt-1 mb-0.5">
+            <h1 class="font-serif text-3xl sm:text-4xl text-charcoal font-normal tracking-tight mb-1">
                 Anggaran Pengeluaran
             </h1>
             <p class="text-xs text-muted">
@@ -123,8 +122,8 @@
                             <div class="flex items-center gap-1.5 flex-wrap">
                                 <span class="font-bold text-sm text-charcoal">{{ $budget->category->name }}</span>
                                 @if ($budget->category->isRolloverEnabled())
-                                    <span class="inline-flex items-center text-[10px] font-semibold text-forest bg-forest/10 border border-forest/20 px-1.5 py-0.5 rounded" title="Mode: {{ $budget->category->rolloverModeLabel() }}{{ $budget->category->rollover_cap ? ', Maks Cap: Rp ' . number_format($budget->category->rollover_cap, 0, ',', '.') : '' }}">
-                                        🔄 Bergulir
+                                    <span class="inline-flex items-center text-[10.5px] font-semibold text-forest bg-forest-light border border-forest/20 px-1.5 py-0.5 rounded" title="Mode: {{ $budget->category->rolloverModeLabel() }}{{ $budget->category->rollover_cap ? ', Maks Cap: Rp ' . number_format($budget->category->rollover_cap, 0, ',', '.') : '' }}">
+                                        Bergulir
                                     </span>
                                 @endif
                             </div>
@@ -343,7 +342,7 @@
 
     <!-- Modal Tambah Anggaran -->
     @if ($availableCategories->isNotEmpty())
-        <div id="add-budget-modal" role="dialog" aria-modal="true" aria-labelledby="addBudgetModalTitle" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden">
+        <div id="add-budget-modal" role="dialog" aria-modal="true" aria-labelledby="addBudgetModalTitle" class="fixed inset-0 z-50 bg-black/60 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden">
             <div class="panel-card bg-panel border border-line rounded-2xl max-w-md w-full p-4 sm:p-6 shadow-2xl my-3 sm:my-0 max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto">
                 <div class="flex items-start justify-between gap-3 mb-4">
                     <div>
@@ -406,7 +405,7 @@
     @endif
 
     <!-- Modal Edit Anggaran -->
-    <div id="edit-budget-modal" role="dialog" aria-modal="true" aria-labelledby="editBudgetModalTitle" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden">
+    <div id="edit-budget-modal" role="dialog" aria-modal="true" aria-labelledby="editBudgetModalTitle" class="fixed inset-0 z-50 bg-black/60 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden">
         <div class="panel-card bg-panel border border-line rounded-2xl max-w-md w-full p-4 sm:p-6 shadow-2xl my-3 sm:my-0 max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto">
             <div class="flex items-start justify-between gap-3 mb-4">
                 <div>
@@ -453,7 +452,7 @@
     </div>
 
     <!-- Modal Pengaturan Anggaran Bergulir (Rollover) -->
-    <div id="rollover-settings-modal" role="dialog" aria-modal="true" aria-labelledby="budgetsRolloverModalTitle" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden">
+    <div id="rollover-settings-modal" role="dialog" aria-modal="true" aria-labelledby="budgetsRolloverModalTitle" class="fixed inset-0 z-50 bg-black/60 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden">
         <div class="panel-card bg-panel border border-line rounded-2xl max-w-lg w-full p-4 sm:p-6 shadow-2xl my-3 sm:my-0 max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto">
             <div class="flex items-start justify-between gap-3 mb-4">
                 <div>

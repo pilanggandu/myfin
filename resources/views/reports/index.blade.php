@@ -1,10 +1,8 @@
 <x-layouts.app title="Laporan Keuangan & Arus Kas">
-    <!-- Header Halaman -->
     <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-6">
         <div>
-            <div class="text-[11px] font-bold tracking-[1.5px] text-muted uppercase">ARUS / LAPORAN</div>
-            <h1 class="font-serif text-3xl sm:text-4xl text-forest font-normal tracking-tight mt-1 mb-0.5">
-                Laporan Keuangan & Arus Kas
+            <h1 class="font-serif text-3xl sm:text-4xl text-charcoal font-normal tracking-tight mb-1">
+                Laporan Keuangan &amp; Arus Kas
             </h1>
             <p class="text-xs text-muted">
                 Data mentah arus kas harian, mutasi masuk-keluar, dan analisis sebaran pada periode <strong>{{ $periodLabel }}</strong>.
@@ -716,7 +714,7 @@
             </div>
 
             <div id="calendarDayModal" class="fixed inset-0 z-50 hidden overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
-                <div class="fixed inset-0 bg-charcoal/60 backdrop-blur-xs transition-opacity" onclick="closeCalendarDayModal()"></div>
+                <div class="fixed inset-0 bg-charcoal/60 transition-opacity" onclick="closeCalendarDayModal()"></div>
 
                 <div class="flex min-h-full items-start sm:items-center justify-center p-2.5 sm:p-4 text-center">
                     <div class="relative transform overflow-hidden rounded-2xl bg-panel border border-line text-left shadow-xl transition-all my-2 sm:my-8 sm:w-full sm:max-w-2xl w-full max-h-[calc(100dvh-1rem)] sm:max-h-[90dvh] flex flex-col">
@@ -762,7 +760,7 @@
 
                                 <div id="calModalTableWrapper" class="hidden sm:block overflow-x-auto max-h-[340px] overflow-y-auto border border-line rounded-xl">
                                     <table class="w-full text-left text-xs">
-                                        <thead class="bg-cream/40 dark:bg-line/30 border-b border-line text-[11px] font-bold text-muted uppercase sticky top-0 backdrop-blur-xs">
+                                        <thead class="bg-cream border-b border-line text-[11px] font-bold text-muted uppercase sticky top-0">
                                             <tr>
                                                 <th class="py-2.5 px-3">Jam</th>
                                                 <th class="py-2.5 px-3">Deskripsi & Kategori</th>
@@ -1344,15 +1342,15 @@
                 }
 
                 var isDark = document.documentElement.classList.contains('dark');
-                var textColor = isDark ? '#94A3B8' : '#526070';
-                var gridColor = isDark ? 'rgba(38, 56, 77, 0.55)' : 'rgba(200, 215, 229, 0.65)';
+                var textColor = isDark ? '#9BB0A6' : '#53605A';
+                var gridColor = isDark ? 'rgba(40, 58, 51, 0.7)' : 'rgba(221, 214, 201, 0.85)';
 
                 @if ($categoryBreakdown->isNotEmpty())
                     var catLabels = @json($categoryBreakdown->pluck('name'));
                     var catData = @json($categoryBreakdown->pluck('amount'));
                     var catColors = [
-                        '#0B4A8B', '#1D4ED8', '#2563EB', '#3B82F6', '#60A5FA',
-                        '#93C5FD', '#0284C7', '#C22B2B', '#E11D48', '#D97706'
+                        '#14533C', '#9A5212', '#2E7D60', '#B82929', '#53605A',
+                        '#C47A2C', '#1D4D4F', '#7A3E1D', '#4B6B5C', '#8C3B3B'
                     ];
 
                     var ctxCat = document.getElementById('categoryChart');
@@ -1369,7 +1367,7 @@
                                     data: catData,
                                     backgroundColor: catColors.slice(0, catLabels.length),
                                     borderWidth: 1,
-                                    borderColor: isDark ? '#172331' : '#FFFFFF'
+                                    borderColor: isDark ? '#16211D' : '#FFFFFF'
                                 }]
                             },
                             options: {
@@ -1411,13 +1409,13 @@
                                 {
                                     label: 'Pemasukan',
                                     data: trendIncome,
-                                    backgroundColor: '#059669',
+                                    backgroundColor: isDark ? '#5CC8A1' : '#14533C',
                                     borderRadius: 4
                                 },
                                 {
                                     label: 'Pengeluaran',
                                     data: trendExpense,
-                                    backgroundColor: '#E11D48',
+                                    backgroundColor: isDark ? '#F87171' : '#B82929',
                                     borderRadius: 4
                                 }
                             ]

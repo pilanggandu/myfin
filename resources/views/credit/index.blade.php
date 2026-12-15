@@ -1,9 +1,7 @@
 <x-layouts.app title="Kredit & Cicilan">
-    <!-- Page Heading -->
     <div class="flex flex-col xl:flex-row xl:items-end xl:justify-between gap-4 xl:gap-6 mb-6">
         <div class="min-w-0 flex-1 xl:max-w-lg">
-            <div class="text-[11px] font-bold tracking-[1.5px] text-muted uppercase">ARUS / KEWAJIBAN &amp; HUTANG</div>
-            <h1 class="font-serif text-3xl sm:text-4xl text-forest font-normal tracking-tight mt-1 mb-1">
+            <h1 class="font-serif text-3xl sm:text-4xl text-charcoal font-normal tracking-tight mb-1">
                 Kredit &amp; Cicilan
             </h1>
             <p class="text-xs text-muted leading-relaxed">
@@ -82,9 +80,13 @@
             $overdueBaseTotal = (float) $overdueInstallments->sum('total_amount');
             $overdueLateTotal = round((float) $overdueInstallments->sum(fn ($i) => $i->estimatedLateInterest()), 2);
         @endphp
-        <div class="mb-6 p-4 rounded-xl border border-red/30 bg-red/10 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
-            <div class="flex items-center gap-3">
-                <span class="text-2xl">⚠️</span>
+        <div class="mb-6 p-4 rounded-xl border border-red/30 bg-red/10 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-start sm:items-center gap-3">
+                <span class="w-8 h-8 rounded-lg bg-red text-white flex items-center justify-center shrink-0" aria-hidden="true">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
+                    </svg>
+                </span>
                 <div>
                     <span class="font-bold text-red text-sm block">Perhatian: Ada {{ $overdueInstallments->count() }} cicilan terlambat melewati tanggal jatuh tempo!</span>
                     <span class="text-muted">
@@ -97,9 +99,13 @@
             </a>
         </div>
     @elseif ($dueSoonInstallments->isNotEmpty())
-        <div class="mb-6 p-4 rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
-            <div class="flex items-center gap-3">
-                <span class="text-2xl">⏳</span>
+        <div class="mb-6 p-4 rounded-xl border border-ochre/30 bg-ochre-soft text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-start sm:items-center gap-3">
+                <span class="w-8 h-8 rounded-lg bg-ochre text-white flex items-center justify-center shrink-0" aria-hidden="true">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                    </svg>
+                </span>
                 <div>
                     <span class="font-bold text-amber-800 dark:text-amber-300 text-sm block">Pengingat: Ada {{ $dueSoonInstallments->count() }} cicilan jatuh tempo dalam 3 hari ke depan.</span>
                     <span class="text-muted">Total tagihan terdekat: <strong class="text-charcoal privacy-balance" data-raw-value="Rp {{ number_format($dueSoonInstallments->sum('total_amount'), 0, ',', '.') }}">Rp {{ number_format($dueSoonInstallments->sum('total_amount'), 0, ',', '.') }}</strong>. Pastikan saldo rekening kas mencukupi.</span>
@@ -1065,7 +1071,7 @@
     @endif
 
     <!-- Modal Tambah / Edit Akun Kredit -->
-    <div id="creditAccountModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" onclick="if (event.target === this) closeCreditAccountModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60 backdrop-blur-xs">
+    <div id="creditAccountModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" onclick="if (event.target === this) closeCreditAccountModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60">
         <div class="panel-card bg-panel w-full max-w-md rounded-2xl border border-line shadow-2xl p-4 sm:p-6 relative my-3 sm:my-0 max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto">
             <div class="flex items-center justify-between gap-2 pb-3 border-b border-line mb-4">
                 <h3 id="modalTitle" class="font-serif text-lg text-charcoal font-medium">Tambah Akun Kredit</h3>
@@ -1310,7 +1316,7 @@
     </div>
 
     <!-- Modal Fasilitas Limit Gabungan -->
-    <div id="creditFacilityModal" role="dialog" aria-modal="true" aria-labelledby="facilityModalTitle" onclick="if (event.target === this) closeCreditFacilityModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60 backdrop-blur-xs">
+    <div id="creditFacilityModal" role="dialog" aria-modal="true" aria-labelledby="facilityModalTitle" onclick="if (event.target === this) closeCreditFacilityModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60">
         <div class="panel-card bg-panel w-full max-w-md rounded-2xl border border-line shadow-2xl p-4 sm:p-6 relative my-3 sm:my-0 max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto">
             <div class="flex items-center justify-between gap-2 pb-3 border-b border-line mb-4">
                 <h3 id="facilityModalTitle" class="font-serif text-lg text-charcoal font-medium">Fasilitas Limit Gabungan</h3>
@@ -1382,7 +1388,7 @@
     </div>
 
     <!-- Modal Kelola Limit: New Limit (Upgrade / Downgrade) & Advanced Limit (Extra Limit) -->
-    <div id="limitManagerModal" role="dialog" aria-modal="true" aria-labelledby="limitManagerModalTitle" onclick="if (event.target === this) closeLimitManagerModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60 backdrop-blur-xs">
+    <div id="limitManagerModal" role="dialog" aria-modal="true" aria-labelledby="limitManagerModalTitle" onclick="if (event.target === this) closeLimitManagerModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60">
         <div class="panel-card bg-panel w-full max-w-lg rounded-2xl border border-line shadow-2xl p-4 sm:p-6 relative my-3 sm:my-0 max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto">
             <div class="flex items-center justify-between gap-2 pb-3 border-b border-line mb-4">
                 <div class="min-w-0">
@@ -1602,7 +1608,7 @@
     </div>
 
     <!-- Modal Bayar Tagihan Kartu Kredit -->
-    <div id="payBillModal" role="dialog" aria-modal="true" aria-labelledby="payBillModalTitle" onclick="if (event.target === this) closePayBillModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60 backdrop-blur-xs">
+    <div id="payBillModal" role="dialog" aria-modal="true" aria-labelledby="payBillModalTitle" onclick="if (event.target === this) closePayBillModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60">
         <div class="panel-card bg-panel w-full max-w-md rounded-2xl border border-line shadow-2xl p-4 sm:p-6 relative my-3 sm:my-0 max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto">
             <div class="flex items-center justify-between gap-2 pb-3 border-b border-line mb-4">
                 <div class="min-w-0">
