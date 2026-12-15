@@ -2,7 +2,8 @@
     <!-- Header Halaman -->
     <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-6">
         <div>
-            <h1 class="font-serif text-3xl sm:text-4xl text-charcoal font-normal tracking-tight mb-0.5">
+            <div class="text-[11px] font-bold tracking-[1.5px] text-muted uppercase">ARUS / RECURRING / ANALISIS</div>
+            <h1 class="font-serif text-3xl sm:text-4xl text-forest font-normal tracking-tight mt-1 mb-0.5">
                 Analisis Langganan
             </h1>
             <p class="text-xs text-muted">

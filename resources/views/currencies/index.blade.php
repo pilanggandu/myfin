@@ -1,7 +1,8 @@
 <x-layouts.app title="Master Mata Uang">
     <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-6">
         <div>
-            <h1 class="font-serif text-3xl sm:text-4xl text-charcoal font-normal tracking-tight mb-0.5">
+            <div class="text-[11px] font-bold tracking-[1.5px] text-muted uppercase">ARUS / MASTER DATA</div>
+            <h1 class="font-serif text-3xl sm:text-4xl text-forest font-normal tracking-tight mt-1 mb-0.5">
                 Master Mata Uang
             </h1>
             <p class="text-xs text-muted">
@@ -426,7 +427,7 @@
     </div>
 
     <!-- Modal Tambah Mata Uang -->
-    <div id="addCurrencyModal" class="fixed inset-0 z-50 bg-black/60 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden" role="dialog" aria-modal="true" aria-labelledby="addModalTitle">
+    <div id="addCurrencyModal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden" role="dialog" aria-modal="true" aria-labelledby="addModalTitle">
         <div class="panel-card bg-panel border border-line rounded-2xl max-w-lg w-full p-4 sm:p-6 shadow-2xl space-y-4 my-3 sm:my-0 max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto">
             <div class="flex items-start sm:items-center justify-between gap-2 border-b border-line pb-3">
                 <div class="flex items-center gap-2 min-w-0">
@@ -558,12 +559,12 @@
     </div>
 
     <!-- Modal Ubah Mata Uang -->
-    <div id="editCurrencyModal" class="fixed inset-0 z-50 bg-black/60 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
+    <div id="editCurrencyModal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
         <div class="panel-card bg-panel border border-line rounded-2xl max-w-lg w-full p-4 sm:p-6 shadow-2xl space-y-4 my-3 sm:my-0 max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto">
             <div class="flex items-start sm:items-center justify-between gap-2 border-b border-line pb-3">
                 <div class="flex items-center gap-2 min-w-0">
-                    <span class="w-7 h-7 rounded-lg bg-forest text-white flex items-center justify-center font-bold text-xs shadow-xs shrink-0" aria-hidden="true">
-                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Z" /></svg>
+                    <span class="w-7 h-7 rounded-lg bg-forest text-white flex items-center justify-center font-bold text-xs shadow-xs shrink-0">
+                        ✏️
                     </span>
                     <div class="min-w-0">
                         <h3 id="editModalTitle" class="font-serif text-lg text-forest font-normal">

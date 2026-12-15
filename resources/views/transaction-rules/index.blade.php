@@ -1,7 +1,8 @@
 <x-layouts.app title="Aturan Otomatis Transaksi">
     <div class="mb-6 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
-            <h1 class="font-serif text-3xl sm:text-4xl text-charcoal font-normal tracking-tight mb-0.5">
+            <div class="text-[11px] font-bold tracking-[1.5px] text-muted uppercase">ARUS / ATURAN TRANSAKSI</div>
+            <h1 class="font-serif text-3xl sm:text-4xl text-forest font-normal tracking-tight mt-1 mb-0.5">
                 Aturan Otomatis Transaksi
             </h1>
             <p class="text-xs text-muted">
@@ -156,7 +157,7 @@
                                     Prioritas: {{ $rule->priority }}
                                 </span>
 
-                                <span class="px-2 py-0.5 rounded text-[10px] font-semibold {{ $rule->type_criterion === 'expense' ? 'bg-rose-50 text-red dark:bg-rose-950/40' : ($rule->type_criterion === 'income' ? 'bg-forest-light text-forest' : 'bg-cream text-charcoal border border-line') }}">
+                                <span class="px-2 py-0.5 rounded text-[10px] font-semibold {{ $rule->type_criterion === 'expense' ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300' : ($rule->type_criterion === 'income' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300' : 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300') }}">
                                     {{ $rule->typeCriterionLabel() }}
                                 </span>
 
@@ -220,7 +221,7 @@
                                 @endif
 
                                 @if ($rule->actionMember)
-                                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-forest-light text-forest border border-forest/20 font-semibold">
+                                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-blue-50 text-blue-800 border border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-900 font-semibold">
                                         <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
                                         </svg>
@@ -309,7 +310,7 @@
     </div>
 
     <!-- Modal Buat / Edit Aturan -->
-    <div id="ruleModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" class="fixed inset-0 z-50 hidden overflow-y-auto bg-charcoal/60 flex items-center justify-center p-4">
+    <div id="ruleModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" class="fixed inset-0 z-50 hidden overflow-y-auto bg-charcoal/60 backdrop-blur-xs flex items-center justify-center p-4">
         <div class="relative w-full max-w-2xl bg-panel rounded-2xl border border-line shadow-2xl overflow-hidden my-8">
             <div class="p-5 border-b border-line flex items-center justify-between">
                 <div>
@@ -487,7 +488,7 @@
     </div>
 
     <!-- Modal Simulator Aturan -->
-    <div id="simulatorModal" role="dialog" aria-modal="true" aria-labelledby="simulatorModalTitle" class="fixed inset-0 z-50 hidden overflow-y-auto bg-charcoal/60 flex items-center justify-center p-4">
+    <div id="simulatorModal" role="dialog" aria-modal="true" aria-labelledby="simulatorModalTitle" class="fixed inset-0 z-50 hidden overflow-y-auto bg-charcoal/60 backdrop-blur-xs flex items-center justify-center p-4">
         <div class="relative w-full max-w-xl bg-panel rounded-2xl border border-line shadow-2xl overflow-hidden my-8">
             <div class="p-5 border-b border-line flex items-center justify-between">
                 <div>
@@ -539,7 +540,7 @@
                         <div class="font-bold text-charcoal">Hasil Transaksi Setelah Diproses:</div>
                         <div class="grid grid-cols-2 gap-2 text-[11px]">
                             <div>Kategori: <strong id="resCat" class="text-forest dark:text-emerald-400">-</strong></div>
-                            <div>Member: <strong id="resMem" class="text-forest">-</strong></div>
+                            <div>Member: <strong id="resMem" class="text-blue-600 dark:text-blue-400">-</strong></div>
                             <div class="col-span-2">Catatan: <strong id="resNote" class="text-amber-600 dark:text-amber-400">-</strong></div>
                             <div class="col-span-2">Keterangan Akhir: <strong id="resDesc" class="text-charcoal">-</strong></div>
                         </div>

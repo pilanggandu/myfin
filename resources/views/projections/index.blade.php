@@ -1,7 +1,9 @@
 <x-layouts.app title="Proyeksi Saldo dan Arus Kas">
+    <!-- Header Halaman -->
     <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-6">
         <div>
-            <h1 class="font-serif text-3xl sm:text-4xl text-charcoal font-normal tracking-tight mb-1">
+            <div class="text-[11px] font-bold tracking-[1.5px] text-muted uppercase">ARUS / PERENCANAAN</div>
+            <h1 class="font-serif text-3xl sm:text-4xl text-forest font-normal tracking-tight mt-1 mb-0.5">
                 Proyeksi Saldo dan Arus Kas
             </h1>
             <p class="text-xs text-muted">
@@ -278,10 +280,11 @@
                 </div>
             </div>
 
+            <!-- 5. Proyeksi Saldo Akhir -->
             <div class="panel-card p-4 flex flex-col justify-between">
-                <span class="text-[10px] font-bold uppercase tracking-wider text-forest">Proyeksi Saldo Akhir</span>
+                <span class="text-[10px] font-bold uppercase tracking-wider text-forest dark:text-blue-300">Proyeksi Saldo Akhir</span>
                 <div class="mt-2">
-                    <div class="text-base sm:text-lg font-mono font-bold {{ $projection['ending_balance'] >= 0 ? 'text-forest' : 'text-red' }}">
+                    <div class="text-base sm:text-lg font-mono font-bold {{ $projection['ending_balance'] >= 0 ? 'text-forest dark:text-blue-300' : 'text-red-700 dark:text-red-400' }}">
                         Rp {{ number_format($projection['ending_balance'], 0, ',', '.') }}
                     </div>
                     <span class="text-[11px] text-muted block mt-0.5">
@@ -310,7 +313,7 @@
         <div class="panel-card p-4 sm:p-6 mb-6 space-y-4">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-line pb-3">
                 <div>
-                    <h2 class="text-sm font-bold text-charcoal">Kurva Proyeksi Saldo Harian</h2>
+                    <h2 class="text-sm font-bold text-forest dark:text-blue-300">Kurva Proyeksi Saldo Harian</h2>
                     <p class="text-[11px] text-muted mt-0.5">
                         Pergerakan saldo kumulatif dan mutasi kas harian selama periode {{ \Illuminate\Support\Carbon::parse($projection['start_date'])->translatedFormat('d M Y') }} hingga {{ \Illuminate\Support\Carbon::parse($projection['end_date'])->translatedFormat('d M Y') }}.
                     </p>
@@ -411,8 +414,8 @@
         <div class="panel-card p-0 overflow-hidden shadow-sm">
             <div class="px-5 py-4 border-b border-line flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                 <div>
-                    <h2 class="text-sm font-bold text-charcoal">
-                        Kronologi Kejadian Arus Kas &amp; Saldo Berjalan
+                    <h2 class="text-sm font-bold text-forest dark:text-blue-300">
+                        Kronologi Kejadian Arus Kas & Saldo Berjalan
                     </h2>
                     <p class="text-[11px] text-muted mt-0.5">
                         Urutan waktu setiap arus kas masuk dan kewajiban tempo beserta proyeksi saldo setelah mutasi.
@@ -465,27 +468,32 @@
                                     <!-- Sumber Badge -->
                                     <td class="py-3 px-4 whitespace-nowrap">
                                         @if ($evt['source_type'] === 'planned_income')
-                                            <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-forest-light text-forest border border-forest/20">
-                                                {{ $evt['source_label'] }}
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10.5px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                                                <span>💰</span> {{ $evt['source_label'] }}
                                             </span>
                                         @elseif ($evt['source_type'] === 'installment')
-                                            <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-ochre-soft text-ochre border border-ochre/25">
-                                                {{ $evt['source_label'] }}
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10.5px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                                                <span>🛡️</span> {{ $evt['source_label'] }}
+                                            </span>
+                                        @elseif ($evt['source_type'] === 'short_plan')
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10.5px] font-bold bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300">
+                                                <span>📝</span> {{ $evt['source_label'] }}
                                             </span>
                                         @else
-                                            <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-cream text-charcoal border border-line">
-                                                {{ $evt['source_label'] }}
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10.5px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300">
+                                                <span>📅</span> {{ $evt['source_label'] }}
                                             </span>
                                         @endif
                                     </td>
 
+                                    <!-- Deskripsi -->
                                     <td class="py-3 px-4">
                                         @if ($evt['detail_url'])
-                                            <a href="{{ $evt['detail_url'] }}" class="font-semibold text-forest hover:underline">
+                                            <a href="{{ $evt['detail_url'] }}" class="font-bold text-forest dark:text-blue-300 hover:underline">
                                                 {{ $evt['title'] }}
                                             </a>
                                         @else
-                                            <span class="font-semibold text-charcoal">{{ $evt['title'] }}</span>
+                                            <span class="font-bold text-charcoal">{{ $evt['title'] }}</span>
                                         @endif
                                     </td>
 
@@ -536,7 +544,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
             <div class="panel-card p-4">
                 <span class="text-[10px] font-bold uppercase tracking-wider text-muted">Total Rencana Aktif</span>
-                <div class="text-xl font-mono font-bold text-forest mt-1">
+                <div class="text-xl font-mono font-bold text-forest dark:text-blue-300 mt-1">
                     Rp {{ number_format($plannedIncomeSummary['total_planned'], 0, ',', '.') }}
                 </div>
                 <span class="text-xs text-muted mt-0.5 block">
@@ -569,7 +577,7 @@
         <div class="panel-card p-0 overflow-hidden shadow-sm">
             <div class="px-5 py-4 border-b border-line flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
-                    <h2 class="text-sm font-bold text-charcoal">
+                    <h2 class="text-sm font-bold text-forest dark:text-blue-300">
                         Daftar Rencana Pemasukan Mendatang
                     </h2>
                     <p class="text-[11px] text-muted mt-0.5">
@@ -662,7 +670,7 @@
                                                 Dibatalkan
                                             </span>
                                         @else
-                                            <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-forest-light text-forest border border-forest/20">
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10.5px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300">
                                                 Direncanakan
                                             </span>
                                         @endif
@@ -744,7 +752,7 @@
     <!-- ============================================================= -->
     <div 
         id="modalCreatePlannedIncome" 
-        class="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-3 sm:p-4 overflow-y-auto hidden"
+        class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto hidden"
         role="dialog"
         aria-modal="true"
         aria-labelledby="modalCreateTitle"
@@ -877,7 +885,7 @@
     <!-- ============================================================= -->
     <div 
         id="modalEditPlannedIncome" 
-        class="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-3 sm:p-4 overflow-y-auto hidden"
+        class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto hidden"
         role="dialog"
         aria-modal="true"
         aria-labelledby="modalEditTitle"
@@ -1007,7 +1015,7 @@
     <!-- ============================================================= -->
     <div 
         id="modalRealizePlannedIncome" 
-        class="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-3 sm:p-4 overflow-y-auto hidden"
+        class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto hidden"
         role="dialog"
         aria-modal="true"
         aria-labelledby="modalRealizeTitle"
@@ -1146,9 +1154,9 @@
             const outflows = dailyData.map(d => d.outflow);
 
             const isDark = document.documentElement.classList.contains('dark');
-            const gridColor = isDark ? 'rgba(40, 58, 51, 0.7)' : 'rgba(221, 214, 201, 0.8)';
-            const textColor = isDark ? '#9BB0A6' : '#53605A';
-            const lineColor = isDark ? '#5CC8A1' : '#14533C';
+            const gridColor = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)';
+            const textColor = isDark ? '#94A3B8' : '#526070';
+            const lineColor = isDark ? '#60A5FA' : '#0B4A8B';
 
             cashflowChartInstance = new Chart(chartCanvas, {
                 type: 'bar',
@@ -1160,7 +1168,7 @@
                             label: 'Proyeksi Saldo Kumulatif',
                             data: balances,
                             borderColor: lineColor,
-                            backgroundColor: isDark ? 'rgba(92, 200, 161, 0.14)' : 'rgba(20, 83, 60, 0.10)',
+                            backgroundColor: isDark ? 'rgba(59, 130, 246, 0.12)' : 'rgba(11, 74, 139, 0.08)',
                             borderWidth: 2.5,
                             pointRadius: dailyData.length > 60 ? 0 : 3,
                             pointHoverRadius: 5,
@@ -1174,8 +1182,8 @@
                             type: 'bar',
                             label: 'Arus Kas Masuk (+)',
                             data: inflows,
-                            backgroundColor: isDark ? 'rgba(92, 200, 161, 0.72)' : 'rgba(20, 83, 60, 0.75)',
-                            borderColor: isDark ? '#5CC8A1' : '#14533C',
+                            backgroundColor: 'rgba(22, 163, 74, 0.7)',
+                            borderColor: '#16a34a',
                             borderWidth: 1,
                             borderRadius: 3,
                             yAxisID: 'yBar',
@@ -1185,8 +1193,8 @@
                             type: 'bar',
                             label: 'Arus Kas Keluar (-)',
                             data: outflows,
-                            backgroundColor: isDark ? 'rgba(248, 113, 113, 0.72)' : 'rgba(184, 41, 41, 0.75)',
-                            borderColor: isDark ? '#F87171' : '#B82929',
+                            backgroundColor: 'rgba(220, 38, 38, 0.7)',
+                            borderColor: '#dc2626',
                             borderWidth: 1,
                             borderRadius: 3,
                             yAxisID: 'yBar',
@@ -1206,9 +1214,9 @@
                             display: false
                         },
                         tooltip: {
-                            backgroundColor: isDark ? '#16211D' : '#18221E',
-                            titleColor: '#EDF2EF',
-                            bodyColor: '#CBE6DA',
+                            backgroundColor: isDark ? '#1E293B' : '#0F172A',
+                            titleColor: '#F8FAFC',
+                            bodyColor: '#E2E8F0',
                             padding: 10,
                             boxPadding: 4,
                             callbacks: {

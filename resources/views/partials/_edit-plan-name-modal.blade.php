@@ -4,7 +4,7 @@
     aria-modal="true"
     aria-labelledby="editPlanNameModalTitle"
     onclick="if (event.target === this) window.closeEditPlanNameModal()"
-    class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60"
+    class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60 backdrop-blur-xs"
 >
     <div class="panel-card bg-panel w-full max-w-md rounded-2xl border border-line shadow-2xl p-4 sm:p-6 relative my-3 sm:my-0 max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto">
         <div class="flex items-center justify-between gap-2 pb-3 border-b border-line mb-4">

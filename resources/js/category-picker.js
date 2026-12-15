@@ -71,7 +71,7 @@ function createSearchIcon() {
 
 function createClockIcon() {
     return `
-        <svg class="w-3.5 h-3.5 shrink-0 text-forest" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <svg class="w-3.5 h-3.5 shrink-0 text-forest dark:text-blue-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
         </svg>
     `;
@@ -79,7 +79,7 @@ function createClockIcon() {
 
 function createCheckIcon() {
     return `
-        <svg class="w-3.5 h-3.5 shrink-0 text-forest" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+        <svg class="w-3.5 h-3.5 shrink-0 text-forest dark:text-blue-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
         </svg>
     `;
@@ -373,7 +373,7 @@ export function enhanceSearchableSelect(selectEl) {
             chip.className = [
                 'min-h-[44px] sm:min-h-[28px] px-3 sm:px-2.5 py-2 sm:py-1 rounded-lg text-xs border transition cursor-pointer inline-flex items-center gap-1',
                 isSelected
-                    ? 'bg-forest-light border-forest text-forest font-bold'
+                    ? 'bg-forest-light border-forest text-forest dark:text-blue-300 font-bold'
                     : 'bg-panel border-line text-charcoal font-medium hover:bg-cream hover:border-sage',
             ].join(' ');
             chip.textContent = item.chipLabel;
@@ -404,7 +404,7 @@ export function enhanceSearchableSelect(selectEl) {
             triggerLabel.textContent = emptyOption?.label || `Pilih ${itemTitleNoun}...`;
             triggerLabel.className = emptyAsValue
                 ? 'truncate flex-1 text-charcoal'
-                : 'truncate flex-1 text-muted';
+                : 'truncate flex-1 text-[#526070] dark:text-[#94A3B8]';
         }
 
         if (allowEmpty) {
@@ -439,7 +439,7 @@ export function enhanceSearchableSelect(selectEl) {
             'w-full min-h-[44px] sm:min-h-0 px-3 sm:px-2.5 py-2.5 sm:py-1.5 rounded-lg text-xs text-left flex items-center justify-between gap-2 transition cursor-pointer',
             item.disabled ? 'opacity-45 cursor-not-allowed' : '',
             isSelected
-                ? 'bg-forest-light text-forest font-bold'
+                ? 'bg-forest-light text-forest dark:text-blue-300 font-bold'
                 : (isHighlighted ? 'bg-cream text-charcoal font-medium' : 'text-charcoal hover:bg-cream/80'),
         ].filter(Boolean).join(' ');
 
@@ -514,7 +514,7 @@ export function enhanceSearchableSelect(selectEl) {
         const header = document.createElement('div');
         header.className = [
             'px-2.5 pt-2 pb-1 text-[10px] font-bold tracking-wider uppercase select-none',
-            accent ? 'text-forest' : 'text-muted',
+            accent ? 'text-forest dark:text-blue-300' : 'text-muted',
         ].join(' ');
         header.textContent = title;
         return header;

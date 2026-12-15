@@ -428,7 +428,7 @@
     <!-- Modal Catat Pengembalian -->
     <div
         id="repayModal"
-        class="{{ $hasRepayErrors ? '' : 'hidden' }} fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 overflow-y-auto"
+        class="{{ $hasRepayErrors ? '' : 'hidden' }} fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
         role="dialog"
         aria-modal="true"
         aria-labelledby="repayModalTitle"
@@ -603,7 +603,7 @@
     <!-- Modal Hapus Buku / Ikhlaskan -->
     <div
         id="writeOffModal"
-        class="{{ $hasWriteOffErrors ? '' : 'hidden' }} fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 overflow-y-auto"
+        class="{{ $hasWriteOffErrors ? '' : 'hidden' }} fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
         role="dialog"
         aria-modal="true"
         aria-labelledby="writeOffModalTitle"
