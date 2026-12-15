@@ -17,8 +17,9 @@
                 class="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] rounded-lg" 
             />
             <div class="min-w-0">
-                <div class="flex items-center flex-wrap gap-2">
-                    <h1 class="font-serif text-2xl sm:text-3xl text-charcoal font-normal tracking-tight break-words">
+                <span class="text-[11px] font-bold tracking-[1.5px] text-muted uppercase block">ARUS / SHORT PLAN</span>
+                <div class="flex items-center flex-wrap gap-2 mt-0.5">
+                    <h1 class="font-serif text-2xl sm:text-3xl text-forest font-normal tracking-tight break-words">
                         {{ $shortPlan->title }}
                     </h1>
                     @include('short-plans.partials._badges', ['plan' => $shortPlan, 'now' => $now])

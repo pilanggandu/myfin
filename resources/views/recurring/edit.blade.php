@@ -1,7 +1,8 @@
 <x-layouts.app title="Ubah Jadwal Berulang">
     <div class="mb-6">
         <x-back-link :fallback="route('recurring.show', $recurring)" label="Kembali ke detail jadwal" />
-        <h1 class="font-serif text-3xl sm:text-4xl text-charcoal font-normal tracking-tight mt-2 mb-1">
+        <div class="text-[11px] font-bold tracking-[1.5px] text-muted uppercase mt-3">ARUS / RECURRING / EDIT</div>
+        <h1 class="font-serif text-3xl sm:text-4xl text-forest font-normal tracking-tight mt-1 mb-1">
             Ubah Jadwal: {{ $recurring->name }}
         </h1>
         <p class="text-xs text-muted max-w-2xl">

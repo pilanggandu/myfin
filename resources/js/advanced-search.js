@@ -277,7 +277,7 @@ export function initAdvancedSearch() {
             if (!part) return;
             if (part.toLowerCase() === needle.toLowerCase()) {
                 const mark = document.createElement('mark');
-                mark.className = 'bg-forest-light text-forest rounded px-0.5 font-semibold';
+                mark.className = 'bg-forest-light text-forest dark:text-blue-200 rounded px-0.5 font-semibold';
                 mark.textContent = part;
                 container.appendChild(mark);
             } else {
@@ -386,10 +386,10 @@ export function initAdvancedSearch() {
         // Transactions
         (groups.transactions || []).forEach((tx) => {
             const typeBadgeClass = tx.type === 'income'
-                ? 'bg-forest-light text-forest'
+                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                 : tx.type === 'expense'
-                    ? 'bg-rose-500/15 text-red'
-                    : 'bg-cream text-charcoal border border-line';
+                    ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                    : 'bg-forest-light text-forest dark:text-blue-300';
 
             const badges = [{ text: 'Transaksi', classes: typeBadgeClass }];
             if (tx.status === 'void') {
@@ -423,7 +423,7 @@ export function initAdvancedSearch() {
 
         // Accounts
         (groups.accounts || []).forEach((acc) => {
-            const badges = [{ text: 'Rekening', classes: 'bg-forest-light text-forest' }];
+            const badges = [{ text: 'Rekening', classes: 'bg-sky-500/15 text-sky-700 dark:text-sky-300' }];
             if (acc.is_archived) {
                 badges.push({ text: 'Arsip', classes: 'bg-cream text-muted border border-line' });
             }
@@ -449,9 +449,9 @@ export function initAdvancedSearch() {
                 url: goal.url,
                 title: goal.name,
                 subtitle: `${goal.status_label} · ${goal.formatted_current} / ${goal.formatted_target}${goal.target_date ? ' · Target ' + goal.target_date : ''}`,
-                badges: [{ text: 'Target', classes: 'bg-forest-light text-forest' }],
+                badges: [{ text: 'Target', classes: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' }],
                 rightText: `${goal.percentage}%`,
-                rightToneClass: 'text-forest',
+                rightToneClass: 'text-forest dark:text-blue-300',
             });
         });
 
@@ -461,7 +461,7 @@ export function initAdvancedSearch() {
                 url: plan.url,
                 title: plan.title,
                 subtitle: `${plan.status_label}${plan.target_date ? ' · Target ' + plan.target_date : ' · Rencana jangka pendek'}`,
-                badges: [{ text: 'Short Plan', classes: 'bg-cream text-charcoal border border-line' }],
+                badges: [{ text: 'Short Plan', classes: 'bg-teal-500/15 text-teal-700 dark:text-teal-300' }],
                 rightText: plan.formatted_amount,
                 isPrivacyAmount: true,
             });
@@ -473,7 +473,7 @@ export function initAdvancedSearch() {
                 url: rec.url,
                 title: rec.name,
                 subtitle: `${rec.frequency_label}${rec.next_due_date ? ' · Berikutnya ' + rec.next_due_date : ''}`,
-                badges: [{ text: 'Jadwal Berulang', classes: 'bg-cream text-charcoal border border-line' }],
+                badges: [{ text: 'Jadwal Berulang', classes: 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300' }],
                 rightText: rec.formatted_amount,
                 isPrivacyAmount: true,
             });
@@ -488,7 +488,7 @@ export function initAdvancedSearch() {
                 url: rec.url,
                 title: rec.title,
                 subtitle: subParts.filter(Boolean).join(' · '),
-                badges: [{ text: 'Piutang', classes: 'bg-ochre-soft text-ochre' }],
+                badges: [{ text: 'Piutang', classes: 'bg-amber-500/15 text-amber-800 dark:text-amber-300' }],
                 rightText: rec.formatted_remaining,
                 isPrivacyAmount: true,
             });
@@ -500,7 +500,7 @@ export function initAdvancedSearch() {
                 url: item.url,
                 title: item.name,
                 subtitle: item.meta,
-                badges: [{ text: item.kind_label || 'Kredit', classes: 'bg-ochre-soft text-ochre' }],
+                badges: [{ text: item.kind_label || 'Kredit', classes: 'bg-amber-500/15 text-amber-800 dark:text-amber-300' }],
             });
         });
 
@@ -510,7 +510,7 @@ export function initAdvancedSearch() {
                 url: cat.url,
                 title: cat.name,
                 subtitle: `${cat.type_label} · Lihat transaksi kategori ini`,
-                badges: [{ text: 'Kategori', classes: 'bg-cream text-charcoal border border-line' }],
+                badges: [{ text: 'Kategori', classes: 'bg-violet-500/15 text-violet-700 dark:text-violet-300' }],
             });
         });
 
@@ -520,7 +520,7 @@ export function initAdvancedSearch() {
                 url: budget.url,
                 title: `Anggaran ${budget.category_name}`,
                 subtitle: `${budget.period} · Batas ${budget.formatted_limit}`,
-                badges: [{ text: 'Anggaran', classes: 'bg-forest-light text-forest' }],
+                badges: [{ text: 'Anggaran', classes: 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300' }],
             });
         });
 
@@ -530,7 +530,7 @@ export function initAdvancedSearch() {
                 url: member.url,
                 title: member.name,
                 subtitle: 'Partisipan · Lihat transaksi member ini',
-                badges: [{ text: 'Member', classes: 'bg-cream text-charcoal border border-line' }],
+                badges: [{ text: 'Member', classes: 'bg-fuchsia-500/15 text-fuchsia-700 dark:text-fuchsia-300' }],
             });
         });
 
@@ -540,7 +540,7 @@ export function initAdvancedSearch() {
                 url: rem.url,
                 title: rem.title,
                 subtitle: `${rem.type_label}${rem.due_date ? ' · ' + rem.due_date : ''}`,
-                badges: [{ text: rem.is_active ? 'Pengingat' : 'Pengingat Nonaktif', classes: 'bg-ochre-soft text-ochre' }],
+                badges: [{ text: rem.is_active ? 'Pengingat' : 'Pengingat Nonaktif', classes: 'bg-orange-500/15 text-orange-800 dark:text-orange-300' }],
             });
         });
 
@@ -549,7 +549,7 @@ export function initAdvancedSearch() {
             const label = page.kind_label || 'Menu';
             const badgeClass = label === 'General'
                 ? 'bg-cream text-muted border border-line'
-                : 'bg-forest-light text-forest';
+                : 'bg-forest-light text-forest dark:text-blue-300';
 
             unifiedItems.push({
                 url: page.url,

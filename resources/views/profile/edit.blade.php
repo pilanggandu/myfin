@@ -1,6 +1,8 @@
 <x-layouts.app title="Pengaturan Profil">
+    <!-- Header -->
     <div class="mb-6">
-        <h1 class="font-serif text-3xl sm:text-4xl text-charcoal font-normal tracking-tight mb-1">
+        <div class="text-[11px] font-bold tracking-[1.5px] text-muted uppercase">ARUS / PROFIL</div>
+        <h1 class="font-serif text-3xl sm:text-4xl text-forest font-normal tracking-tight mt-1 mb-0.5">
             Pengaturan Profil Akun
         </h1>
         <p class="text-xs text-muted">Perbarui identitas diri, kata sandi keamanan, dan preferensi tema tampilan.</p>
@@ -43,7 +45,7 @@
                 @method('PUT')
 
                 @if (! $user->has_password)
-                    <div class="mb-4 p-3 rounded-lg bg-forest-light border border-forest/20 text-xs text-forest">
+                    <div class="mb-4 p-3 rounded-xl bg-blue-500/10 border border-blue-500/20 text-xs text-blue-600 dark:text-blue-400">
                         Akun Anda didaftarkan melalui Google SSO. Tentukan kata sandi agar Anda juga dapat masuk menggunakan alamat email dan kata sandi tanpa Google.
                     </div>
                 @else
@@ -100,11 +102,11 @@
                             <div class="flex items-center gap-2">
                                 <span class="text-sm font-bold text-charcoal">Google</span>
                                 @if ($user->google_id)
-                                    <span class="px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-forest-light text-forest border border-forest/20">
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
                                         Terhubung
                                     </span>
                                 @else
-                                    <span class="px-2 py-0.5 rounded-md text-[10.5px] font-medium bg-cream text-muted border border-line">
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-cream dark:bg-line/40 text-muted">
                                         Belum Terhubung
                                     </span>
                                 @endif
@@ -134,7 +136,7 @@
                                 </span>
                             @endif
                         @else
-                            <a href="{{ route('auth.google.redirect', ['action' => 'bind']) }}" class="btn-arus-primary min-h-[44px] sm:min-h-[36px] w-full sm:w-auto justify-center px-4 py-2 text-xs font-semibold cursor-pointer">
+                            <a href="{{ route('auth.google.redirect', ['action' => 'bind']) }}" class="min-h-[44px] sm:min-h-[36px] w-full sm:w-auto justify-center px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white transition shadow-xs inline-flex items-center gap-1.5 cursor-pointer">
                                 <span>Hubungkan Akun Google</span>
                             </a>
                         @endif
@@ -143,43 +145,32 @@
             </x-panel>
         </div>
 
+        <!-- Preferensi Tema Tampilan -->
         <div class="lg:col-span-2">
             <x-panel title="Preferensi Tema Tampilan" subtitle="Pilih nuansa tampilan antarmuka yang paling nyaman untuk Anda.">
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
                     <button type="button" onclick="setArusTheme('light')" data-theme-value="light" class="p-4 rounded-xl border border-line bg-panel hover:bg-cream transition text-left cursor-pointer group">
-                        <div class="flex items-center justify-between mb-2.5">
-                            <span class="w-8 h-8 rounded-lg bg-cream border border-line text-forest inline-flex items-center justify-center" aria-hidden="true">
-                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386-1.591 1.591M21 12h-2.25m-.386 6.364-1.591-1.591M12 18.75V21m-4.773-4.227-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z" />
-                                </svg>
-                            </span>
-                            <span class="text-[11px] font-semibold text-muted bg-cream border border-line px-2 py-0.5 rounded-md">Terang</span>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xl">☀️</span>
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-muted bg-cream px-2 py-0.5 rounded">TERANG</span>
                         </div>
                         <div class="font-bold text-sm text-charcoal">Mode Terang</div>
-                        <p class="text-xs text-muted mt-1 m-0">Latar hangat ivory dengan panel kertas bersih dan tinta gelap.</p>
+                        <p class="text-xs text-muted mt-1 m-0">Latar hangat ivory dengan panel putih bersih dan teks charcoal.</p>
                     </button>
 
                     <button type="button" onclick="setArusTheme('dark')" data-theme-value="dark" class="p-4 rounded-xl border border-line bg-panel hover:bg-cream transition text-left cursor-pointer group">
-                        <div class="flex items-center justify-between mb-2.5">
-                            <span class="w-8 h-8 rounded-lg bg-cream border border-line text-forest inline-flex items-center justify-center" aria-hidden="true">
-                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.72 9.72 0 0 1 18 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 0 0 3 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 0 0 9.002-5.998Z" />
-                                </svg>
-                            </span>
-                            <span class="text-[11px] font-semibold text-muted bg-cream border border-line px-2 py-0.5 rounded-md">Gelap</span>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xl">🌙</span>
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-muted bg-cream px-2 py-0.5 rounded">GELAP</span>
                         </div>
                         <div class="font-bold text-sm text-charcoal">Mode Gelap</div>
-                        <p class="text-xs text-muted mt-1 m-0">Latar gelap deep pine yang tenang dan nyaman untuk mata di malam hari.</p>
+                        <p class="text-xs text-muted mt-1 m-0">Latar gelap forest-charcoal tenang dan nyaman untuk mata di malam hari.</p>
                     </button>
 
                     <button type="button" onclick="setArusTheme('system')" data-theme-value="system" class="p-4 rounded-xl border border-line bg-panel hover:bg-cream transition text-left cursor-pointer group">
-                        <div class="flex items-center justify-between mb-2.5">
-                            <span class="w-8 h-8 rounded-lg bg-cream border border-line text-forest inline-flex items-center justify-center" aria-hidden="true">
-                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 17.25v1.007a3 3 0 0 1-.879 2.122L7.5 21h9l-.621-.621A3 3 0 0 1 15 18.257V17.25m6-12V15a2.25 2.25 0 0 1-2.25 2.25H5.25A2.25 2.25 0 0 1 3 15V5.25A2.25 2.25 0 0 1 5.25 3h13.5A2.25 2.25 0 0 1 21 5.25Z" />
-                                </svg>
-                            </span>
-                            <span class="text-[11px] font-semibold text-muted bg-cream border border-line px-2 py-0.5 rounded-md">Otomatis</span>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xl">💻</span>
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-muted bg-cream px-2 py-0.5 rounded">OTOMATIS</span>
                         </div>
                         <div class="font-bold text-sm text-charcoal">Ikuti Sistem</div>
                         <p class="text-xs text-muted mt-1 m-0">Menyesuaikan mode secara otomatis dengan preferensi tema perangkat Anda.</p>
@@ -237,32 +228,41 @@
                     </div>
                 @endif
 
+                <!-- Informasi Ringkasan Modul yang Dapat Dibersihkan -->
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                    <div class="p-3.5 rounded-lg bg-panel border border-line">
-                        <div class="font-bold text-charcoal">Transaksi, Kredit &amp; Target</div>
-                        <p class="text-[11.5px] text-muted mt-1 leading-relaxed m-0">Menghapus mutasi kas, jurnal audit, akun kredit beserta cicilan dan nota, serta target tabungan.</p>
+                    <div class="p-3.5 rounded-xl bg-panel border border-line">
+                        <div class="font-bold text-charcoal flex items-center gap-1.5">
+                            <span>💸</span>
+                            <span>Transaksi, Kredit & Target</span>
+                        </div>
+                        <p class="text-[11px] text-muted mt-1 leading-relaxed">Menghapus mutasi kas, jurnal audit, akun kredit beserta cicilan dan nota, serta target tabungan.</p>
                     </div>
-                    <div class="p-3.5 rounded-lg bg-panel border border-line">
-                        <div class="font-bold text-charcoal">Anggaran, Jadwal &amp; Pengingat</div>
-                        <p class="text-[11.5px] text-muted mt-1 leading-relaxed m-0">Menghapus limit anggaran bulanan, jadwal transaksi berulang, dan pengingat beserta log notifikasi.</p>
+                    <div class="p-3.5 rounded-xl bg-panel border border-line">
+                        <div class="font-bold text-charcoal flex items-center gap-1.5">
+                            <span>📊</span>
+                            <span>Anggaran, Jadwal & Pengingat</span>
+                        </div>
+                        <p class="text-[11px] text-muted mt-1 leading-relaxed">Menghapus limit anggaran bulanan, jadwal transaksi berulang, dan pengingat beserta log notifikasi.</p>
                     </div>
-                    <div class="p-3.5 rounded-lg bg-panel border border-line">
-                        <div class="font-bold text-charcoal">Rekening, Member &amp; Kategori</div>
-                        <p class="text-[11.5px] text-muted mt-1 leading-relaxed m-0">Reset saldo awal rekening ke Rp 0, hapus rekening dan member, atau reset kategori ke standar sistem.</p>
+                    <div class="p-3.5 rounded-xl bg-panel border border-line">
+                        <div class="font-bold text-charcoal flex items-center gap-1.5">
+                            <span>💳</span>
+                            <span>Rekening, Member & Kategori</span>
+                        </div>
+                        <p class="text-[11px] text-muted mt-1 leading-relaxed">Reset saldo awal rekening ke Rp 0, hapus rekening dan member, atau reset kategori ke standar sistem.</p>
                     </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <div id="cleanDataModal" class="fixed inset-0 z-50 bg-charcoal/55 dark:bg-black/75 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden" role="dialog" aria-modal="true" aria-labelledby="cleanDataModalTitle" onclick="if (event.target === this) closeCleanDataModal()">
-        <div class="panel-card bg-panel border border-line rounded-xl max-w-lg w-full p-4 sm:p-6 shadow-xl space-y-4 my-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto">
+    <!-- Modal Konfirmasi Bersihkan Data -->
+    <div id="cleanDataModal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden" role="dialog" aria-modal="true" aria-labelledby="cleanDataModalTitle" onclick="if (event.target === this) closeCleanDataModal()">
+        <div class="panel-card bg-panel border border-line rounded-2xl max-w-lg w-full p-4 sm:p-6 shadow-2xl space-y-4 my-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto">
             <div class="flex items-start justify-between gap-3 border-b border-line pb-3">
                 <div class="flex items-center gap-2.5">
-                    <span class="w-8 h-8 rounded-lg bg-red text-white flex items-center justify-center shrink-0" aria-hidden="true">
-                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
-                        </svg>
+                    <span class="w-8 h-8 rounded-lg bg-rose-600 text-white flex items-center justify-center font-bold text-sm shadow-xs">
+                        ⚠️
                     </span>
                     <div>
                         <h3 id="cleanDataModalTitle" class="font-serif text-lg text-rose-600 dark:text-rose-400 font-bold">

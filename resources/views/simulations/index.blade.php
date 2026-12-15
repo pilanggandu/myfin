@@ -1,7 +1,8 @@
 <x-layouts.app title="Simulasi Keputusan Keuangan">
     <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-6">
         <div>
-            <h1 class="font-serif text-3xl sm:text-4xl text-charcoal font-normal tracking-tight mb-0.5">
+            <div class="text-[11px] font-bold tracking-[1.5px] text-muted uppercase">ARUS / PERENCANAAN</div>
+            <h1 class="font-serif text-3xl sm:text-4xl text-forest font-normal tracking-tight mt-1 mb-0.5">
                 Simulasi Keputusan Keuangan
             </h1>
             <p class="text-xs text-muted">
@@ -500,7 +501,7 @@
     </div>
 
     <!-- Modal Simpan Skenario -->
-    <div id="save-simulation-modal" class="fixed inset-0 z-50 bg-black/60 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden" role="dialog" aria-modal="true" aria-labelledby="saveSimulationModalTitle" onclick="if (event.target === this) this.classList.add('hidden')">
+    <div id="save-simulation-modal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden" role="dialog" aria-modal="true" aria-labelledby="saveSimulationModalTitle" onclick="if (event.target === this) this.classList.add('hidden')">
         <div class="panel-card bg-panel border border-line rounded-2xl max-w-md w-full p-4 sm:p-6 shadow-2xl my-3 sm:my-0" onclick="event.stopPropagation()">
             <div class="flex items-start justify-between gap-3 mb-4">
                 <div>

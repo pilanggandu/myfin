@@ -36,7 +36,8 @@
 <x-layouts.app title="Rekening & Wallet">
     <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-6">
         <div>
-            <h1 class="font-serif text-3xl sm:text-4xl text-charcoal font-normal tracking-tight mb-1">
+            <div class="text-[11px] font-bold tracking-[1.5px] text-muted uppercase">ARUS / REKENING</div>
+            <h1 class="font-serif text-3xl sm:text-4xl text-forest dark:text-blue-400 font-normal tracking-tight mt-1 mb-0.5">
                 Rekening &amp; Wallet
             </h1>
             <p class="text-xs text-muted">Kelola akun bank, dompet digital, dan kas tunai pada ruang aktif ini.</p>
@@ -89,7 +90,7 @@
         <div class="px-5 sm:px-6 py-4 border-b border-line flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
             <div class="flex items-center gap-2.5 min-w-0">
                 <div class="min-w-0">
-                    <span class="text-sm font-bold text-forest block">Daftar Rekening Terdaftar ({{ $accounts->count() }})</span>
+                    <span class="text-sm font-bold text-forest dark:text-blue-400 block">Daftar Rekening Terdaftar ({{ $accounts->count() }})</span>
                     <span class="text-xs text-muted block">Saldo dihitung dari saldo awal ditambah seluruh mutasi transaksi yang sah</span>
                 </div>
                 <button
@@ -126,7 +127,7 @@
                             id="accountsSortSelect"
                             name="sort"
                             onchange="this.form.submit()"
-                            class="field-select min-h-[44px] w-auto py-2 pl-3 text-xs font-semibold text-charcoal bg-panel border-line rounded-lg cursor-pointer focus:ring-2 focus:ring-forest"
+                            class="field-input min-h-[44px] w-auto py-2 pl-3 pr-8 text-xs font-semibold text-charcoal bg-panel border-line rounded-lg cursor-pointer focus:ring-2 focus:ring-forest"
                             aria-label="Urutkan rekening berdasarkan"
                         >
                             <option value="name_asc" @selected($sort === 'name_asc')>Urut: Nama (A-Z)</option>
@@ -147,7 +148,7 @@
                         href="{{ $groupToggleUrl }}"
                         data-account-query-link
                         aria-pressed="{{ $groupByType ? 'true' : 'false' }}"
-                        class="min-h-[44px] px-3.5 py-2 rounded-lg border text-xs inline-flex items-center gap-1.5 transition focus:ring-2 focus:ring-forest {{ $groupByType ? 'bg-forest-light border-forest text-forest font-bold' : 'bg-panel border-line text-charcoal hover:bg-cream font-semibold' }}"
+                        class="min-h-[44px] px-3.5 py-2 rounded-lg border text-xs inline-flex items-center gap-1.5 transition focus:ring-2 focus:ring-forest {{ $groupByType ? 'bg-forest-light border-forest text-forest dark:text-blue-300 font-bold' : 'bg-panel border-line text-charcoal hover:bg-cream font-semibold' }}"
                         title="Kelompokkan daftar rekening berdasarkan tipe akun"
                     >
                         <svg class="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
@@ -196,7 +197,7 @@
 
         @if ($accounts->isEmpty())
             <div class="p-10 text-center space-y-3">
-                <div class="w-12 h-12 mx-auto rounded-xl bg-forest-light text-forest border border-forest/20 flex items-center justify-center">
+                <div class="w-12 h-12 mx-auto rounded-xl bg-forest-light text-forest dark:text-blue-400 border border-forest/20 flex items-center justify-center">
                     <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-6.75 3h18a2.25 2.25 0 0 0 2.25-2.25V6.75A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25v10.5A2.25 2.25 0 0 0 4.5 19.5Z" />
                     </svg>
@@ -218,7 +219,7 @@
                         @if ($groupByType && $section['label'])
                             <div data-account-group-mobile="{{ $section['type'] }}" class="px-5 py-3 bg-cream/65 dark:bg-sidebar flex items-center justify-between gap-3">
                                 <div class="flex items-center gap-2.5 min-w-0">
-                                    <span class="w-8 h-8 rounded-lg bg-forest-light text-forest border border-forest/20 flex items-center justify-center flex-shrink-0">
+                                    <span class="w-8 h-8 rounded-lg bg-forest-light text-forest dark:text-blue-300 border border-forest/20 flex items-center justify-center flex-shrink-0">
                                         @include('accounts.partials._type-icon', ['type' => $section['type']])
                                     </span>
                                     <div class="min-w-0">
@@ -248,7 +249,7 @@
                             <div class="p-5 space-y-4 hover:bg-cream/20 transition-colors {{ $account->isArchived() ? 'opacity-70 bg-sidebar/30' : '' }}">
                             <div class="flex items-start justify-between gap-3">
                                 <div class="flex items-start gap-3 min-w-0 flex-1">
-                                    <span class="w-10 h-10 rounded-xl bg-forest-light text-forest flex items-center justify-center flex-shrink-0">
+                                    <span class="w-10 h-10 rounded-xl bg-forest-light text-forest dark:text-blue-400 flex items-center justify-center flex-shrink-0">
                                         @include('accounts.partials._type-icon', ['type' => $account->type])
                                     </span>
                                     <div class="min-w-0 flex-1">
@@ -279,7 +280,7 @@
                                     @if ($account->isArchived())
                                         <x-badge variant="inactive">Diarsipkan</x-badge>
                                     @else
-                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-forest-light text-forest border border-forest/20">
+                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-forest-light text-forest dark:text-blue-400 border border-forest/20">
                                             <span class="w-1.5 h-1.5 rounded-full bg-forest"></span>
                                             Aktif
                                         </span>
@@ -363,7 +364,7 @@
                                 @if ($account->isArchived())
                                     <form method="POST" action="{{ route('accounts.unarchive', $account) }}">
                                         @csrf
-                                        <button type="submit" class="min-h-[44px] px-4 py-2.5 rounded-lg text-xs font-bold border border-line bg-panel text-forest hover:bg-forest-light transition cursor-pointer inline-flex items-center justify-center focus:ring-2 focus:ring-forest">
+                                        <button type="submit" class="min-h-[44px] px-4 py-2.5 rounded-lg text-xs font-bold border border-line bg-panel text-forest dark:text-blue-400 hover:bg-forest-light transition cursor-pointer inline-flex items-center justify-center focus:ring-2 focus:ring-forest">
                                             Aktifkan
                                         </button>
                                     </form>
@@ -389,7 +390,7 @@
                                     <a href="{{ $nameSortUrl }}" data-account-query-link class="inline-flex items-center gap-1.5 hover:text-forest transition cursor-pointer select-none focus:ring-2 focus:ring-forest rounded">
                                         <span>Nama Rekening</span>
                                         @if (in_array($sort, ['name_asc', 'name_desc'], true))
-                                            <span class="text-forest font-bold">{{ $sort === 'name_asc' ? '↑' : '↓' }}</span>
+                                            <span class="text-forest dark:text-blue-400 font-bold">{{ $sort === 'name_asc' ? '↑' : '↓' }}</span>
                                         @endif
                                     </a>
                                 </th>
@@ -397,7 +398,7 @@
                                     <a href="{{ $typeSortUrl }}" data-account-query-link class="inline-flex items-center gap-1.5 hover:text-forest transition cursor-pointer select-none focus:ring-2 focus:ring-forest rounded" title="Urutkan berdasarkan tipe akun">
                                         <span>Tipe</span>
                                         @if (in_array($sort, ['type_asc', 'type_desc'], true))
-                                            <span class="text-forest font-bold">{{ $sort === 'type_asc' ? '↑' : '↓' }}</span>
+                                            <span class="text-forest dark:text-blue-400 font-bold">{{ $sort === 'type_asc' ? '↑' : '↓' }}</span>
                                         @else
                                             <span class="text-muted/60">↕</span>
                                         @endif
@@ -409,7 +410,7 @@
                                     <a href="{{ $balanceSortUrl }}" data-account-query-link class="inline-flex items-center justify-end gap-1.5 hover:text-forest transition cursor-pointer select-none focus:ring-2 focus:ring-forest rounded" title="Urutkan berdasarkan saldo tertinggi">
                                         <span>Saldo Saat Ini</span>
                                         @if ($sort === 'balance_desc')
-                                            <span class="text-forest font-bold">↓</span>
+                                            <span class="text-forest dark:text-blue-400 font-bold">↓</span>
                                         @endif
                                     </a>
                                 </th>
@@ -423,7 +424,7 @@
                                         <td colspan="6" class="py-2.5 px-6">
                                             <div class="flex flex-wrap items-center justify-between gap-2">
                                                 <div class="flex items-center gap-2.5">
-                                                    <span class="w-7 h-7 rounded-lg bg-forest-light text-forest border border-forest/20 inline-flex items-center justify-center flex-shrink-0">
+                                                    <span class="w-7 h-7 rounded-lg bg-forest-light text-forest dark:text-blue-300 border border-forest/20 inline-flex items-center justify-center flex-shrink-0">
                                                         @include('accounts.partials._type-icon', ['type' => $section['type']])
                                                     </span>
                                                     <span class="text-xs font-bold text-charcoal">{{ $section['label'] }}</span>
@@ -450,7 +451,7 @@
                                     <tr data-account-row="{{ $account->id }}" class="hover:bg-cream/30 transition-colors {{ $account->isArchived() ? 'opacity-65' : '' }}">
                                     <td class="py-4 px-6">
                                         <div class="flex items-center gap-3">
-                                            <span class="w-8 h-8 rounded-lg bg-forest-light text-forest flex items-center justify-center flex-shrink-0">
+                                            <span class="w-8 h-8 rounded-lg bg-forest-light text-forest dark:text-blue-400 flex items-center justify-center flex-shrink-0">
                                                 @include('accounts.partials._type-icon', ['type' => $account->type])
                                             </span>
                                             <div>
@@ -487,7 +488,7 @@
                                         @if ($account->isArchived())
                                             <x-badge variant="inactive">Diarsipkan</x-badge>
                                         @else
-                                            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-forest-light text-forest border border-forest/20">
+                                            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-forest-light text-forest dark:text-blue-400 border border-forest/20">
                                                 <span class="w-1.5 h-1.5 rounded-full bg-forest"></span>
                                                 Aktif
                                             </span>
@@ -641,7 +642,7 @@
                             <section data-account-card-group="{{ $section['type'] }}" class="space-y-3">
                                 <div class="px-4 py-3 rounded-xl border border-line bg-panel flex flex-wrap items-center justify-between gap-3">
                                     <div class="flex items-center gap-2.5 min-w-0">
-                                        <span class="w-8 h-8 rounded-lg bg-forest-light text-forest border border-forest/20 inline-flex items-center justify-center flex-shrink-0">
+                                        <span class="w-8 h-8 rounded-lg bg-forest-light text-forest dark:text-blue-300 border border-forest/20 inline-flex items-center justify-center flex-shrink-0">
                                             @include('accounts.partials._type-icon', ['type' => $section['type']])
                                         </span>
                                         <div class="min-w-0">

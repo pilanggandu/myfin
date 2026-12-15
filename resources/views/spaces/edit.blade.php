@@ -1,7 +1,8 @@
 <x-layouts.app title="Ubah Pengaturan Ruang">
     <div class="mb-6">
         <x-back-link :fallback="route('spaces.index')" label="Kembali ke daftar ruang" />
-        <h1 class="font-serif text-3xl sm:text-4xl text-charcoal font-normal tracking-tight mt-2 mb-0.5">
+        <div class="text-[11px] font-bold tracking-[1.5px] text-muted uppercase mt-3">ARUS / PENGATURAN RUANG</div>
+        <h1 class="font-serif text-3xl sm:text-4xl text-forest font-normal tracking-tight mt-1 mb-0.5">
             Ubah Pengaturan Ruang
         </h1>
         <p class="text-xs text-muted">Ubah nama atau zona waktu ruang <strong class="text-charcoal">{{ $space->name }}</strong>.</p>

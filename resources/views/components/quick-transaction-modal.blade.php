@@ -1,31 +1,28 @@
-<div id="quickTransactionModal" class="fixed inset-0 z-50 bg-charcoal/55 dark:bg-black/75 flex items-start sm:items-center justify-center p-2.5 sm:p-4 overflow-y-auto hidden" role="dialog" aria-modal="true" aria-labelledby="quickModalTitle">
-    <div class="panel-card bg-panel border border-line rounded-xl max-w-3xl w-full p-4 sm:p-6 shadow-xl space-y-4 sm:space-y-5 my-2 sm:my-8 max-h-[calc(100dvh-1rem)] sm:max-h-[90dvh] overflow-y-auto" onclick="event.stopPropagation()">
-
-        <div class="flex items-start sm:items-center justify-between gap-2 border-b border-line pb-3.5">
-            <div class="flex items-center gap-2.5 min-w-0">
-                <span class="w-8 h-8 rounded-lg bg-forest text-white flex items-center justify-center shrink-0" aria-hidden="true">
-                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                    </svg>
+<div id="quickTransactionModal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-start sm:items-center justify-center p-2.5 sm:p-4 overflow-y-auto hidden" role="dialog" aria-modal="true" aria-labelledby="quickModalTitle">
+    <div class="panel-card bg-panel border border-line rounded-2xl max-w-3xl w-full p-4 sm:p-7 shadow-2xl space-y-4 sm:space-y-5 my-2 sm:my-8 max-h-[calc(100dvh-1rem)] sm:max-h-[90dvh] overflow-y-auto" onclick="event.stopPropagation()">
+        
+        <!-- Header Modal -->
+        <div class="flex items-start sm:items-center justify-between gap-2 border-b border-line pb-3">
+            <div class="flex items-center gap-2 min-w-0">
+                <span class="w-7 h-7 rounded-lg bg-forest text-white flex items-center justify-center font-bold text-xs shadow-xs shrink-0">
+                    ⚡
                 </span>
                 <div class="min-w-0">
-                    <h3 id="quickModalTitle" class="font-serif text-xl text-charcoal font-normal truncate">
+                    <h3 id="quickModalTitle" class="font-serif text-lg sm:text-xl text-forest font-normal truncate">
                         Catat Cepat Transaksi
                     </h3>
-                    <p class="text-xs text-muted">
-                        Ketik satu kalimat ekspres atau pilih templat instan.
+                    <p class="text-[11px] text-muted">
+                        Ketik satu kalimat ekspres atau gunakan templat instan.
                     </p>
                 </div>
             </div>
-            <button
-                type="button"
-                onclick="closeQuickTransactionModal()"
+            <button 
+                type="button" 
+                onclick="closeQuickTransactionModal()" 
                 class="w-11 h-11 sm:w-8 sm:h-8 rounded-lg border border-line text-muted hover:text-charcoal hover:bg-cream transition flex items-center justify-center cursor-pointer text-sm shrink-0"
                 aria-label="Tutup modal"
             >
-                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
-                </svg>
+                ✕
             </button>
         </div>
 
@@ -58,63 +55,64 @@
             </span>
         </div>
 
+        <!-- 2. Templat Cepat 1-Klik -->
         <div>
-            <span class="text-[11px] font-semibold text-muted uppercase tracking-wider block mb-2 select-none">
-                Templat Cepat
+            <span class="text-[10px] font-bold text-muted uppercase tracking-wider block mb-2 select-none">
+                Pilih Templat Cepat:
             </span>
-            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                <button
-                    type="button"
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                <button 
+                    type="button" 
                     onclick="applyQuickPreset('Kopi & Sarapan', 25000, 'expense', 'makanan')"
-                    class="p-2.5 sm:p-3 rounded-lg border border-line bg-panel hover:bg-cream hover:border-sage transition text-left cursor-pointer group"
+                    class="p-2.5 sm:p-3 rounded-xl border border-line bg-panel hover:bg-cream hover:border-forest/40 transition text-left cursor-pointer group shadow-xs"
                 >
-                    <div class="text-xs font-bold text-charcoal group-hover:text-forest">Kopi Pagi</div>
-                    <div class="text-[11px] font-mono text-muted mt-0.5">Rp 25.000</div>
+                    <div class="text-xs font-bold text-charcoal group-hover:text-forest">☕ Kopi Pagi</div>
+                    <div class="text-[11px] font-mono text-muted">Rp 25.000</div>
                 </button>
 
-                <button
-                    type="button"
+                <button 
+                    type="button" 
                     onclick="applyQuickPreset('Makan Siang', 35000, 'expense', 'makanan')"
-                    class="p-2.5 sm:p-3 rounded-lg border border-line bg-panel hover:bg-cream hover:border-sage transition text-left cursor-pointer group"
+                    class="p-2.5 sm:p-3 rounded-xl border border-line bg-panel hover:bg-cream hover:border-forest/40 transition text-left cursor-pointer group shadow-xs"
                 >
-                    <div class="text-xs font-bold text-charcoal group-hover:text-forest">Makan Siang</div>
-                    <div class="text-[11px] font-mono text-muted mt-0.5">Rp 35.000</div>
+                    <div class="text-xs font-bold text-charcoal group-hover:text-forest">🍱 Makan Siang</div>
+                    <div class="text-[11px] font-mono text-muted">Rp 35.000</div>
                 </button>
 
-                <button
-                    type="button"
+                <button 
+                    type="button" 
                     onclick="applyQuickPreset('Bensin Motor/Mobil', 50000, 'expense', 'transportasi')"
-                    class="p-2.5 sm:p-3 rounded-lg border border-line bg-panel hover:bg-cream hover:border-sage transition text-left cursor-pointer group"
+                    class="p-2.5 sm:p-3 rounded-xl border border-line bg-panel hover:bg-cream hover:border-forest/40 transition text-left cursor-pointer group shadow-xs"
                 >
-                    <div class="text-xs font-bold text-charcoal group-hover:text-forest">Bensin</div>
-                    <div class="text-[11px] font-mono text-muted mt-0.5">Rp 50.000</div>
+                    <div class="text-xs font-bold text-charcoal group-hover:text-forest">⛽ Bensin</div>
+                    <div class="text-[11px] font-mono text-muted">Rp 50.000</div>
                 </button>
 
-                <button
-                    type="button"
+                <button 
+                    type="button" 
                     onclick="applyQuickPreset('Belanja Minimarket', 100000, 'expense', 'belanja')"
-                    class="p-2.5 sm:p-3 rounded-lg border border-line bg-panel hover:bg-cream hover:border-sage transition text-left cursor-pointer group"
+                    class="p-2.5 sm:p-3 rounded-xl border border-line bg-panel hover:bg-cream hover:border-forest/40 transition text-left cursor-pointer group shadow-xs"
                 >
-                    <div class="text-xs font-bold text-charcoal group-hover:text-forest">Belanja Harian</div>
-                    <div class="text-[11px] font-mono text-muted mt-0.5">Rp 100.000</div>
+                    <div class="text-xs font-bold text-charcoal group-hover:text-forest">🛒 Belanja</div>
+                    <div class="text-[11px] font-mono text-muted">Rp 100.000</div>
                 </button>
 
-                <button
-                    type="button"
+                <button 
+                    type="button" 
                     onclick="applyQuickPreset('Pulsa & Paket Data', 50000, 'expense', 'utilitas')"
-                    class="p-2.5 sm:p-3 rounded-lg border border-line bg-panel hover:bg-cream hover:border-sage transition text-left cursor-pointer group"
+                    class="p-2.5 sm:p-3 rounded-xl border border-line bg-panel hover:bg-cream hover:border-forest/40 transition text-left cursor-pointer group shadow-xs"
                 >
-                    <div class="text-xs font-bold text-charcoal group-hover:text-forest">Pulsa &amp; Data</div>
-                    <div class="text-[11px] font-mono text-muted mt-0.5">Rp 50.000</div>
+                    <div class="text-xs font-bold text-charcoal group-hover:text-forest">📱 Pulsa Data</div>
+                    <div class="text-[11px] font-mono text-muted">Rp 50.000</div>
                 </button>
 
-                <button
-                    type="button"
+                <button 
+                    type="button" 
                     onclick="applyQuickPreset('Gaji Bulanan', 5000000, 'income', 'gaji')"
-                    class="p-2.5 sm:p-3 rounded-lg border border-line bg-panel hover:bg-cream hover:border-sage transition text-left cursor-pointer group"
+                    class="p-2.5 sm:p-3 rounded-xl border border-line bg-panel hover:bg-cream hover:border-forest/40 transition text-left cursor-pointer group shadow-xs"
                 >
-                    <div class="text-xs font-bold text-charcoal group-hover:text-forest">Gaji Pokok</div>
-                    <div class="text-[11px] font-mono text-forest font-bold mt-0.5">+Rp 5.000.000</div>
+                    <div class="text-xs font-bold text-charcoal group-hover:text-forest">💼 Gaji Pokok</div>
+                    <div class="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 font-bold">+5 Juta</div>
                 </button>
             </div>
         </div>
@@ -417,8 +415,8 @@
                     class="btn-arus-secondary min-h-[44px] sm:min-h-[42px] px-4 text-xs font-bold inline-flex items-center justify-center gap-1.5 text-forest border-forest/30 hover:bg-forest-light cursor-pointer"
                     title="Simpan transaksi ini dan lanjut input transaksi baru langsung tanpa menutup modal"
                 >
-                    <svg id="quickSaveAgainIcon" class="w-4 h-4 text-forest shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                    <svg id="quickSaveAgainIcon" class="w-4 h-4 text-forest shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" />
                     </svg>
                     <svg id="quickSaveAgainSpinner" class="animate-spin h-4 w-4 text-forest shrink-0 hidden" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>

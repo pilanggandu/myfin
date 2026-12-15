@@ -8,13 +8,3 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @import "./base.css";
-
-.guest-editorial-panel {
-  background: var(--color-hero-bg);
-  color: #ffffff;
-  border-right: 1px solid var(--color-hero-border);
-}
-
-.guest-editorial-rule {
-  border-color: rgba(255, 255, 255, 0.16);
-}

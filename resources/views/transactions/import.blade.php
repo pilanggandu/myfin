@@ -1,7 +1,8 @@
 <x-layouts.app title="Impor Transaksi">
     <div class="mb-6 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
-            <h1 class="font-serif text-3xl sm:text-4xl text-charcoal font-normal tracking-tight mb-0.5">
+            <div class="text-[11px] font-bold tracking-[1.5px] text-muted uppercase">ARUS / TRANSAKSI / IMPOR</div>
+            <h1 class="font-serif text-3xl sm:text-4xl text-forest font-normal tracking-tight mt-1 mb-0.5">
                 Impor Transaksi &amp; Aturan Otomatis
             </h1>
             <p class="text-xs text-muted">

@@ -1,7 +1,8 @@
 <x-layouts.app title="Kategori Keuangan">
     <div class="mb-6 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
-            <h1 class="font-serif text-3xl sm:text-4xl text-charcoal font-normal tracking-tight mb-0.5">
+            <div class="text-[11px] font-bold tracking-[1.5px] text-muted uppercase">ARUS / KATEGORI</div>
+            <h1 class="font-serif text-3xl sm:text-4xl text-forest font-normal tracking-tight mt-1 mb-0.5">
                 Kategori Keuangan
             </h1>
             <p class="text-xs text-muted">Klasifikasikan sumber pemasukan dan pos pengeluaran dalam ruang aktif ini.</p>
@@ -112,7 +113,7 @@
                                 <span class="font-bold text-sm text-charcoal break-words">{{ $category->name }}</span>
                                 @if ($category->isRolloverEnabled())
                                     <span class="text-[10px] text-forest bg-forest/10 border border-forest/20 px-1.5 py-0.5 rounded font-medium" title="Mode: {{ $category->rolloverModeLabel() }}{{ $category->rollover_cap ? ', Maks Cap: Rp ' . number_format($category->rollover_cap, 0, ',', '.') : '' }}">
-                                        Bergulir ({{ $category->rolloverModeLabel() }})
+                                        🔄 Bergulir ({{ $category->rolloverModeLabel() }})
                                     </span>
                                 @endif
                                 @if ($category->isArchived())
@@ -172,7 +173,7 @@
     </div>
 
     <!-- Modal Pengaturan Anggaran Bergulir (Rollover) -->
-    <div id="rollover-settings-modal" role="dialog" aria-modal="true" aria-labelledby="categoriesRolloverModalTitle" class="fixed inset-0 z-50 bg-black/60 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden">
+    <div id="rollover-settings-modal" role="dialog" aria-modal="true" aria-labelledby="categoriesRolloverModalTitle" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden">
         <div class="panel-card bg-panel border border-line rounded-2xl max-w-lg w-full p-4 sm:p-6 shadow-2xl my-3 sm:my-0 max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto">
             <div class="flex items-start justify-between gap-3 mb-4">
                 <div>

@@ -16,8 +16,9 @@
         <div class="flex items-center gap-3">
             <x-back-link :fallback="route('goals.index')" variant="icon" label="Kembali ke Daftar Target" />
             <div>
-                <div class="flex items-center flex-wrap gap-2">
-                    <h1 class="font-serif text-2xl sm:text-3xl text-charcoal font-normal tracking-tight">
+                <div class="text-[11px] font-bold tracking-[1.5px] text-muted uppercase">ARUS / TARGET FINANSIAL</div>
+                <div class="flex items-center flex-wrap gap-2 mt-0.5">
+                    <h1 class="font-serif text-2xl sm:text-3xl text-forest font-normal tracking-tight">
                         {{ $goal->name }}
                     </h1>
                     @if ($isAchieved)

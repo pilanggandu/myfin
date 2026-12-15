@@ -2,7 +2,8 @@
     <!-- Header Section -->
     <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-6">
         <div>
-            <h1 class="font-serif text-3xl sm:text-4xl text-charcoal font-normal tracking-tight mb-0.5">
+            <div class="text-[11px] font-bold tracking-[1.5px] text-muted uppercase">ARUS / LAPORAN &amp; NERACA</div>
+            <h1 class="font-serif text-3xl sm:text-4xl text-forest font-normal tracking-tight mt-1 mb-0.5">
                 Analisis Kekayaan Bersih
             </h1>
             <p class="text-xs text-muted">
@@ -87,10 +88,11 @@
     <div data-privacy-scope="net-worth-scope" class="privacy-scope space-y-6">
         <!-- 1. Top Metric Cards: Neraca Saat Ini -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div class="stat-folder-card dark dark-green p-5 rounded-xl flex flex-col justify-between">
+            <!-- Card 1: Net Worth Focal Dark Card -->
+            <div class="stat-folder-card dark dark-blue p-5 rounded-2xl flex flex-col justify-between">
                 <div>
                     <div class="flex items-center justify-between gap-2 mb-2">
-                        <span class="text-[11px] font-semibold tracking-[0.05em] uppercase text-[#CBE6DA]">KEKAYAAN BERSIH</span>
+                        <span class="text-[10px] font-bold tracking-[1.2px] uppercase text-blue-100">KEKAYAAN BERSIH</span>
                         <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-white/15 text-white">
                             {{ $balanceSheet['solvency_status']['label'] }}
                         </span>
@@ -101,7 +103,7 @@
                         </span>
                     </div>
                 </div>
-                <div class="pt-3 mt-4 border-t border-white/15 text-xs text-[#CBE6DA] flex items-center justify-between">
+                <div class="pt-3 mt-4 border-t border-white/15 text-xs text-blue-100 flex items-center justify-between">
                     <span>Pertumbuhan:</span>
                     <span class="font-bold font-mono {{ ($trends['summary']['total_growth'] ?? 0) >= 0 ? 'text-emerald-200' : 'text-rose-200' }}">
                         {{ ($trends['summary']['total_growth'] ?? 0) >= 0 ? '+' : '' }}Rp {{ number_format($trends['summary']['total_growth'] ?? 0, 0, ',', '.') }} ({{ $trends['summary']['total_growth_percentage'] ?? 0 }}%)
@@ -427,7 +429,7 @@
 
                 @if (empty($balanceSheet['credit_card_composition']) && empty($balanceSheet['installment_composition']))
                     <div class="p-6 text-center text-xs text-muted">
-                        <span class="text-forest font-bold block mb-1">Bebas Utang</span>
+                        <span class="text-forest font-bold block mb-1">Bebas Utang! 🎉</span>
                         Tidak ada kewajiban cicilan atau tagihan kartu kredit aktif dalam ruang ini.
                     </div>
                 @else
@@ -487,9 +489,10 @@
             </div>
         </div>
 
+        <!-- 5. Wawasan & Rekomendasi Ahli Finansial -->
         <div class="panel-card p-5">
-            <h3 class="font-bold text-xs uppercase tracking-wider text-forest mb-3">
-                Wawasan &amp; Analisis Solvabilitas Keuangan
+            <h3 class="font-bold text-xs uppercase tracking-wider text-forest mb-3 flex items-center gap-1.5">
+                <span>💡 Wawasan &amp; Analisis Solvabilitas Keuangan</span>
             </h3>
             <ul class="space-y-2 text-xs text-charcoal list-disc pl-4 leading-relaxed">
                 @foreach ($insights as $insight)

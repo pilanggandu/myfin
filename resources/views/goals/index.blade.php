@@ -1,8 +1,10 @@
 <x-layouts.app title="Target Tabungan & Bersama">
+    <!-- Header Halaman -->
     <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-6">
         <div>
-            <h1 class="font-serif text-3xl sm:text-4xl text-charcoal font-normal tracking-tight mb-1">
-                Target Tabungan &amp; Bersama
+            <div class="text-[11px] font-bold tracking-[1.5px] text-muted uppercase">ARUS / PERENCANAAN</div>
+            <h1 class="font-serif text-3xl sm:text-4xl text-forest font-normal tracking-tight mt-1 mb-0.5">
+                Target Tabungan & Bersama
             </h1>
             <p class="text-xs text-muted">
                 Rencanakan dana impian, tabungan darurat, dan kolaborasi menabung di ruang <strong>{{ $space?->name }}</strong>.
@@ -55,22 +57,18 @@
     </div>
 
     @if ((($adaptiveSummary['behind_count'] ?? 0) > 0 || ($adaptiveSummary['critical_count'] ?? 0) > 0 || ($adaptiveSummary['overdue_count'] ?? 0) > 0) && ($status === 'active' || $status === 'all'))
-        <div class="mb-6 p-4 rounded-xl border border-ochre/30 bg-ochre-soft flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-            <div class="flex items-start sm:items-center gap-3">
-                <span class="w-8 h-8 rounded-lg bg-ochre text-white flex items-center justify-center shrink-0" aria-hidden="true">
-                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
-                    </svg>
-                </span>
+        <div class="mb-6 p-4 rounded-xl border border-amber-500/30 bg-amber-500/10 dark:bg-amber-500/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+            <div class="flex items-start sm:items-center gap-2.5">
+                <span class="text-xl flex-shrink-0">⚡</span>
                 <div>
-                    <span class="font-bold text-ochre">Perhatian Progres Target Tabungan</span>
-                    <p class="text-charcoal/90 mt-0.5 m-0">
+                    <span class="font-bold text-amber-900 dark:text-amber-200">Perhatian Progres Target Tabungan</span>
+                    <p class="text-amber-800/90 dark:text-amber-300/80 mt-0.5">
                         Terdapat {{ (($adaptiveSummary['behind_count'] ?? 0) + ($adaptiveSummary['critical_count'] ?? 0)) }} target tertinggal dan {{ ($adaptiveSummary['overdue_count'] ?? 0) }} target melewati tenggat. Diperlukan setoran pemulihan Rp {{ number_format($adaptiveSummary['total_catch_up_needed'] ?? 0, 0, ',', '.') }} untuk kembali ke jadwal ideal.
                     </p>
                 </div>
             </div>
             <div class="flex-shrink-0">
-                <span class="font-mono font-bold text-ochre bg-panel border border-ochre/25 px-2.5 py-1 rounded-md">
+                <span class="font-mono font-bold text-amber-900 dark:text-amber-200 bg-amber-500/20 px-2.5 py-1 rounded-lg">
                     Komitmen: Rp {{ number_format($adaptiveSummary['total_monthly_commitment'] ?? 0, 0, ',', '.') }}/bln
                 </span>
             </div>
@@ -89,7 +87,7 @@
             href="{{ route('goals.index', ['status' => 'achieved']) }}" 
             class="whitespace-nowrap inline-flex items-center min-h-[44px] sm:min-h-0 px-3.5 py-2 sm:py-1.5 rounded-lg text-xs font-bold transition {{ $status === 'achieved' ? 'bg-forest text-white' : 'bg-panel border border-line text-muted hover:text-charcoal' }}"
         >
-            Tercapai ({{ $achievedCount }})
+            Tercapai 🎉 ({{ $achievedCount }})
         </a>
         <a 
             href="{{ route('goals.index', ['status' => 'paused']) }}" 
@@ -108,10 +106,8 @@
     <!-- Grid Target Cards -->
     @if ($goals->isEmpty())
         <div class="panel-card p-12 text-center space-y-3">
-            <div class="w-12 h-12 mx-auto rounded-lg bg-forest-light text-forest border border-forest/20 flex items-center justify-center" aria-hidden="true">
-                <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 18.75h-9m9 0a3 3 0 0 1 3 3h-15a3 3 0 0 1 3-3m9 0v-3.375c0-.621-.504-1.125-1.125-1.125h-.871M7.5 18.75v-3.375c0-.621.504-1.125 1.125-1.125h.872m5.003 0H9.497m5.003 0a3 3 0 0 0 2.997-3.188l-.34-4.425a3 3 0 0 0-2.993-2.762H8.836a3 3 0 0 0-2.993 2.762l-.34 4.425A3 3 0 0 0 8.497 14.25" />
-                </svg>
+            <div class="w-16 h-16 mx-auto rounded-full bg-cream dark:bg-line/30 flex items-center justify-center text-3xl">
+                🎯
             </div>
             <div class="font-bold text-base text-charcoal">Belum Ada Target Tabungan</div>
             <p class="text-xs text-muted max-w-md mx-auto">

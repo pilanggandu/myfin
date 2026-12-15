@@ -1,7 +1,8 @@
 <x-layouts.app title="Master Member">
     <div class="mb-6 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
-            <h1 class="font-serif text-3xl sm:text-4xl text-charcoal font-normal tracking-tight mb-0.5">
+            <div class="text-[11px] font-bold tracking-[1.5px] text-muted uppercase">ARUS / MASTER DATA</div>
+            <h1 class="font-serif text-3xl sm:text-4xl text-forest font-normal tracking-tight mt-1 mb-0.5">
                 Master Member
             </h1>
             <p class="text-xs text-muted">Tandai pihak atau anggota keluarga yang terkait dengan pengeluaran, tagihan, dan mutasi keuangan.</p>
@@ -21,9 +22,7 @@
         <div class="lg:col-span-4">
             <div class="panel-card p-5 rounded-2xl border border-line bg-panel shadow-xs space-y-4">
                 <div class="flex items-center gap-2 border-b border-line pb-3">
-                    <span class="w-7 h-7 rounded-lg bg-forest/10 text-forest flex items-center justify-center text-sm font-bold" aria-hidden="true">
-                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" /></svg>
-                    </span>
+                    <span class="w-7 h-7 rounded-lg bg-forest/10 text-forest flex items-center justify-center text-sm font-bold">👤</span>
                     <div>
                         <h3 class="text-xs font-bold text-charcoal">Tambah Member Baru</h3>
                         <p class="text-[11px] text-muted">Contoh: Me, Parent, Family, Anak</p>

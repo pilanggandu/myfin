@@ -1,17 +1,15 @@
 <div id="adjustBalanceModal" class="fixed inset-0 z-50 hidden overflow-y-auto" aria-labelledby="adjustModalTitle" role="dialog" aria-modal="true">
-    <div class="fixed inset-0 bg-charcoal/55 dark:bg-black/75 transition-opacity" onclick="closeAdjustModal()"></div>
+    <div class="fixed inset-0 bg-charcoal/50 backdrop-blur-xs transition-opacity" onclick="closeAdjustModal()"></div>
 
     <div class="flex min-h-full items-start sm:items-center justify-center p-3 sm:p-4 text-center">
-        <div class="relative transform overflow-y-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] rounded-xl bg-panel border border-line text-left shadow-xl transition-all w-full my-2 sm:my-8 sm:max-w-lg">
+        <div class="relative transform overflow-y-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] rounded-2xl bg-panel border border-line text-left shadow-xl transition-all w-full my-2 sm:my-8 sm:max-w-lg">
             <form id="adjustBalanceForm" method="POST" action="">
                 @csrf
                 <div class="p-4 sm:p-6 space-y-4">
                     <div class="flex items-start sm:items-center justify-between gap-2 pb-3 border-b border-line">
                         <div class="flex items-center gap-2.5 min-w-0">
-                            <span class="w-8 h-8 rounded-lg bg-forest-light text-forest border border-forest/20 flex items-center justify-center shrink-0" aria-hidden="true">
-                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v17.25m0 0c-1.472 0-2.882.265-4.185.75M12 20.25c1.472 0 2.882.265 4.185.75M18.75 4.97A48.416 48.416 0 0 0 12 4.5c-2.291 0-4.545.16-6.75.47m13.5 0c1.01.143 2.01.317 3 .52m-3-.52 2.62 10.726c.122.499-.106 1.028-.589 1.202a5.988 5.988 0 0 1-2.031.352 5.988 5.988 0 0 1-2.031-.352c-.483-.174-.711-.703-.59-1.202L18.75 4.971Zm-16.5.52c.99-.203 1.99-.377 3-.52m0 0 2.62 10.726c.122.499-.106 1.028-.589 1.202a5.989 5.989 0 0 1-2.031.352 5.989 5.989 0 0 1-2.031-.352c-.483-.174-.711-.703-.59-1.202L5.25 4.971Z" />
-                                </svg>
+                            <span class="w-8 h-8 rounded-lg bg-cream border border-line flex items-center justify-center text-base shrink-0">
+                                ⚖️
                             </span>
                             <div class="min-w-0">
                                 <h3 class="text-sm font-bold text-charcoal" id="adjustModalTitle">
@@ -116,6 +114,7 @@
                         Batal
                     </button>
                     <button type="submit" id="adjustSubmitBtn" class="btn-arus-primary w-full sm:w-auto min-h-[44px] sm:min-h-[38px] text-xs font-bold py-2 sm:py-1.5 px-4 inline-flex items-center justify-center gap-1.5">
+                        <span>⚖️</span>
                         <span>Terapkan Penyesuaian</span>
                     </button>
                 </div>

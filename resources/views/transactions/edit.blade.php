@@ -1,7 +1,8 @@
 <x-layouts.app title="Koreksi Transaksi #{{ $transaction->id }}">
     <div class="mb-6">
         <x-back-link :fallback="route('transactions.show', $transaction)" label="Kembali ke rincian transaksi" />
-        <h1 class="font-serif text-3xl sm:text-4xl text-charcoal font-normal tracking-tight mt-2 mb-1">
+        <div class="text-[11px] font-bold tracking-[1.5px] text-muted uppercase mt-3">ARUS / KOREKSI TRANSAKSI</div>
+        <h1 class="font-serif text-3xl sm:text-4xl text-forest font-normal tracking-tight mt-1 mb-1">
             Koreksi Transaksi #{{ $transaction->id }}
         </h1>
         <p class="text-xs text-muted max-w-2xl">
@@ -303,7 +304,7 @@
 
                             <div id="editSplitContainer" class="{{ $isSplitActive ? '' : 'hidden' }} space-y-3 p-4 rounded-xl border border-forest/20 bg-forest/5 dark:bg-forest/10">
                                 <div class="flex items-center justify-between">
-                                    <span class="text-xs font-bold text-forest">Daftar Alokasi Kategori</span>
+                                    <span class="text-xs font-bold text-forest dark:text-blue-300">Daftar Alokasi Kategori</span>
                                     <span class="text-[11px] text-muted">Minimal 2 alokasi</span>
                                 </div>
 
@@ -958,7 +959,7 @@
                 btn.classList.toggle('bg-forest-light', isActive);
                 btn.classList.toggle('border-forest', isActive);
                 btn.classList.toggle('text-forest', isActive);
-                btn.classList.toggle('text-forest', isActive);
+                btn.classList.toggle('dark:text-blue-300', isActive);
                 btn.classList.toggle('bg-panel', !isActive);
                 btn.classList.toggle('border-line', !isActive);
                 btn.classList.toggle('text-charcoal', !isActive);
@@ -968,7 +969,9 @@
                 const amountLabel = btn.querySelector('.fee-preset-amount');
                 if (amountLabel) {
                     amountLabel.classList.toggle('text-forest', isActive);
-                    amountLabel.classList.toggle('text-muted', !isActive);
+                    amountLabel.classList.toggle('dark:text-blue-300', isActive);
+                    amountLabel.classList.toggle('text-[#526070]', !isActive);
+                    amountLabel.classList.toggle('dark:text-muted', !isActive);
                 }
             });
         }
