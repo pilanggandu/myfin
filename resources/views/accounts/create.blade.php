@@ -1,8 +1,7 @@
 <x-layouts.app title="Tambah Rekening">
     <div class="mb-6">
         <x-back-link :fallback="route('accounts.index')" label="Kembali ke daftar rekening" />
-        <div class="text-[11px] font-bold tracking-[1.5px] text-muted uppercase mt-3">ARUS / REKENING BARU</div>
-        <h1 class="font-serif text-3xl sm:text-4xl text-forest font-normal tracking-tight mt-1 mb-1">
+        <h1 class="font-serif text-3xl sm:text-4xl text-charcoal font-normal tracking-tight mt-2 mb-1">
             Tambah Rekening atau Dompet
         </h1>
         <p class="text-xs text-muted max-w-2xl">
@@ -455,23 +454,15 @@
                         </span>
                     </div>
 
-                    <!-- Visual Debit / Wallet Card -->
-                    <div class="relative w-full rounded-2xl p-5 sm:p-6 text-white overflow-hidden shadow-lg transition-all duration-200" id="visualCard" style="background: linear-gradient(135deg, #0B4A8B 0%, #08396D 60%, #1E3A8A 100%);">
-                        <!-- Card Shimmer & Watermark -->
-                        <div class="absolute -right-8 -bottom-8 w-40 h-40 rounded-full bg-white/5 pointer-events-none"></div>
-                        <div class="absolute right-4 top-4 text-white/20 font-serif text-3xl select-none">ARUS</div>
+                    <div class="relative w-full rounded-xl p-5 sm:p-6 text-white overflow-hidden transition-all duration-200" id="visualCard" style="background: linear-gradient(135deg, #14533C 0%, #0F3F2D 65%, #17362B 100%);">
+                        <div class="absolute right-4 top-4 text-white/15 font-serif text-3xl select-none">ARUS</div>
 
                         <div class="relative z-10 flex flex-col justify-between h-44">
-                            <!-- Card Top: Chip & Default Badge -->
                             <div class="flex items-center justify-between">
-                                <div class="flex items-center gap-2">
-                                    <div class="w-9 h-7 rounded-md bg-amber-200/80 border border-amber-300/40 flex items-center justify-center text-[10px] text-amber-900 font-mono font-bold shadow-inner select-none">
-                                        ▮▮
-                                    </div>
-                                    <span class="text-white/60 text-xs">⚡</span>
+                                <div class="w-9 h-7 rounded-md bg-amber-200/85 border border-amber-300/40 flex items-center justify-center text-[10px] text-amber-950 font-mono font-bold select-none">
+                                    ▮▮
                                 </div>
-                                <div id="previewDefaultBadge" class="hidden text-[10px] font-bold px-2 py-0.5 rounded bg-amber-400 text-amber-950 flex items-center gap-1 shadow-xs">
-                                    <span>★</span>
+                                <div id="previewDefaultBadge" class="hidden text-[10px] font-bold px-2 py-0.5 rounded bg-amber-300 text-amber-950 flex items-center gap-1">
                                     <span>DEFAULT</span>
                                 </div>
                             </div>
@@ -575,24 +566,24 @@
             const previewCategory = document.getElementById('previewDetailCategory');
 
             if (type === 'bank') {
-                visualCard.style.background = 'linear-gradient(135deg, #0B4A8B 0%, #08396D 60%, #1E3A8A 100%)';
+                visualCard.style.background = 'linear-gradient(135deg, #14533C 0%, #0F3F2D 65%, #17362B 100%)';
                 previewBadge.textContent = 'REKENING BANK';
-                previewBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider bg-forest/10 text-forest border border-forest/20';
+                previewBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider bg-forest-light text-forest border border-forest/20';
                 previewCategory.textContent = 'Perbankan Konvensional / Digital';
             } else if (type === 'e-wallet') {
-                visualCard.style.background = 'linear-gradient(135deg, #1e293b 0%, #0f172a 60%, #334155 100%)';
+                visualCard.style.background = 'linear-gradient(135deg, #25342E 0%, #18221E 65%, #2D3F38 100%)';
                 previewBadge.textContent = 'DOMPET DIGITAL';
-                previewBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20';
+                previewBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider bg-cream text-charcoal border border-line';
                 previewCategory.textContent = 'E-Wallet / Saldo Non-Tunai';
             } else if (type === 'cash') {
-                visualCard.style.background = 'linear-gradient(135deg, #27272a 0%, #18181b 60%, #3f3f46 100%)';
+                visualCard.style.background = 'linear-gradient(135deg, #6B421D 0%, #4A2B11 65%, #7C4D23 100%)';
                 previewBadge.textContent = 'KAS TUNAI';
-                previewBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20';
+                previewBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider bg-ochre-soft text-ochre border border-ochre/25';
                 previewCategory.textContent = 'Uang Tunai / Kas Fisik';
             } else if (type === 'investment') {
-                visualCard.style.background = 'linear-gradient(135deg, #064e3b 0%, #022c22 60%, #047857 100%)';
+                visualCard.style.background = 'linear-gradient(135deg, #0D3B2B 0%, #07261C 65%, #14533C 100%)';
                 previewBadge.textContent = 'INVESTASI / RDN';
-                previewBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider bg-forest-light text-forest border border-forest/20';
+                previewBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider bg-forest-light text-forest border border-forest/20';
                 previewCategory.textContent = 'Rekening RDN / Sekuritas / Portofolio';
             }
 

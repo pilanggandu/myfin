@@ -2,9 +2,8 @@
     <div class="w-full">
         <!-- Breadcrumb & Header -->
         <div class="mb-6">
-            <x-back-link :fallback="route('goals.show', $goal)" label="Kembali ke Detail Target" class="mb-3" />
-            <div class="text-[11px] font-bold tracking-[1.5px] text-muted uppercase">ARUS / TARGET & BERSAMA / EDIT</div>
-            <h1 class="font-serif text-3xl text-forest font-normal tracking-tight mt-1 mb-0.5">
+            <x-back-link :fallback="route('goals.show', $goal)" label="Kembali ke Detail Target" class="mb-2" />
+            <h1 class="font-serif text-3xl text-charcoal font-normal tracking-tight mb-0.5">
                 Edit Target: {{ $goal->name }}
             </h1>
             <p class="text-xs text-muted">

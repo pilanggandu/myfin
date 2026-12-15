@@ -2,9 +2,8 @@
     <div class="w-full">
         <!-- Back Link & Heading -->
         <div class="mb-6">
-            <x-back-link :fallback="route('credit.index')" label="Kembali ke Kredit & Cicilan" class="mb-3" />
-            <div class="text-[11px] font-bold tracking-[1.5px] text-muted uppercase">ARUS / TRANSAKSI KREDIT</div>
-            <h1 class="font-serif text-3xl sm:text-4xl text-forest font-normal tracking-tight mt-1 mb-0.5">
+            <x-back-link :fallback="route('credit.index')" label="Kembali ke Kredit & Cicilan" class="mb-2" />
+            <h1 class="font-serif text-3xl sm:text-4xl text-charcoal font-normal tracking-tight mb-0.5">
                 Catat Belanja &amp; Tagihan Kredit
             </h1>
             <p class="text-xs text-muted">

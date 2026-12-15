@@ -9,7 +9,7 @@
 
     $toneBadgeClasses = [
         'positive' => 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/60',
-        'info' => 'bg-blue-50 text-blue-800 border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800/60',
+        'info' => 'bg-forest-light text-forest border-forest/20',
         'warning' => 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/60',
         'danger' => 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800/60',
         'neutral' => 'bg-cream text-charcoal border-line dark:bg-white/10 dark:text-gray-200 dark:border-white/15',
@@ -21,10 +21,7 @@
         {{-- Header --}}
         <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div class="min-w-0">
-                <p class="text-[11px] font-bold tracking-[1.5px] uppercase text-forest dark:text-blue-400">
-                    Audit & Riwayat Sistem
-                </p>
-                <h1 class="font-serif text-3xl sm:text-4xl text-forest dark:text-white tracking-tight mt-0.5">
+                <h1 class="font-serif text-3xl sm:text-4xl text-charcoal font-normal tracking-tight">
                     Log Aktivitas
                 </h1>
                 <p class="text-sm text-muted mt-1 max-w-2xl">
@@ -301,7 +298,7 @@
                                             <div class="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-muted">
                                                 <span>Subjek:</span>
                                                 @if ($subjectUrl)
-                                                    <a href="{{ $subjectUrl }}" class="font-semibold text-forest dark:text-blue-400 hover:underline">
+                                                    <a href="{{ $subjectUrl }}" class="font-semibold text-forest hover:underline">
                                                         {{ $log->subject_label }}
                                                     </a>
                                                 @else
@@ -371,7 +368,7 @@
                                 <div class="text-xs text-muted">
                                     Subjek:
                                     @if ($subjectUrl)
-                                        <a href="{{ $subjectUrl }}" class="font-semibold text-forest dark:text-blue-400 hover:underline">
+                                        <a href="{{ $subjectUrl }}" class="font-semibold text-forest hover:underline">
                                             {{ $log->subject_label }}
                                         </a>
                                     @else
@@ -409,7 +406,7 @@
     {{-- Activity Detail Modal --}}
     <div
         id="activityDetailModal"
-        class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/50 backdrop-blur-[2px]"
+        class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-charcoal/55 dark:bg-black/75"
         role="dialog"
         aria-modal="true"
         aria-labelledby="activityModalTitle"
@@ -522,7 +519,7 @@
                 if (data.subjectUrl) {
                     const a = document.createElement('a');
                     a.href = data.subjectUrl;
-                    a.className = 'text-forest dark:text-blue-400 hover:underline';
+                    a.className = 'text-forest hover:underline';
                     a.textContent = data.subject;
                     subjectEl.appendChild(a);
                 } else {

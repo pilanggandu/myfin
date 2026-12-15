@@ -2,8 +2,7 @@
     <div class="mb-6 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
             <x-back-link :fallback="route('accounts.index')" label="Kembali ke daftar rekening" />
-            <div class="text-[11px] font-bold tracking-[1.5px] text-muted uppercase mt-3">ARUS / MUTASI REKENING</div>
-            <h1 class="font-serif text-3xl sm:text-4xl text-forest font-normal tracking-tight mt-1 mb-0.5">
+            <h1 class="font-serif text-3xl sm:text-4xl text-charcoal font-normal tracking-tight mt-2 mb-0.5">
                 {{ $account->name }}
             </h1>
             <p class="text-xs text-muted">

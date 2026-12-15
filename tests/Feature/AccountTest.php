@@ -763,20 +763,20 @@ class AccountTest extends TestCase
             '<x-metric-card label="Target" value="Rp 100" :dark="true" :progress="50" :toggle="true" />'
         );
 
-        $this->assertStringContainsString('stat-folder-card dark dark-blue', $renderedWithProgress);
-        $this->assertStringContainsString('text-[11px] font-semibold text-blue-100', $renderedWithProgress);
-        $this->assertStringContainsString('text-xs font-bold text-white font-mono', $renderedWithProgress);
+        $this->assertStringContainsString('stat-folder-card dark dark-green', $renderedWithProgress);
+        $this->assertStringContainsString('text-[11px] font-medium text-[#CBE6DA]', $renderedWithProgress);
+        $this->assertStringContainsString('text-xs font-bold text-white tabular-nums', $renderedWithProgress);
         $this->assertStringNotContainsString('text-forest dark:text-blue-400', $renderedWithProgress);
 
-        $renderedGreen = Blade::render(
-            '<x-metric-card label="Target" value="Rp 100" dark="green" :progress="50" />'
+        $renderedRed = Blade::render(
+            '<x-metric-card label="Target" value="Rp 100" dark="red" :progress="50" />'
         );
-        $this->assertStringContainsString('stat-folder-card dark dark-green', $renderedGreen);
-        $this->assertStringContainsString('text-[11px] font-semibold text-emerald-100', $renderedGreen);
+        $this->assertStringContainsString('stat-folder-card dark dark-red', $renderedRed);
+        $this->assertStringContainsString('text-[11px] font-medium text-rose-100', $renderedRed);
 
         $css = file_get_contents(resource_path('css/app.css'));
         $this->assertNotFalse($css);
-        $this->assertMatchesRegularExpression('/\.stat-folder-card\.dark\s*\{[^}]*background:\s*#0B4A8B/s', $css);
-        $this->assertMatchesRegularExpression('/\.dark\s+\.stat-folder-card\.dark\s*\{[^}]*background:\s*#1E334A/s', $css);
+        $this->assertMatchesRegularExpression('/\.stat-folder-card\.dark\.dark-green,\s*\.stat-folder-card\.dark-green\s*\{[^}]*background:\s*#124834/s', $css);
+        $this->assertMatchesRegularExpression('/\.dark\s+\.stat-folder-card\.dark\.dark-green,\s*\.dark\s+\.stat-folder-card\.dark-green\s*\{[^}]*background:\s*#17362B/s', $css);
     }
 }

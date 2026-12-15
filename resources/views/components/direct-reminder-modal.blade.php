@@ -17,13 +17,13 @@
 <div
     id="directReminderModal"
     onclick="if (event.target === this) window.closeDirectReminderModal()"
-    class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-start sm:items-center justify-center p-2.5 sm:p-4 overflow-y-auto hidden"
+    class="fixed inset-0 z-50 bg-charcoal/55 dark:bg-black/75 flex items-start sm:items-center justify-center p-2.5 sm:p-4 overflow-y-auto hidden"
     role="dialog"
     aria-modal="true"
     aria-labelledby="drModalHeading"
 >
     <div
-        class="panel-card bg-panel border border-line rounded-2xl max-w-lg w-full p-4 sm:p-6 shadow-2xl space-y-4 my-2 sm:my-6 max-h-[calc(100dvh-1rem)] sm:max-h-[90dvh] overflow-y-auto"
+        class="panel-card bg-panel border border-line rounded-xl max-w-lg w-full p-4 sm:p-6 shadow-xl space-y-4 my-2 sm:my-6 max-h-[calc(100dvh-1rem)] sm:max-h-[90dvh] overflow-y-auto"
         onclick="event.stopPropagation()"
     >
         <!-- Header Modal -->
@@ -308,7 +308,7 @@
                     html += '<span class="text-[11px]">Tautan WhatsApp siap dibuka' + recipientText + '.</span>';
                     html += '<div class="flex flex-wrap items-center gap-2">';
                     html += '<button type="button" onclick="window.copyDirectReminderWaText(this)" data-wa-url="' + escapeHtml(payload.wa_direct_link) + '" class="min-h-[44px] sm:min-h-[34px] px-3 py-1.5 rounded-lg border border-line bg-panel text-charcoal hover:bg-cream text-xs font-semibold cursor-pointer">Salin Teks</button>';
-                    html += '<a href="' + escapeHtml(payload.wa_direct_link) + '" target="_blank" rel="noopener noreferrer" style="background-color:#047857;color:#FFFFFF;" class="min-h-[44px] sm:min-h-[34px] px-4 py-1.5 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-xs hover:opacity-95 transition">Buka WhatsApp Sekarang</a>';
+                    html += '<a href="' + escapeHtml(payload.wa_direct_link) + '" target="_blank" rel="noopener noreferrer" style="background-color:#14533C;color:#FFFFFF;" class="min-h-[44px] sm:min-h-[34px] px-4 py-1.5 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 hover:opacity-95 transition">Buka WhatsApp Sekarang</a>';
                     html += '</div></div>';
                 }
 

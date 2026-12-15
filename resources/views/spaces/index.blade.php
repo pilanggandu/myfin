@@ -1,8 +1,7 @@
 <x-layouts.app title="Ruang Keuangan">
     <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
-            <div class="text-[11px] font-bold tracking-[1.5px] text-muted uppercase">ARUS / RUANG</div>
-            <h1 class="font-serif text-3xl sm:text-4xl text-forest font-normal tracking-tight mt-1 mb-0.5">
+            <h1 class="font-serif text-3xl sm:text-4xl text-charcoal font-normal tracking-tight mb-0.5">
                 Ruang Keuangan
             </h1>
             <p class="text-xs text-muted">Kelola ruang personal dan ruang bersama Anda.</p>
