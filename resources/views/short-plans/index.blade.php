@@ -374,7 +374,7 @@
                                     <span>Member: <strong class="text-charcoal font-semibold">{{ $plan->member->name }}</strong></span>
                                 @endif
                                 @if ($itemCount > 0)
-                                    <span class="font-semibold text-forest dark:text-blue-300">
+                                    <span class="font-semibold text-forest">
                                         Rincian: {{ $checkedCount }}/{{ $itemCount }} item selesai
                                     </span>
                                 @endif

@@ -1,8 +1,7 @@
 <x-layouts.app title="Daftar Transaksi">
     <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-6">
         <div>
-            <div class="text-[11px] font-bold tracking-[1.5px] text-muted uppercase">ARUS / KEUANGAN</div>
-            <h1 class="font-serif text-3xl sm:text-4xl text-forest font-normal tracking-tight mt-1 mb-0.5">
+            <h1 class="font-serif text-3xl sm:text-4xl text-charcoal font-normal tracking-tight mb-1">
                 Catatan Transaksi
             </h1>
             <p class="text-xs text-muted">Seluruh pencatatan arus kas masuk, pengeluaran, dan mutasi transfer antar-rekening.</p>
@@ -97,10 +96,10 @@
                         type="button" 
                         id="toggleAdvancedBtn"
                         onclick="toggleAdvancedFilters()"
-                        class="btn-arus-secondary min-h-[44px] sm:min-h-[38px] px-3.5 text-xs font-bold inline-flex items-center gap-2 cursor-pointer transition select-none flex-1 sm:flex-initial justify-center {{ $isAdvancedOpen ? 'border-forest text-forest dark:text-blue-300 bg-forest-light/40' : '' }}"
+                        class="btn-arus-secondary min-h-[44px] sm:min-h-[38px] px-3.5 text-xs font-bold inline-flex items-center gap-2 cursor-pointer transition select-none flex-1 sm:flex-initial justify-center {{ $isAdvancedOpen ? 'border-forest text-forest bg-forest-light/40' : '' }}"
                         aria-expanded="{{ $isAdvancedOpen ? 'true' : 'false' }}"
                     >
-                        <svg class="w-4 h-4 text-forest dark:text-blue-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <svg class="w-4 h-4 text-forest" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 01-.659 1.591l-5.432 5.432a2.25 2.25 0 00-.659 1.591v2.927a2.25 2.25 0 01-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 00-.659-1.591L3.659 7.409A2.25 2.25 0 013 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0112 3z" />
                         </svg>
                         <span>Filter Lanjutan</span>
@@ -131,7 +130,7 @@
 
             <!-- Status Pencarian Langsung (Loading / Error) -->
             <div id="transactionSearchLoading" class="hidden items-center gap-2 text-xs text-muted pt-1" role="status" aria-live="polite">
-                <svg class="animate-spin w-3.5 h-3.5 text-forest dark:text-blue-300" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+                <svg class="animate-spin w-3.5 h-3.5 text-forest" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true">
                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                     <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                 </svg>
@@ -151,7 +150,7 @@
                         data-quick-filter-category=""
                         onclick="applyQuickCategoryFilter('')"
                         aria-pressed="{{ !request()->filled('category_id') ? 'true' : 'false' }}"
-                        class="min-h-[44px] sm:min-h-[28px] px-3 sm:px-2.5 py-2 sm:py-1 rounded-lg text-xs border transition cursor-pointer {{ !request()->filled('category_id') ? 'bg-forest-light border-forest text-forest dark:text-blue-300 font-bold' : 'bg-panel border-line text-charcoal font-medium hover:bg-cream hover:border-sage' }}"
+                        class="min-h-[44px] sm:min-h-[28px] px-3 sm:px-2.5 py-2 sm:py-1 rounded-lg text-xs border transition cursor-pointer {{ !request()->filled('category_id') ? 'bg-forest-light border-forest text-forest font-bold' : 'bg-panel border-line text-charcoal font-medium hover:bg-cream hover:border-sage' }}"
                     >
                         Semua
                     </button>
@@ -164,7 +163,7 @@
                             data-quick-filter-category="{{ $recentCat->id }}"
                             onclick="applyQuickCategoryFilter('{{ $recentCat->id }}')"
                             aria-pressed="{{ $isCatActive ? 'true' : 'false' }}"
-                            class="min-h-[44px] sm:min-h-[28px] px-3 sm:px-2.5 py-2 sm:py-1 rounded-lg text-xs border transition cursor-pointer {{ $isCatActive ? 'bg-forest-light border-forest text-forest dark:text-blue-300 font-bold' : 'bg-panel border-line text-charcoal font-medium hover:bg-cream hover:border-sage' }}"
+                            class="min-h-[44px] sm:min-h-[28px] px-3 sm:px-2.5 py-2 sm:py-1 rounded-lg text-xs border transition cursor-pointer {{ $isCatActive ? 'bg-forest-light border-forest text-forest font-bold' : 'bg-panel border-line text-charcoal font-medium hover:bg-cream hover:border-sage' }}"
                         >
                             {{ $recentCat->name }}
                         </button>
@@ -385,10 +384,10 @@
     </div>
 
     <!-- Bulk Action Toolbar -->
-    <div id="bulkActionBar" class="hidden sticky top-3 z-30 mb-4 panel-card bg-panel/95 backdrop-blur-xs border border-forest/40 p-3.5 sm:px-5 sm:py-3 shadow-md" role="region" aria-label="Bilah aksi koreksi massal">
+    <div id="bulkActionBar" class="hidden sticky top-3 z-30 mb-4 panel-card bg-panel border border-forest/40 p-3.5 sm:px-5 sm:py-3 shadow-md" role="region" aria-label="Bilah aksi koreksi massal">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div class="flex flex-wrap items-center gap-2.5 min-w-0">
-                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-forest dark:bg-blue-600 text-white text-xs font-bold shrink-0">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-forest text-white text-xs font-bold shrink-0">
                     <span id="bulkSelectedCount">0</span>
                     <span>dipilih</span>
                 </span>
@@ -433,7 +432,7 @@
                 <div class="flex items-center gap-1.5 flex-wrap">
                     <span class="text-muted font-semibold">Filter aktif:</span>
                     @if (request()->filled('search'))
-                        <a href="{{ request()->fullUrlWithQuery(['search' => null, 'page' => null]) }}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-forest-light border border-forest/30 text-forest dark:text-blue-300 font-semibold hover:opacity-85 transition">
+                        <a href="{{ request()->fullUrlWithQuery(['search' => null, 'page' => null]) }}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-forest-light border border-forest/30 text-forest font-semibold hover:opacity-85 transition">
                             <span>Cari: "{{ request('search') }}"</span>
                             <span aria-hidden="true">&times;</span>
                         </a>
@@ -705,7 +704,7 @@
         <div class="panel-card p-0 overflow-hidden" data-privacy-scope="transactions-table">
             <div class="px-4 sm:px-6 py-4 border-b border-line flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2 min-w-0">
-                    <span class="text-sm font-bold text-forest dark:text-blue-300 block">Daftar Transaksi ({{ $transactions->total() }})</span>
+                    <span class="text-sm font-bold text-forest block">Daftar Transaksi ({{ $transactions->total() }})</span>
                     <button 
                         type="button" 
                         onclick="toggleCardPrivacy(this)" 
@@ -721,7 +720,7 @@
 
             @if ($transactions->isEmpty())
                 <div class="p-10 text-center space-y-3">
-                    <div class="w-11 h-11 rounded-xl bg-cream border border-line text-forest dark:text-blue-300 flex items-center justify-center mx-auto">
+                    <div class="w-11 h-11 rounded-xl bg-cream border border-line text-forest flex items-center justify-center mx-auto">
                         <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
                         </svg>
@@ -935,7 +934,7 @@
                                             $splitNames = $trx->splits->map(fn($s) => $s->category?->name)->filter()->values();
                                         @endphp
                                         <span class="text-line">&bull;</span>
-                                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-forest/10 text-forest dark:bg-forest/20 dark:text-blue-300 border border-forest/20" title="Terbagi ke {{ $trx->splits->count() }} kategori: {{ $splitNames->implode(', ') }}">
+                                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-forest-light text-forest border border-forest/20" title="Terbagi ke {{ $trx->splits->count() }} kategori: {{ $splitNames->implode(', ') }}">
                                             <span>✂️ Pisah ({{ $trx->splits->count() }})</span>
                                         </span>
                                         @if ($splitNames->isNotEmpty())
@@ -1223,7 +1222,7 @@
                                             $splitNames = $trx->splits->map(fn($s) => $s->category?->name)->filter()->values();
                                         @endphp
                                         <div class="inline-flex flex-col gap-0.5">
-                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-bold bg-forest/10 text-forest dark:bg-forest/20 dark:text-blue-300 border border-forest/20 w-fit" title="Terbagi ke {{ $trx->splits->count() }} kategori: {{ $splitNames->implode(', ') }}">
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-bold bg-forest-light text-forest border border-forest/20 w-fit" title="Terbagi ke {{ $trx->splits->count() }} kategori: {{ $splitNames->implode(', ') }}">
                                                 <span>✂️ Pisah ({{ $trx->splits->count() }})</span>
                                             </span>
                                             @if ($splitNames->isNotEmpty())
@@ -1409,7 +1408,7 @@
                 const isActive = btnVal === String(activeCategoryId || '');
                 btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
                 if (isActive) {
-                    btn.className = 'min-h-[44px] sm:min-h-[28px] px-3 sm:px-2.5 py-2 sm:py-1 rounded-lg text-xs border transition cursor-pointer bg-forest-light border-forest text-forest dark:text-blue-300 font-bold';
+                    btn.className = 'min-h-[44px] sm:min-h-[28px] px-3 sm:px-2.5 py-2 sm:py-1 rounded-lg text-xs border transition cursor-pointer bg-forest-light border-forest text-forest font-bold';
                 } else {
                     btn.className = 'min-h-[44px] sm:min-h-[28px] px-3 sm:px-2.5 py-2 sm:py-1 rounded-lg text-xs border transition cursor-pointer bg-panel border-line text-charcoal font-medium hover:bg-cream hover:border-sage';
                 }
@@ -1566,7 +1565,7 @@
                 const isActive = startVal !== '' && startVal === range.start && endVal === range.end;
                 btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
                 btn.className = isActive
-                    ? 'min-h-[44px] sm:min-h-[30px] px-3 sm:px-2.5 py-1.5 sm:py-1 rounded-lg text-xs border transition cursor-pointer bg-forest-light border-forest text-forest dark:text-blue-300 font-bold'
+                    ? 'min-h-[44px] sm:min-h-[30px] px-3 sm:px-2.5 py-1.5 sm:py-1 rounded-lg text-xs border transition cursor-pointer bg-forest-light border-forest text-forest font-bold'
                     : 'min-h-[44px] sm:min-h-[30px] px-3 sm:px-2.5 py-1.5 sm:py-1 rounded-lg text-xs border border-line bg-panel text-charcoal font-medium hover:bg-cream hover:border-sage transition cursor-pointer';
             });
         }
@@ -1624,14 +1623,14 @@
                 panel.classList.remove('hidden');
                 if (chevron) chevron.classList.add('rotate-180');
                 if (btn) {
-                    btn.classList.add('border-forest', 'text-forest', 'dark:text-blue-300', 'bg-forest-light/40');
+                    btn.classList.add('border-forest', 'text-forest', 'bg-forest-light/40');
                     btn.setAttribute('aria-expanded', 'true');
                 }
             } else {
                 panel.classList.add('hidden');
                 if (chevron) chevron.classList.remove('rotate-180');
                 if (btn) {
-                    btn.classList.remove('border-forest', 'text-forest', 'dark:text-blue-300', 'bg-forest-light/40');
+                    btn.classList.remove('border-forest', 'text-forest', 'bg-forest-light/40');
                     btn.setAttribute('aria-expanded', 'false');
                 }
             }
@@ -1678,7 +1677,7 @@
     <!-- Modal Koreksi & Void Massal -->
     <div
         id="bulkCorrectModal"
-        class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-start sm:items-center justify-center p-2.5 sm:p-4 overflow-y-auto hidden"
+        class="fixed inset-0 z-50 bg-black/60 flex items-start sm:items-center justify-center p-2.5 sm:p-4 overflow-y-auto hidden"
         role="dialog"
         aria-modal="true"
         aria-labelledby="bulkModalTitle"
@@ -1688,7 +1687,7 @@
             <!-- Modal Header -->
             <div class="flex items-start justify-between gap-3 border-b border-line pb-3">
                 <div class="min-w-0">
-                    <h2 id="bulkModalTitle" class="font-serif text-xl sm:text-2xl text-forest dark:text-blue-300 font-normal">
+                    <h2 id="bulkModalTitle" class="font-serif text-xl sm:text-2xl text-forest font-normal">
                         Koreksi Massal Transaksi
                     </h2>
                     <p id="bulkModalSelectionSummary" class="text-xs text-muted mt-0.5">
@@ -1716,7 +1715,7 @@
                     role="tab"
                     aria-selected="true"
                     onclick="switchBulkModalMode('update')"
-                    class="min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-lg text-xs font-bold transition cursor-pointer bg-panel text-forest dark:text-blue-300 border border-line shadow-2xs"
+                    class="min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-lg text-xs font-bold transition cursor-pointer bg-panel text-forest border border-line shadow-2xs"
                 >
                     Ubah Kolom Seragam
                 </button>
@@ -1843,7 +1842,7 @@
 
                         <!-- Transfer-Only Fields (Shown when ALL selected transactions are Transfer) -->
                         <div id="bulkTransferSection" class="hidden md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-3 p-3.5 rounded-xl border border-line bg-cream/30">
-                            <div class="md:col-span-2 text-[11px] font-bold uppercase tracking-wider text-forest dark:text-blue-300">
+                            <div class="md:col-span-2 text-[11px] font-bold uppercase tracking-wider text-forest">
                                 Penyesuaian Khusus Transfer Antar-Rekening
                             </div>
 
@@ -2588,7 +2587,7 @@
                 tabVoid.setAttribute('aria-selected', !isUpdate ? 'true' : 'false');
 
                 tabUpdate.className = isUpdate
-                    ? 'min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-lg text-xs font-bold transition cursor-pointer bg-panel text-forest dark:text-blue-300 border border-line shadow-2xs'
+                    ? 'min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-lg text-xs font-bold transition cursor-pointer bg-panel text-forest border border-line shadow-2xs'
                     : 'min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-lg text-xs font-bold transition cursor-pointer text-muted hover:text-charcoal border border-transparent';
 
                 tabVoid.className = !isUpdate
@@ -2968,7 +2967,7 @@
     <!-- Modal Resolve Manual Anomali -->
     <div
         id="resolveAnomalyModal"
-        class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-start sm:items-center justify-center p-2.5 sm:p-4 overflow-y-auto hidden"
+        class="fixed inset-0 z-50 bg-black/60 flex items-start sm:items-center justify-center p-2.5 sm:p-4 overflow-y-auto hidden"
         role="dialog"
         aria-modal="true"
         aria-labelledby="resolveAnomalyModalTitle"
@@ -2977,7 +2976,7 @@
         <div class="panel-card bg-panel border border-line rounded-2xl max-w-lg w-full p-4 sm:p-6 shadow-2xl space-y-4 my-2 sm:my-6 max-h-[calc(100dvh-1rem)] sm:max-h-[90dvh] overflow-y-auto" onclick="event.stopPropagation()">
             <div class="flex items-start justify-between gap-3 border-b border-line pb-3">
                 <div class="min-w-0">
-                    <h2 id="resolveAnomalyModalTitle" class="font-serif text-xl sm:text-2xl text-forest dark:text-blue-300 font-normal">
+                    <h2 id="resolveAnomalyModalTitle" class="font-serif text-xl sm:text-2xl text-forest font-normal">
                         Tandai Bukan Anomali
                     </h2>
                     <p id="resolveAnomalyModalSummary" class="text-xs text-muted mt-0.5 break-words"></p>

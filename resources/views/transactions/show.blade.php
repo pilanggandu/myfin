@@ -2,8 +2,7 @@
     <div class="mb-6 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
             <x-back-link :fallback="route('transactions.index')" label="Kembali ke daftar transaksi" />
-            <div class="text-[11px] font-bold tracking-[1.5px] text-muted uppercase mt-3">ARUS / TRANSAKSI</div>
-            <h1 class="font-serif text-3xl sm:text-4xl text-forest font-normal tracking-tight mt-1 mb-0.5">
+            <h1 class="font-serif text-3xl sm:text-4xl text-charcoal font-normal tracking-tight mt-2 mb-0.5">
                 Rincian Transaksi #{{ $transaction->id }}
             </h1>
             <p class="text-xs text-muted">
@@ -28,7 +27,7 @@
             @endphp
             @if (! $transaction->isVoid())
                 @if (in_array($transaction->type, ['expense', 'income'], true))
-                    <button type="button" onclick="openSplitModal()" class="btn-arus-secondary min-h-[44px] sm:min-h-[38px] text-forest dark:text-blue-300">
+                    <button type="button" onclick="openSplitModal()" class="btn-arus-secondary min-h-[44px] sm:min-h-[38px] text-forest">
                         <span>✂️ {{ $transaction->isSplit() ? 'Kelola Pemisahan' : 'Pisahkan Transaksi' }}</span>
                     </button>
                     <button type="button" onclick="openSplitPaymentModal()" class="btn-arus-secondary min-h-[44px] sm:min-h-[38px] text-purple-700 dark:text-purple-300">
@@ -460,7 +459,7 @@
                         <span class="text-muted">Kategori</span>
                         <span class="font-bold text-charcoal">
                             @if ($transaction->isSplit())
-                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold bg-forest/10 text-forest dark:bg-forest/20 dark:text-blue-300 border border-forest/20">
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold bg-forest-light text-forest border border-forest/20">
                                     <span>✂️ Terbagi ({{ $transaction->splits->count() }} Kategori)</span>
                                 </span>
                             @else
@@ -614,7 +613,7 @@
                         <!-- Progress Bar Proporsi Split -->
                         @php
                             $totalTxAmount = (float) $transaction->totalAmount();
-                            $colors = ['#0f4c3a', '#d97706', '#2563eb', '#7c3aed', '#db2777', '#059669', '#475569'];
+                            $colors = ['#14533C', '#9A5212', '#2E7D60', '#B82929', '#53605A', '#C47A2C', '#1D4D4F'];
                         @endphp
                         <div class="space-y-1.5">
                             <div class="h-2 w-full bg-cream rounded-full overflow-hidden flex">
@@ -730,11 +729,11 @@
             @elseif (! $transaction->isVoid() && in_array($transaction->type, ['expense', 'income'], true))
                 <div class="p-4 sm:p-5 rounded-2xl border border-dashed border-forest/30 bg-forest/5 dark:bg-forest/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div class="flex items-start gap-3">
-                        <span class="w-8 h-8 rounded-xl bg-forest/10 text-forest dark:text-blue-300 flex items-center justify-center text-sm font-bold shrink-0">
+                        <span class="w-8 h-8 rounded-xl bg-forest-light text-forest flex items-center justify-center text-sm font-bold shrink-0">
                             ✂️
                         </span>
                         <div>
-                            <h3 class="text-xs font-bold text-charcoal dark:text-blue-300">Pisahkan Transaksi ke Beberapa Kategori / Member</h3>
+                            <h3 class="text-xs font-bold text-charcoal">Pisahkan Transaksi ke Beberapa Kategori / Member</h3>
                             <p class="text-xs text-muted mt-0.5 max-w-xl">
                                 Satu struk belanja atau transaksi dapat dibagi ke beberapa pos anggaran (misal: belanja kebutuhan rumah dan belanja pribadi).
                             </p>
@@ -770,7 +769,7 @@
                         <!-- Progress Bar Proporsi Split Rekening -->
                         @php
                             $totalTxAmount = (float) $transaction->totalAmount();
-                            $paymentColors = ['#7c3aed', '#2563eb', '#059669', '#d97706', '#db2777', '#0f4c3a'];
+                            $paymentColors = ['#14533C', '#9A5212', '#2E7D60', '#53605A', '#C47A2C', '#1D4D4F'];
                             $entriesList = $transaction->isExpense() ? $transaction->sourceEntries() : $transaction->destinationEntries();
                         @endphp
                         <div class="space-y-1.5">
@@ -876,11 +875,11 @@
             @elseif (! $transaction->isVoid() && in_array($transaction->type, ['expense', 'income'], true))
                 <div class="p-4 sm:p-5 rounded-2xl border border-dashed border-forest/30 bg-forest/5 dark:bg-forest/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div class="flex items-start gap-3">
-                        <span class="w-8 h-8 rounded-xl bg-forest/10 text-forest dark:text-blue-300 flex items-center justify-center text-sm font-bold shrink-0">
+                        <span class="w-8 h-8 rounded-xl bg-forest-light text-forest flex items-center justify-center text-sm font-bold shrink-0">
                             💳
                         </span>
                         <div>
-                            <h3 class="text-xs font-bold text-charcoal dark:text-blue-300">Bayar dengan Beberapa Rekening (Split Payment)</h3>
+                            <h3 class="text-xs font-bold text-charcoal">Bayar dengan Beberapa Rekening (Split Payment)</h3>
                             <p class="text-xs text-muted mt-0.5 max-w-xl">
                                 Bagi beban pembayaran transaksi ini ke gabungan beberapa rekening (misal: Bank BCA + Kas Tunai atau E-Wallet).
                             </p>
@@ -1050,7 +1049,7 @@
 
     <!-- Modal Konfirmasi Void Transaksi -->
     @if (! $transaction->isVoid())
-        <div id="void-modal" role="dialog" aria-modal="true" aria-labelledby="voidModalTitle" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden">
+        <div id="void-modal" role="dialog" aria-modal="true" aria-labelledby="voidModalTitle" class="fixed inset-0 z-50 bg-black/50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden">
             <div class="panel-card bg-panel border border-line rounded-2xl max-w-md w-full p-4 sm:p-6 shadow-xl my-3 sm:my-0 max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto">
                 <h3 id="voidModalTitle" class="font-serif text-xl text-forest font-normal mb-2">Batalkan Transaksi?</h3>
                 <p class="text-xs text-muted leading-relaxed mb-4">
@@ -1084,7 +1083,7 @@
         </div>
     @else
         <!-- Modal Konfirmasi Hapus Permanen Transaksi Void -->
-        <div id="delete-void-modal" role="dialog" aria-modal="true" aria-labelledby="deleteVoidModalTitle" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden">
+        <div id="delete-void-modal" role="dialog" aria-modal="true" aria-labelledby="deleteVoidModalTitle" class="fixed inset-0 z-50 bg-black/50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden">
             <div class="panel-card bg-panel border border-line rounded-2xl max-w-md w-full p-4 sm:p-6 shadow-xl my-3 sm:my-0 max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto">
                 <h3 id="deleteVoidModalTitle" class="font-serif text-xl text-forest font-normal mb-2">Hapus Transaksi Void Secara Permanen?</h3>
                 <p class="text-xs text-muted leading-relaxed mb-4">
@@ -1107,12 +1106,11 @@
 
     <!-- Modal Pemisahan Transaksi (Split Modal) -->
     @if (! $transaction->isVoid() && in_array($transaction->type, ['expense', 'income'], true))
-        <div id="split-modal" role="dialog" aria-modal="true" aria-labelledby="splitModalTitle" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden">
+        <div id="split-modal" role="dialog" aria-modal="true" aria-labelledby="splitModalTitle" class="fixed inset-0 z-50 bg-black/50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden">
             <div class="panel-card bg-panel border border-line rounded-2xl max-w-2xl w-full p-5 sm:p-6 shadow-xl my-4 sm:my-0 max-h-[calc(100dvh-2rem)] overflow-y-auto space-y-4">
                 <div class="flex items-center justify-between pb-3 border-b border-line">
                     <div>
-                        <div class="text-[11px] font-bold text-muted uppercase tracking-wider">ARUS / PEMISAHAN TRANSAKSI</div>
-                        <h3 id="splitModalTitle" class="font-serif text-xl sm:text-2xl text-forest font-normal">
+                        <h3 id="splitModalTitle" class="font-serif text-xl sm:text-2xl text-charcoal font-normal">
                             {{ $transaction->isSplit() ? 'Kelola Pemisahan Transaksi' : 'Pisahkan Transaksi' }}
                         </h3>
                     </div>
@@ -1191,7 +1189,7 @@
         </div>
 
         <!-- Modal Batalkan Pemisahan (Unsplit Modal) -->
-        <div id="unsplit-modal" role="dialog" aria-modal="true" aria-labelledby="unsplitModalTitle" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden">
+        <div id="unsplit-modal" role="dialog" aria-modal="true" aria-labelledby="unsplitModalTitle" class="fixed inset-0 z-50 bg-black/50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden">
             <div class="panel-card bg-panel border border-line rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-xl my-4 sm:my-0 space-y-4">
                 <h3 id="unsplitModalTitle" class="font-serif text-xl text-forest font-normal">Batalkan Pemisahan Transaksi?</h3>
                 <p class="text-xs text-muted leading-relaxed">
@@ -1226,12 +1224,11 @@
         </div>
 
         <!-- Modal Split Payment (Multi-Rekening) -->
-        <div id="split-payment-modal" role="dialog" aria-modal="true" aria-labelledby="splitPaymentModalTitle" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden">
+        <div id="split-payment-modal" role="dialog" aria-modal="true" aria-labelledby="splitPaymentModalTitle" class="fixed inset-0 z-50 bg-black/50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden">
             <div class="panel-card bg-panel border border-line rounded-2xl max-w-2xl w-full p-5 sm:p-6 shadow-xl my-4 sm:my-0 max-h-[calc(100dvh-2rem)] overflow-y-auto space-y-4">
                 <div class="flex items-center justify-between pb-3 border-b border-line">
                     <div>
-                        <div class="text-[11px] font-bold text-muted uppercase tracking-wider">ARUS / SUMBER REKENING PEMBAYARAN</div>
-                        <h3 id="splitPaymentModalTitle" class="font-serif text-xl sm:text-2xl text-forest font-normal">
+                        <h3 id="splitPaymentModalTitle" class="font-serif text-xl sm:text-2xl text-charcoal font-normal">
                             {{ $transaction->isSplitPayment() ? 'Kelola Split Rekening Pembayaran' : 'Split Rekening Pembayaran' }}
                         </h3>
                     </div>
@@ -1240,7 +1237,7 @@
                     </button>
                 </div>
 
-                <div class="p-3.5 rounded-xl border border-forest/20 bg-forest-light/40 dark:bg-blue-950/20 flex items-center justify-between gap-3 text-xs">
+                <div class="p-3.5 rounded-xl border border-forest/20 bg-forest-light/50 flex items-center justify-between gap-3 text-xs">
                     <div>
                         <span class="text-muted block text-[11px]">Total Transaksi</span>
                         <span class="font-bold text-base text-charcoal font-mono">Rp {{ number_format($transaction->totalAmount(), 0, ',', '.') }}</span>
@@ -1310,7 +1307,7 @@
         </div>
 
         <!-- Modal Batalkan Split Payment (Kembali ke 1 Rekening) -->
-        <div id="unsplit-payment-modal" role="dialog" aria-modal="true" aria-labelledby="unsplitPaymentModalTitle" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden">
+        <div id="unsplit-payment-modal" role="dialog" aria-modal="true" aria-labelledby="unsplitPaymentModalTitle" class="fixed inset-0 z-50 bg-black/50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden">
             <div class="panel-card bg-panel border border-line rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-xl my-4 sm:my-0 space-y-4">
                 <h3 id="unsplitPaymentModalTitle" class="font-serif text-xl text-forest font-normal">Batalkan Split Rekening Pembayaran?</h3>
                 <p class="text-xs text-muted leading-relaxed">
@@ -1806,12 +1803,11 @@
             $defaultRefundDesc = old('description', 'Refund: ' . $transaction->description);
             $hasRefundErrors = $errors->hasAny(['amount', 'account_id', 'transaction_date', 'transaction_time', 'description', 'notes', 'transaction']);
         @endphp
-        <div id="refund-modal" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden" role="dialog" aria-modal="true" aria-labelledby="refundModalTitle">
+        <div id="refund-modal" class="fixed inset-0 z-50 bg-black/50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden" role="dialog" aria-modal="true" aria-labelledby="refundModalTitle">
             <div class="panel-card bg-panel border border-line rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-xl my-4 sm:my-0 max-h-[calc(100dvh-2rem)] overflow-y-auto space-y-4">
                 <div class="flex items-start justify-between gap-3 pb-3 border-b border-line">
                     <div>
-                        <div class="text-[11px] font-bold text-muted uppercase tracking-wider">ARUS / PENGEMBALIAN DANA</div>
-                        <h3 id="refundModalTitle" class="font-serif text-xl sm:text-2xl text-forest font-normal mt-0.5">
+                        <h3 id="refundModalTitle" class="font-serif text-xl sm:text-2xl text-charcoal font-normal">
                             Catat Refund Transaksi
                         </h3>
                         <p class="text-xs text-muted mt-0.5">
@@ -1972,7 +1968,7 @@
         @endphp
         <div
             id="show-resolve-anomaly-modal"
-            class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden"
+            class="fixed inset-0 z-50 bg-black/60 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto hidden"
             role="dialog"
             aria-modal="true"
             aria-labelledby="showResolveModalTitle"
@@ -1981,7 +1977,7 @@
             <div class="panel-card bg-panel border border-line rounded-2xl max-w-lg w-full p-4 sm:p-6 shadow-2xl space-y-4 my-3 sm:my-0 max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto" onclick="event.stopPropagation()">
                 <div class="flex items-start justify-between gap-3 border-b border-line pb-3">
                     <div>
-                        <h3 id="showResolveModalTitle" class="font-serif text-xl text-forest dark:text-blue-300 font-normal">
+                        <h3 id="showResolveModalTitle" class="font-serif text-xl text-forest font-normal">
                             Tandai Bukan Anomali
                         </h3>
                         <p class="text-xs text-muted mt-0.5">

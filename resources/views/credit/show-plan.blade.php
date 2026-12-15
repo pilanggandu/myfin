@@ -670,7 +670,7 @@
     @endif
 
     <!-- Modal Pembayaran Cicilan -->
-    <div id="paymentModal" role="dialog" aria-modal="true" aria-labelledby="paymentModalTitle" onclick="if (event.target === this) closePaymentModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60 backdrop-blur-xs">
+    <div id="paymentModal" role="dialog" aria-modal="true" aria-labelledby="paymentModalTitle" onclick="if (event.target === this) closePaymentModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60">
         <div class="panel-card bg-panel w-full max-w-md rounded-2xl border border-line shadow-2xl p-4 sm:p-6 relative my-3 sm:my-0 max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto">
             <div class="flex items-center justify-between gap-2 pb-3 border-b border-line mb-4">
                 <div class="min-w-0">
@@ -804,7 +804,7 @@
     </div>
 
     <!-- Modal Tandai Lunas Tanpa Potong Kas -->
-    <div id="markPaidModal" role="dialog" aria-modal="true" aria-labelledby="markPaidModalTitle" onclick="if (event.target === this) closeMarkPaidModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60 backdrop-blur-xs">
+    <div id="markPaidModal" role="dialog" aria-modal="true" aria-labelledby="markPaidModalTitle" onclick="if (event.target === this) closeMarkPaidModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60">
         <div class="panel-card bg-panel w-full max-w-md rounded-2xl border border-line shadow-2xl p-4 sm:p-6 relative my-3 sm:my-0 max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto">
             <div class="flex items-center justify-between gap-2 pb-3 border-b border-line mb-4">
                 <div class="min-w-0">
@@ -855,7 +855,7 @@
     </div>
 
     <!-- Modal Pelunasan Dipercepat Sekaligus -->
-    <div id="payoffModal" role="dialog" aria-modal="true" aria-labelledby="payoffModalTitle" onclick="if (event.target === this) closePayoffModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60 backdrop-blur-xs">
+    <div id="payoffModal" role="dialog" aria-modal="true" aria-labelledby="payoffModalTitle" onclick="if (event.target === this) closePayoffModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60">
         <div class="panel-card bg-panel w-full max-w-md rounded-2xl border border-line shadow-2xl p-4 sm:p-6 relative my-3 sm:my-0 max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto">
             <div class="flex items-center justify-between gap-2 pb-3 border-b border-line mb-4">
                 <div class="min-w-0">
@@ -955,7 +955,7 @@
     </div>
 
     <!-- Modal Catat Nota Kredit / Debit -->
-    <div id="noteModal" role="dialog" aria-modal="true" aria-labelledby="noteModalTitle" onclick="if (event.target === this) closeNoteModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60 backdrop-blur-xs">
+    <div id="noteModal" role="dialog" aria-modal="true" aria-labelledby="noteModalTitle" onclick="if (event.target === this) closeNoteModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60">
         <div class="panel-card bg-panel w-full max-w-lg rounded-2xl border border-line shadow-2xl p-4 sm:p-6 relative my-3 sm:my-0 max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto">
             <div class="flex items-center justify-between gap-2 pb-3 border-b border-line mb-4">
                 <div class="min-w-0">
@@ -1076,7 +1076,7 @@
     </div>
 
     <!-- Modal Edit Tanggal Rencana & Jadwal Cicilan -->
-    <div id="editDatesModal" role="dialog" aria-modal="true" aria-labelledby="editDatesModalTitle" onclick="if (event.target === this) closeEditDatesModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60 backdrop-blur-xs">
+    <div id="editDatesModal" role="dialog" aria-modal="true" aria-labelledby="editDatesModalTitle" onclick="if (event.target === this) closeEditDatesModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60">
         <div class="panel-card bg-panel w-full max-w-lg rounded-2xl border border-line shadow-2xl p-4 sm:p-6 relative my-3 sm:my-0 max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto">
             <div class="flex items-center justify-between gap-2 pb-3 border-b border-line mb-4">
                 <div class="min-w-0">
@@ -1213,7 +1213,7 @@
     </div>
 
     <!-- Modal Edit Tanggal Jatuh Tempo Satu Cicilan -->
-    <div id="editSingleDueDateModal" role="dialog" aria-modal="true" aria-labelledby="singleDueDateModalTitle" onclick="if (event.target === this) closeEditSingleDueDateModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60 backdrop-blur-xs">
+    <div id="editSingleDueDateModal" role="dialog" aria-modal="true" aria-labelledby="singleDueDateModalTitle" onclick="if (event.target === this) closeEditSingleDueDateModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60">
         <div class="panel-card bg-panel w-full max-w-md rounded-2xl border border-line shadow-2xl p-4 sm:p-6 relative my-3 sm:my-0">
             <div class="flex items-center justify-between gap-2 pb-3 border-b border-line mb-4">
                 <div class="min-w-0">
@@ -1258,7 +1258,7 @@
     </div>
 
     <!-- Modal Edit Nominal Pokok, Bunga & Admin Satu Cicilan -->
-    <div id="editInstallmentAmountsModal" role="dialog" aria-modal="true" aria-labelledby="editInstAmountsTitle" onclick="if (event.target === this) closeEditInstallmentAmountsModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60 backdrop-blur-xs">
+    <div id="editInstallmentAmountsModal" role="dialog" aria-modal="true" aria-labelledby="editInstAmountsTitle" onclick="if (event.target === this) closeEditInstallmentAmountsModal()" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60">
         <div class="panel-card bg-panel w-full max-w-md rounded-2xl border border-line shadow-2xl p-4 sm:p-6 relative my-3 sm:my-0 max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto">
             <div class="flex items-center justify-between gap-2 pb-3 border-b border-line mb-4">
                 <div class="min-w-0">
@@ -1392,7 +1392,7 @@
             aria-modal="true"
             aria-labelledby="editPlanModalTitle"
             onclick="if (event.target === this) closeEditPlanModal()"
-            class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60 backdrop-blur-xs"
+            class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-charcoal/60"
         >
             <div class="panel-card bg-panel w-full max-w-2xl rounded-2xl border border-line shadow-2xl p-4 sm:p-6 relative my-3 sm:my-0 max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto">
                 <div class="flex items-center justify-between gap-2 pb-3 border-b border-line mb-4">

@@ -1,10 +1,14 @@
-import { initTheme } from './theme.js';
+import { initTheme, getThemeIconSvg } from './theme.js';
 
 function updateGuestIcon() {
     const isDark = document.documentElement.classList.contains('dark');
     const icon = document.getElementById('guestThemeIcon');
+    const label = document.getElementById('guestThemeLabel');
     if (icon) {
-        icon.textContent = isDark ? '☀️' : '🌙';
+        icon.innerHTML = getThemeIconSvg(isDark ? 'light' : 'dark');
+    }
+    if (label) {
+        label.textContent = isDark ? 'Mode Terang' : 'Mode Gelap';
     }
 }
 

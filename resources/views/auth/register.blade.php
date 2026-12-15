@@ -3,22 +3,14 @@
     description="Daftar akun ARUS Keuangan baru untuk mulai mencatat transaksi, anggaran, dan proyeksi keuangan ruang pribadi Anda."
 >
     <div class="mb-6">
-        <span class="text-[11px] font-bold tracking-[1.5px] text-forest uppercase block mb-1">REGISTRASI</span>
         <h1 class="text-2xl font-serif text-charcoal font-normal">Pendaftaran Akun Baru</h1>
-        <p class="text-xs text-muted mt-1">Daftar untuk membuat ruang keuangan pribadi Anda.</p>
+        <p class="text-xs text-muted mt-1.5">Buat ruang keuangan pribadi Anda untuk mulai mencatat arus kas.</p>
     </div>
 
-    @if (session('warning'))
-        <div class="mb-4 p-3 bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-xs rounded-xl flex items-center gap-2">
-            <span aria-hidden="true">⚠️</span>
-            <span>{{ session('warning') }}</span>
-        </div>
-    @endif
-
     <div class="mb-5">
-        <a 
-            href="{{ route('auth.google.redirect') }}" 
-            class="w-full min-h-[44px] px-4 py-2.5 rounded-xl border border-line bg-panel hover:bg-cream/70 text-charcoal text-xs font-semibold flex items-center justify-center gap-3 transition-colors shadow-xs cursor-pointer"
+        <a
+            href="{{ route('auth.google.redirect') }}"
+            class="w-full min-h-[44px] px-4 py-2.5 rounded-lg border border-line bg-panel hover:bg-cream text-charcoal text-xs font-semibold flex items-center justify-center gap-3 transition-colors cursor-pointer"
         >
             <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                 <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
@@ -34,55 +26,55 @@
         <div class="absolute inset-0 flex items-center">
             <div class="w-full border-t border-line"></div>
         </div>
-        <div class="relative flex justify-center text-[11px] uppercase tracking-wider">
-            <span class="bg-card px-3 text-muted">atau dengan email</span>
+        <div class="relative flex justify-center text-[11px] font-medium">
+            <span class="bg-card px-3 text-muted">atau daftar dengan email</span>
         </div>
     </div>
 
     <form method="POST" action="{{ route('register') }}" novalidate>
         @csrf
 
-        <x-input 
-            name="name" 
-            label="Nama Lengkap" 
-            placeholder="Contoh: Budi Pratama" 
-            required 
-            autofocus 
-            autocomplete="name" 
+        <x-input
+            name="name"
+            label="Nama Lengkap"
+            placeholder="Nama lengkap Anda"
+            required
+            autofocus
+            autocomplete="name"
         />
 
-        <x-input 
-            name="email" 
-            label="Alamat Email" 
-            type="email" 
-            placeholder="nama@email.com" 
-            required 
-            autocomplete="username" 
+        <x-input
+            name="email"
+            label="Alamat Email"
+            type="email"
+            placeholder="nama@email.com"
+            required
+            autocomplete="username"
         />
 
-        <x-input 
-            name="password" 
-            label="Kata Sandi" 
-            type="password" 
-            placeholder="Minimal 8 karakter" 
-            required 
-            autocomplete="new-password" 
+        <x-input
+            name="password"
+            label="Kata Sandi"
+            type="password"
+            placeholder="Minimal 8 karakter"
+            required
+            autocomplete="new-password"
         />
 
-        <x-input 
-            name="password_confirmation" 
-            label="Konfirmasi Kata Sandi" 
-            type="password" 
-            placeholder="Ulangi kata sandi di atas" 
-            required 
-            autocomplete="new-password" 
+        <x-input
+            name="password_confirmation"
+            label="Konfirmasi Kata Sandi"
+            type="password"
+            placeholder="Ulangi kata sandi di atas"
+            required
+            autocomplete="new-password"
         />
 
         <div class="pt-2">
-            <x-button type="submit" class="w-full">
-                Daftar & Kirim Kode OTP
+            <x-button type="submit" class="w-full min-h-[44px] sm:min-h-[40px]">
+                Daftar &amp; Kirim Kode OTP
             </x-button>
-            <p class="text-[11px] text-muted text-center mt-2">
+            <p class="text-[11.5px] text-muted text-center mt-2.5">
                 Kami akan mengirimkan 6 digit kode OTP ke email Anda untuk verifikasi.
             </p>
         </div>
@@ -90,7 +82,7 @@
 
     <div class="mt-6 pt-5 border-t border-line text-center">
         <p class="text-xs text-muted">
-            Sudah memiliki akun? 
+            Sudah memiliki akun?
             <a href="{{ route('login') }}" class="font-bold text-forest hover:underline inline-flex items-center min-h-[44px] sm:min-h-0 px-1">
                 Masuk ke akun
             </a>
